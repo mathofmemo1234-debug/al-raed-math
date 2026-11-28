@@ -254,6 +254,43 @@
     };
   }
 
+  // Extract lesson-specific prior knowledge & board diagnostic check
+  function buildPriorKnowledgeData(lesson, mode) {
+    const title = (lesson && lesson.title) ? lesson.title : 'الدرس';
+    const st1 = (lesson && lesson.prep && lesson.prep.station1) ? lesson.prep.station1 : {};
+    const wsQs = (lesson && lesson.worksheet && Array.isArray(lesson.worksheet.questions)) ? lesson.worksheet.questions : [];
+    const vocabList = (lesson && Array.isArray(lesson.vocabulary)) ? lesson.vocabulary.slice(0, 3) : [];
+
+    let priorKnowledge = String(st1.prior_knowledge || (lesson && lesson.prior_knowledge) || '').trim();
+    let diagnosticCheck = String(st1.diagnostic_check || (lesson && lesson.diagnostic_check) || '').trim();
+
+    if (!priorKnowledge) {
+      if (vocabList.length) {
+        priorKnowledge = `استحضار المفاهيم التأسيسية المرتبطة بمفردات (${vocabList.join('، ')}) وربطها بموضوع (${title}).`;
+      } else {
+        priorKnowledge = `التمكن من العمليات الأساسية والمهارات التمهيدية المباشرة لدرس (${title}).`;
+      }
+    }
+
+    if (!diagnosticCheck) {
+      if (wsQs.length && wsQs[0] && wsQs[0].q) {
+        const ansPart = wsQs[0].ans ? ` الحل: ${wsQs[0].ans}` : '';
+        diagnosticCheck = `${wsQs[0].q}${ansPart}`;
+      } else if (lesson && lesson.socratic && lesson.socratic.inquiry_question) {
+        diagnosticCheck = lesson.socratic.inquiry_question;
+      } else {
+        diagnosticCheck = `تحقق سبوري سريع: اكتب مثالاً عددياً أو جبرياً يمهّد لمفهوم (${title}) وتحقق من خطواته.`;
+      }
+    }
+
+    const combinedText = `المتطلبات السابقة: ${priorKnowledge} — السؤال التشخيصي: ${diagnosticCheck}`;
+    return {
+      priorKnowledge: priorKnowledge,
+      diagnosticCheck: diagnosticCheck,
+      combinedText: combinedText
+    };
+  }
+
   // Construct the 6 Comprehensive Stations
   function buildFullPreparation(lesson, opts) {
     const mode = isSecLesson(lesson) ? 'secondary' : true;
@@ -311,13 +348,17 @@
 
     // Station 2: Engaging Hook & Prior Knowledge Check
     const plan5 = lesson.plan_5es || {};
-    const engageText = plan5.engage || `طرح موقف رياضي حياتي مشوق يرتبط باهتمامات الطلاب اليومية (كالنقود، الرياضة، أو التسوق) يبرز الحاجة لمفهوم (${title}).`;
+    const st1 = (lesson.prep && lesson.prep.station1) ? lesson.prep.station1 : {};
+    const engageText = plan5.engage || st1.real_world_intro || `طرح موقف رياضي حياتي مشوق يرتبط بموضوع (${title}).`;
+    const readiness = buildPriorKnowledgeData(lesson, mode);
     const station2 = {
       number: n('٢'),
       title: 'التمهيد والتهيئة المحفزة وكشف الجاهزية',
       timeMinutes: timeHook,
       hookDescription: engageText,
-      priorKnowledgeCheck: `سؤال استثاري سريع يُعرض على السبورة لكشف المفاهيم السابقة المرتبطة بالدرس والتأكد من تمكن الطلاب من المتطلبات الأساسية قبل الانطلاق.`
+      priorKnowledge: readiness.priorKnowledge,
+      diagnosticCheck: readiness.diagnosticCheck,
+      priorKnowledgeCheck: readiness.combinedText
     };
 
     // Station 3: Active Pedagogical Strategies
@@ -555,7 +596,12 @@
 
           <div class="prep-sub-box" style="margin-top:10px; border-right-color:#0284c7; background:#f0f9ff;">
             <strong style="color:#0369a1; display:block; margin-bottom:6px;">🔍 كشف الجاهزية والخبرات السابقة:</strong>
-            <p style="line-height:1.7;">${fmt(s.priorKnowledgeCheck, isG6)}</p>
+            ${(s.priorKnowledge && s.diagnosticCheck) ? `
+              <p style="line-height:1.7; margin-bottom:6px;"><strong>المتطلبات والخبرات السابقة:</strong> ${fmt(s.priorKnowledge, isG6)}</p>
+              <p style="line-height:1.7;"><strong>سؤال كشف الجاهزية السبوري:</strong> ${fmt(s.diagnosticCheck, isG6)}</p>
+            ` : `
+              <p style="line-height:1.7;">${fmt(s.priorKnowledgeCheck, isG6)}</p>
+            `}
           </div>
         </div>
       </div>
@@ -962,7 +1008,9 @@
             </tr>
             <tr>
               <td><strong>كشف الجاهزية والخبرات السابقة:</strong></td>
-              <td>${fmt(prepData.stations[1].priorKnowledgeCheck, isG6)}</td>
+              <td>${(prepData.stations[1].priorKnowledge && prepData.stations[1].diagnosticCheck)
+                ? `<strong>المتطلبات والخبرات السابقة:</strong> ${fmt(prepData.stations[1].priorKnowledge, isG6)}<br><strong>سؤال كشف الجاهزية السبوري:</strong> ${fmt(prepData.stations[1].diagnosticCheck, isG6)}`
+                : fmt(prepData.stations[1].priorKnowledgeCheck, isG6)}</td>
             </tr>
           </table>
 

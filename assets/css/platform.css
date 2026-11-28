@@ -1232,6 +1232,63 @@ body {
   color: #ffffff !important;
 }
 
+/* Assessment Lessons (Mid-Chapter Quiz & Chapter Test) */
+.tree-lesson-item.is-assessment {
+  border-right: 3px solid #d97706;
+  background: rgba(245, 158, 11, 0.08);
+  font-weight: 700;
+}
+
+.tree-lesson-item.is-chapter-test {
+  border-right: 3px solid #7c3aed;
+  background: rgba(124, 58, 237, 0.08);
+}
+
+.tree-lesson-item.is-assessment:hover {
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+}
+
+.tree-lesson-item.is-chapter-test:hover {
+  background: rgba(124, 58, 237, 0.16);
+  color: #5b21b6;
+}
+
+.tree-lesson-item.is-assessment.active {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+  color: #ffffff !important;
+  border-right: 3px solid #78350f;
+}
+
+.tree-lesson-item.is-chapter-test.active {
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%) !important;
+  color: #ffffff !important;
+  border-right: 3px solid #4c1d95;
+}
+
+.tree-assess-badge {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+[data-theme="dark"] .tree-lesson-item.is-assessment {
+  background: rgba(245, 158, 11, 0.14);
+  border-right-color: #fbbf24;
+  color: #fde68a;
+}
+
+[data-theme="dark"] .tree-lesson-item.is-chapter-test {
+  background: rgba(139, 92, 246, 0.16);
+  border-right-color: #a78bfa;
+  color: #ddd6fe;
+}
+
+[data-theme="dark"] .tree-lesson-item.is-assessment:hover,
+[data-theme="dark"] .tree-lesson-item.is-chapter-test:hover {
+  color: #ffffff;
+}
+
 .lesson-status-dot {
   width: 6px;
   height: 6px;

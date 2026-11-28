@@ -5,7 +5,7 @@
  * ==========================================================================
  */
 
-const CACHE_NAME = 'alraed-platform-v10';
+const CACHE_NAME = 'alraed-platform-v15';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -62,8 +62,10 @@ self.addEventListener('fetch', (event) => {
 
   // Network-First strategy: ensures users ALWAYS get latest updates immediately,
   // with seamless offline cache fallback when disconnected.
+  const isHtmlReq = event.request.mode === 'navigate' || (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'));
+  const fetchReq = isHtmlReq ? new Request(event.request, { cache: 'no-cache' }) : event.request;
   event.respondWith(
-    fetch(event.request)
+    fetch(fetchReq)
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
           const responseToCache = networkResponse.clone();

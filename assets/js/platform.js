@@ -266,124 +266,86 @@
     return !!(lesson && lesson.id && (lesson.id.startsWith('g6') || lesson.id.startsWith('g1m') || lesson.id.startsWith('g3m') || lesson.id.startsWith('g1s') || lesson.id.startsWith('g2s') || lesson.id.startsWith('g3s')));
   }
 
+  function isAssessmentLesson(lesson) {
+    if (!lesson) return false;
+    return !!(lesson.isAssessment || lesson.lessonType === 'mid-chapter-test' || lesson.lessonType === 'chapter-test' || /-(mid|test)$/.test(String(lesson.id || '')));
+  }
+
+  function getAssessmentIcon(lesson) {
+    if (!lesson) return '';
+    if (lesson.lessonType === 'mid-chapter-test' || /-mid$/.test(String(lesson.id || ''))) return '📝';
+    if (lesson.lessonType === 'chapter-test' || /-test$/.test(String(lesson.id || ''))) return '🏆';
+    return '';
+  }
+
+  function formatLessonHeading(lesson, isG6) {
+    if (!lesson) return '';
+    if (isAssessmentLesson(lesson)) {
+      const icon = getAssessmentIcon(lesson);
+      return `${icon ? icon + ' ' : ''}${fmtNum(lesson.title || '', isG6)}`;
+    }
+    return `الدرس ${fmtNum(lesson.number, isG6)}: ${lesson.title}`;
+  }
+
+  function syncBookIntoStageTree(bookData, stageId, gradeId) {
+    if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.stages || !bookData || !bookData.chapters) return;
+    const stage = window.CURRICULUM_DATA.stages.find(s => s.id === stageId);
+    if (!stage || !stage.grades) return;
+    const grade = stage.grades.find(g => g.id === gradeId);
+    if (!grade || !grade.terms) return;
+    if (bookData.bookMeta && bookData.bookMeta.badge) {
+      grade.badge = bookData.bookMeta.badge;
+    }
+    const t1 = grade.terms.find(t => t.id === 'term1');
+    if (!t1) return;
+    t1.chapters = bookData.chapters.map(ch => ({
+      id: ch.id,
+      number: ch.number,
+      title: ch.title,
+      pages: ch.pages || '',
+      lessons_count: (ch.lessons || []).length,
+      status: 'completed',
+      badge: ch.badge || 'مكتمل بالكامل',
+      lessons: (ch.lessons || []).map(l => {
+        const fullL = (bookData.lessons && bookData.lessons[l.id]) || {};
+        return {
+          id: l.id,
+          number: l.number || fullL.number || '',
+          title: fullL.title || l.title || '',
+          pages: fullL.pages || l.pages || '',
+          status: 'completed',
+          lessonType: l.lessonType || fullL.lessonType || '',
+          isAssessment: !!(l.isAssessment || fullL.isAssessment)
+        };
+      })
+    }));
+  }
+
   function mergeBookData() {
     if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.lessons) return;
     if (window.GRADE6_BOOK_DATA && window.GRADE6_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE6_BOOK_DATA.lessons);
+      syncBookIntoStageTree(window.GRADE6_BOOK_DATA, 'elementary', 'g6');
     }
     if (window.GRADE1M_BOOK_DATA && window.GRADE1M_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE1M_BOOK_DATA.lessons);
+      syncBookIntoStageTree(window.GRADE1M_BOOK_DATA, 'intermediate', 'g1m');
     }
     if (window.GRADE3M_BOOK_DATA && window.GRADE3M_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE3M_BOOK_DATA.lessons);
+      syncBookIntoStageTree(window.GRADE3M_BOOK_DATA, 'intermediate', 'g3m');
     }
     if (window.GRADE1S_BOOK_DATA && window.GRADE1S_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE1S_BOOK_DATA.lessons);
-
-      // Dynamically sync and rebuild the Secondary tree structure in stages from GRADE1S_BOOK_DATA
-      if (window.CURRICULUM_DATA.stages && window.GRADE1S_BOOK_DATA.chapters) {
-        const secStage = window.CURRICULUM_DATA.stages.find(s => s.id === 'secondary');
-        if (secStage && secStage.grades) {
-          const g1s = secStage.grades.find(g => g.id === 'g1s');
-          if (g1s && g1s.terms) {
-            g1s.badge = window.GRADE1S_BOOK_DATA.bookMeta ? window.GRADE1S_BOOK_DATA.bookMeta.badge : 'مكتمل 100% (4 فصول • 27 درساً)';
-            const t1 = g1s.terms.find(t => t.id === 'term1');
-            if (t1) {
-              t1.chapters = window.GRADE1S_BOOK_DATA.chapters.map(ch => ({
-                id: ch.id,
-                number: ch.number,
-                title: ch.title,
-                pages: ch.pages || '',
-                lessons_count: (ch.lessons || []).length,
-                status: 'completed',
-                badge: ch.badge || 'مكتمل بالكامل',
-                lessons: (ch.lessons || []).map(l => {
-                  const fullL = (window.GRADE1S_BOOK_DATA.lessons && window.GRADE1S_BOOK_DATA.lessons[l.id]) || {};
-                  return {
-                    id: l.id,
-                    number: l.number || fullL.number || '',
-                    title: fullL.title || l.title || '',
-                    pages: fullL.pages || l.pages || '',
-                    status: 'completed'
-                  };
-                })
-              }));
-            }
-          }
-        }
-      }
+      syncBookIntoStageTree(window.GRADE1S_BOOK_DATA, 'secondary', 'g1s');
     }
     if (window.GRADE2S_BOOK_DATA && window.GRADE2S_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE2S_BOOK_DATA.lessons);
-
-      // Dynamically sync and rebuild the Secondary tree structure in stages from GRADE2S_BOOK_DATA
-      if (window.CURRICULUM_DATA.stages && window.GRADE2S_BOOK_DATA.chapters) {
-        const secStage = window.CURRICULUM_DATA.stages.find(s => s.id === 'secondary');
-        if (secStage && secStage.grades) {
-          const g2s = secStage.grades.find(g => g.id === 'g2s');
-          if (g2s && g2s.terms) {
-            g2s.badge = window.GRADE2S_BOOK_DATA.bookMeta ? window.GRADE2S_BOOK_DATA.bookMeta.badge : 'مكتمل 100% (4 فصول • 26 درساً)';
-            const t1 = g2s.terms.find(t => t.id === 'term1');
-            if (t1) {
-              t1.chapters = window.GRADE2S_BOOK_DATA.chapters.map(ch => ({
-                id: ch.id,
-                number: ch.number,
-                title: ch.title,
-                pages: ch.pages || '',
-                lessons_count: (ch.lessons || []).length,
-                status: 'completed',
-                badge: ch.badge || 'مكتمل بالكامل',
-                lessons: (ch.lessons || []).map(l => {
-                  const fullL = (window.GRADE2S_BOOK_DATA.lessons && window.GRADE2S_BOOK_DATA.lessons[l.id]) || {};
-                  return {
-                    id: l.id,
-                    number: l.number || fullL.number || '',
-                    title: fullL.title || l.title || '',
-                    pages: fullL.pages || l.pages || '',
-                    status: 'completed'
-                  };
-                })
-              }));
-            }
-          }
-        }
-      }
+      syncBookIntoStageTree(window.GRADE2S_BOOK_DATA, 'secondary', 'g2s');
     }
     if (window.GRADE3S_BOOK_DATA && window.GRADE3S_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE3S_BOOK_DATA.lessons);
-
-      // Dynamically sync and rebuild the Secondary tree structure in stages from GRADE3S_BOOK_DATA
-      if (window.CURRICULUM_DATA.stages && window.GRADE3S_BOOK_DATA.chapters) {
-        const secStage = window.CURRICULUM_DATA.stages.find(s => s.id === 'secondary');
-        if (secStage && secStage.grades) {
-          const g3s = secStage.grades.find(g => g.id === 'g3s');
-          if (g3s && g3s.terms) {
-            g3s.badge = window.GRADE3S_BOOK_DATA.bookMeta ? window.GRADE3S_BOOK_DATA.bookMeta.badge : 'مكتمل 100% (4 فصول • 22 درساً)';
-            const t1 = g3s.terms.find(t => t.id === 'term1');
-            if (t1) {
-              t1.chapters = window.GRADE3S_BOOK_DATA.chapters.map(ch => ({
-                id: ch.id,
-                number: ch.number,
-                title: ch.title,
-                pages: ch.pages || '',
-                lessons_count: (ch.lessons || []).length,
-                status: 'completed',
-                badge: ch.badge || 'مكتمل بالكامل',
-                lessons: (ch.lessons || []).map(l => {
-                  const fullL = (window.GRADE3S_BOOK_DATA.lessons && window.GRADE3S_BOOK_DATA.lessons[l.id]) || {};
-                  return {
-                    id: l.id,
-                    number: l.number || fullL.number || '',
-                    title: fullL.title || l.title || '',
-                    pages: fullL.pages || l.pages || '',
-                    status: 'completed'
-                  };
-                })
-              }));
-            }
-          }
-        }
-      }
+      syncBookIntoStageTree(window.GRADE3S_BOOK_DATA, 'secondary', 'g3s');
     }
   }
 
@@ -976,12 +938,16 @@
                 const isActive = state.currentLessonId === lesson.id;
                 const isUnlocked = window.FirebaseAuthManager ? window.FirebaseAuthManager.isLessonUnlocked(chapter, lIdx) : true;
                 const lessonNum = lesson.number || (fullLesson && fullLesson.number) || '';
+                const mergedLesson = fullLesson || lesson;
+                const isAssess = isAssessmentLesson(mergedLesson);
+                const assessType = (mergedLesson.lessonType === 'chapter-test' || /-test$/.test(lesson.id)) ? 'is-chapter-test' : (isAssess ? 'is-mid-test' : '');
+                const assessIcon = getAssessmentIcon(mergedLesson);
 
                 lessonsHtml += `
-                  <div class="tree-lesson-item ${isActive ? 'active' : ''} ${!isUnlocked ? 'locked-lesson' : ''}" onclick="window.Platform.selectLesson('${lesson.id}')" title="${escHtml(title)}${!isUnlocked ? ' (مخصص للأعضاء المعتمدين - المعاينة لدرسين)' : ''}">
+                  <div class="tree-lesson-item ${isActive ? 'active' : ''} ${!isUnlocked ? 'locked-lesson' : ''} ${isAssess ? 'is-assessment ' + assessType : ''}" onclick="window.Platform.selectLesson('${lesson.id}')" title="${escHtml(title)}${!isUnlocked ? ' (مخصص للأعضاء المعتمدين - المعاينة لدرسين)' : ''}">
                     <span class="tree-lesson-main">
-                      <span class="lesson-status-dot ${isCompleted ? 'completed' : 'roadmap'}"></span>
-                      ${lessonNum ? `<span class="tree-lesson-num">${escHtml(lessonNum)}</span>` : ''}
+                      ${isAssess ? `<span class="tree-assess-badge">${assessIcon}</span>` : `<span class="lesson-status-dot ${isCompleted ? 'completed' : 'roadmap'}"></span>`}
+                      ${!isAssess && lessonNum ? `<span class="tree-lesson-num">${escHtml(lessonNum)}</span>` : ''}
                       <span class="tree-lesson-title">${escHtml(title || '')}</span>
                     </span>
                     <span class="tree-lesson-meta">
@@ -1423,7 +1389,7 @@
 
           <div class="tree-crumb-item current-lesson" onclick="window.Platform.toggleCrumbDropdown(event, 'crumb-drop-lesson')" title="الدرس الحالي">
             <span class="lesson-status-dot completed" style="margin-left:4px;"></span>
-            <span>🎯 ${lesson.number}: ${lesson.title}</span>
+            <span>${isAssessmentLesson(lesson) ? (getAssessmentIcon(lesson) + ' ' + lesson.title) : ('🎯 ' + lesson.number + ': ' + lesson.title)}</span>
             <span class="crumb-arrow">▾</span>
             <div class="crumb-dropdown" id="crumb-drop-lesson">
               ${lessonsDropHtml}
@@ -1467,7 +1433,7 @@
         ${topTreeBreadcrumbsHtml}
         <div class="lesson-header-main">
           <div class="lesson-title-area">
-            <h2>الدرس ${fmtNum(lesson.number, isG6)}: ${lesson.title}</h2>
+            <h2>${formatLessonHeading(lesson, isG6)}</h2>
             <div class="lesson-subtitle">${lesson.english_title ? (lesson.english_title + ' • ') : ''}صفحات الكتاب المدرسي: ${fmtNum(lesson.pages, isG6)}</div>
             <div class="lesson-meta-badges">
               <span class="meta-badge red">🔒 محتوى مخصص للأعضاء المعتمدين</span>
@@ -1619,7 +1585,7 @@
         ${topTreeBreadcrumbsHtml}
         <div class="lesson-header-main">
           <div class="lesson-title-area">
-            <h2>الدرس ${fmtNum(lesson.number, isG6)}: ${lesson.title}</h2>
+            <h2>${formatLessonHeading(lesson, isG6)}</h2>
             <div class="lesson-subtitle">${lesson.english_title ? (lesson.english_title + ' • ') : ''}صفحات الكتاب المدرسي: ${fmtNum(lesson.pages, isG6)}</div>
             <div class="lesson-meta-badges">
               ${isAdmin ? `
@@ -2030,7 +1996,7 @@
         <!-- Header Banner -->
         <div class="socratic-header-card">
           <div class="socratic-badge-pill">🏛️ منصة سقراط التوليدية • الحوار والاستقصاء المعرفي</div>
-          <h3 class="socratic-main-title">الدرس ${fmtNum(lesson.number, isG6)}: ${lesson.title}</h3>
+          <h3 class="socratic-main-title">${formatLessonHeading(lesson, isG6)}</h3>
           <p class="socratic-lead">حوار فلسفي استقصائي يقود المتعلم لاكتشاف المفهوم وتصحيح التصورات البديلة عبر التفكير الناقد والبرهان المنطقي.</p>
         </div>
 

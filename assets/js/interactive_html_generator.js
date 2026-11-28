@@ -94,9 +94,11 @@
     const worksheet = lesson.worksheet || { exploratory: '', exercises: [], reflection: '' };
 
     // Format lesson metadata
+    const isAssessment = !!(lesson.isAssessment || lesson.lessonType === 'mid-chapter-test' || lesson.lessonType === 'chapter-test' || /-(mid|test)$/.test(String(lesson.id || '')));
     const lessonTitle = escapeHtml(numFmt(lesson.title || 'درس رياضيات'));
     const lessonNumber = numFmt(lesson.number || '1');
     const lessonPages = numFmt(lesson.pages || 'غير محدد');
+    const lessonHeadingText = isAssessment ? lessonTitle : `الدرس ${lessonNumber}: ${lessonTitle}`;
 
     // Socratic steps JSON serialized for embedding
     const socraticSteps = (socratic.dialogue || []).map((step, idx) => ({
@@ -134,7 +136,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-  <title>الدرس ${lessonNumber}: ${lessonTitle} | منصة الرائد التعليمية</title>
+  <title>${lessonHeadingText} | منصة الرائد التعليمية</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <style>
     .katex, .sec-math .katex, .ltr-math .katex { direction: ltr !important; unicode-bidi: isolate !important; font-style: normal !important; font-weight: 400 !important; vertical-align: middle !important; }
@@ -857,7 +859,7 @@
     <div class="header-card">
       <div class="header-top-row">
         <div class="header-titles">
-          <h1>الدرس ${lessonNumber}: ${lessonTitle}</h1>
+          <h1>${lessonHeadingText}</h1>
           <p style="color:var(--text-muted); font-size:0.92rem;">
             صفحات الكتاب المدرسي: <strong>${lessonPages}</strong>
           </p>

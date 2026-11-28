@@ -18,7 +18,7 @@ window.CURRICULUM_DATA = {
         {
           "id": "g6",
           "name": "الصف السادس الابتدائي",
-          "badge": "مكتمل ١٠٠٪ (٥ فصول • ٣٥ درساً)",
+          "badge": "مكتمل ١٠٠٪ (٥ فصول • ٣٥ درساً + ١٠ اختبارات)",
           "terms": [
             {
               "id": "term1",
@@ -29,7 +29,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ١",
                   "title": "الجبر: الأنماط العددية والدوال",
                   "pages": "ص ١٠ – ٥١",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٠ – ٥١)",
                   "lessons": [
@@ -62,6 +62,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g6-t1-c1-mid",
+                      "number": "منتصف ١",
+                      "title": "اختبار منتصف الفصل ١: الجبر — الأنماط العددية والدوال",
+                      "pages": "ص ٣٢",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g6-t1-c1-l5",
                       "number": "١-٥",
                       "title": "الجبر: المتغيرات والعبارات",
@@ -88,6 +97,15 @@ window.CURRICULUM_DATA = {
                       "title": "الجبر: المعادلات",
                       "pages": "ص ٤٥ – ٤٨",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g6-t1-c1-test",
+                      "number": "اختبار ١",
+                      "title": "اختبار الفصل ١: الجبر — الأنماط العددية والدوال",
+                      "pages": "ص ٤٩",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -96,7 +114,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٢",
                   "title": "الإحصاء والتمثيلات البيانية",
                   "pages": "ص ٥٢ – ٨٣",
-                  "lessons_count": 5,
+                  "lessons_count": 7,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ٥٢ – ٨٣)",
                   "lessons": [
@@ -122,6 +140,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g6-t1-c2-mid",
+                      "number": "منتصف ٢",
+                      "title": "اختبار منتصف الفصل ٢: الإحصاء والتمثيلات البيانية",
+                      "pages": "ص ٦٩",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g6-t1-c2-l4",
                       "number": "٢-٤",
                       "title": "المتوسط الحسابي",
@@ -134,6 +161,15 @@ window.CURRICULUM_DATA = {
                       "title": "الوسيط والمنوال والمدى",
                       "pages": "ص ٧٥ – ٨٠",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g6-t1-c2-test",
+                      "number": "اختبار ٢",
+                      "title": "اختبار الفصل ٢: الإحصاء والتمثيلات البيانية",
+                      "pages": "ص ٨١",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -142,7 +178,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٣",
                   "title": "العمليات على الكسور العشرية",
                   "pages": "ص ٨٤ – ١٣٧",
-                  "lessons_count": 10,
+                  "lessons_count": 12,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ٨٤ – ١٣٧)",
                   "lessons": [
@@ -182,6 +218,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g6-t1-c3-mid",
+                      "number": "منتصف ٣",
+                      "title": "اختبار منتصف الفصل ٣: العمليات على الكسور العشرية",
+                      "pages": "ص ١٠٩",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g6-t1-c3-l6",
                       "number": "٣-٦",
                       "title": "ضرب الكسور العشرية في أعداد كلية",
@@ -215,6 +260,15 @@ window.CURRICULUM_DATA = {
                       "title": "خطة حل المسألة: التحقق من معقولية الإجابة",
                       "pages": "ص ١٣٣ – ١٣٤",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g6-t1-c3-test",
+                      "number": "اختبار ٣",
+                      "title": "اختبار الفصل ٣: العمليات على الكسور العشرية",
+                      "pages": "ص ١٣٥",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -223,7 +277,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٤",
                   "title": "الكسور الاعتيادية والكسور العشرية",
                   "pages": "ص ١٣٨ – ١٧٩",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٣٨ – ١٧٩)",
                   "lessons": [
@@ -256,6 +310,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g6-t1-c4-mid",
+                      "number": "منتصف ٤",
+                      "title": "اختبار منتصف الفصل ٤: الكسور الاعتيادية والكسور العشرية",
+                      "pages": "ص ١٥٨",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g6-t1-c4-l5",
                       "number": "٤-٥",
                       "title": "المضاعف المشترك الأصغر",
@@ -282,6 +345,15 @@ window.CURRICULUM_DATA = {
                       "title": "كتابة الكسور الاعتيادية في صورة كسور عشرية",
                       "pages": "ص ١٧٢ – ١٧٦",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g6-t1-c4-test",
+                      "number": "اختبار ٤",
+                      "title": "اختبار الفصل ٤: الكسور الاعتيادية والكسور العشرية",
+                      "pages": "ص ١٧٧",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -290,7 +362,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٥",
                   "title": "القياس: الطول والكتلة والسعة",
                   "pages": "ص ١٨٠ – ٢٠٥",
-                  "lessons_count": 4,
+                  "lessons_count": 6,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٨٠ – ٢٠٥)",
                   "lessons": [
@@ -309,6 +381,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g6-t1-c5-mid",
+                      "number": "منتصف ٥",
+                      "title": "اختبار منتصف الفصل ٥: القياس — الطول والكتلة والسعة",
+                      "pages": "ص ١٩٥",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g6-t1-c5-l3",
                       "number": "٥-٣",
                       "title": "مهارة حل المسألة: استعمال مقياس مرجعي",
@@ -321,6 +402,15 @@ window.CURRICULUM_DATA = {
                       "title": "التحويل بين الوحدات في النظام المتري",
                       "pages": "ص ١٩٨ – ٢٠٢",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g6-t1-c5-test",
+                      "number": "اختبار ٥",
+                      "title": "اختبار الفصل ٥: القياس — الطول والكتلة والسعة",
+                      "pages": "ص ٢٠٣",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 }
@@ -384,7 +474,7 @@ window.CURRICULUM_DATA = {
         {
           "id": "g1m",
           "name": "الصف الأول المتوسط",
-          "badge": "مكتمل ١٠٠٪ (٤ فصول • ٣١ درساً)",
+          "badge": "مكتمل ١٠٠٪ (٤ فصول • ٣١ درساً + ٨ اختبارات)",
           "terms": [
             {
               "id": "term1",
@@ -395,7 +485,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ١",
                   "title": "الجبر والدوال",
                   "pages": "ص ١٠ – ٤٧",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٠ – ٤٧)",
                   "lessons": [
@@ -435,6 +525,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1m-t1-c1-mid",
+                      "number": "منتصف ١",
+                      "title": "اختبار منتصف الفصل ١: الجبر والدوال",
+                      "pages": "ص ٣١",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1m-t1-c1-l6",
                       "number": "١-٦",
                       "title": "الجبر: المعادلات",
@@ -454,6 +553,15 @@ window.CURRICULUM_DATA = {
                       "title": "الجبر: المعادلات والدوال",
                       "pages": "ص ٤٠ – ٤٤",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1m-t1-c1-test",
+                      "number": "اختبار ١",
+                      "title": "اختبار الفصل ١: الجبر والدوال",
+                      "pages": "ص ٤٥",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -462,7 +570,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٢",
                   "title": "الأعداد الصحيحة",
                   "pages": "ص ٤٨ – ٩١",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ٤٨ – ٩١)",
                   "lessons": [
@@ -495,6 +603,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1m-t1-c2-mid",
+                      "number": "منتصف ٢",
+                      "title": "اختبار منتصف الفصل ٢: الأعداد الصحيحة",
+                      "pages": "ص ٧٠",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1m-t1-c2-l5",
                       "number": "٢-٥",
                       "title": "طرح الأعداد الصحيحة",
@@ -521,6 +638,15 @@ window.CURRICULUM_DATA = {
                       "title": "قسمة الأعداد الصحيحة",
                       "pages": "ص ٨٤ – ٩١",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1m-t1-c2-test",
+                      "number": "اختبار ٢",
+                      "title": "اختبار الفصل ٢: الأعداد الصحيحة",
+                      "pages": "ص ٨٩",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -529,7 +655,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٣",
                   "title": "الجبر: المعادلات الخطية والدوال",
                   "pages": "ص ٩٢ – ١٣٧",
-                  "lessons_count": 7,
+                  "lessons_count": 9,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ٩٢ – ١٣٧)",
                   "lessons": [
@@ -562,6 +688,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1m-t1-c3-mid",
+                      "number": "منتصف ٣",
+                      "title": "اختبار منتصف الفصل ٣: المعادلات الخطية والدوال",
+                      "pages": "ص ١١٦",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1m-t1-c3-l5",
                       "number": "٣-٥",
                       "title": "المعادلات ذات الخطوتين",
@@ -581,6 +716,15 @@ window.CURRICULUM_DATA = {
                       "title": "التمثيل البياني للدوال",
                       "pages": "ص ١٢٨ – ١٣٧",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1m-t1-c3-test",
+                      "number": "اختبار ٣",
+                      "title": "اختبار الفصل ٣: المعادلات الخطية والدوال",
+                      "pages": "ص ١٣٥",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -589,7 +733,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٤",
                   "title": "النسبة والتناسب",
                   "pages": "ص ١٣٨ – ١٨٣",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٣٨ – ١٨٣)",
                   "lessons": [
@@ -622,6 +766,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1m-t1-c4-mid",
+                      "number": "منتصف ٤",
+                      "title": "اختبار منتصف الفصل ٤: النسبة والتناسب",
+                      "pages": "ص ١٦٠",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1m-t1-c4-l5",
                       "number": "٤-٥",
                       "title": "الجبر: حل التناسبات",
@@ -648,6 +801,15 @@ window.CURRICULUM_DATA = {
                       "title": "الكسور والنسب المئوية",
                       "pages": "ص ١٧٦ – ١٨٣",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1m-t1-c4-test",
+                      "number": "اختبار ٤",
+                      "title": "اختبار الفصل ٤: النسبة والتناسب",
+                      "pages": "ص ١٨١",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 }
@@ -696,7 +858,7 @@ window.CURRICULUM_DATA = {
         {
           "id": "g3m",
           "name": "الصف الثالث المتوسط",
-          "badge": "مكتمل بالكامل (٥ فصول - ٢٥ درساً)",
+          "badge": "مكتمل بالكامل (٥ فصول • ٢٥ درساً + ١٠ اختبارات)",
           "terms": [
             {
               "id": "term1",
@@ -707,43 +869,62 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ١",
                   "title": "المعادلات الخطية",
                   "pages": "ص ١٢ – ٤٣",
+                  "lessons_count": 7,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٢ – ٤٣)",
                   "lessons": [
                     {
                       "id": "g3m-t1-c1-l1",
                       "number": "١-١",
-                      "title": "الدرس ١-١: المعادلات",
+                      "title": "المعادلات",
                       "pages": "ص ١٢-١٧",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c1-l2",
                       "number": "١-٢",
-                      "title": "الدرس ١-٢: حل المعادلات ذات الخطوة الواحدة",
+                      "title": "حل المعادلات ذات الخطوة الواحدة",
                       "pages": "ص ٢٠-٢٥",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c1-l3",
                       "number": "١-٣",
-                      "title": "الدرس ١-٣: حل المعادلات المتعددة الخطوات",
+                      "title": "حل المعادلات المتعددة الخطوات",
                       "pages": "ص ٢٧-٣١",
                       "status": "completed"
                     },
                     {
+                      "id": "g3m-t1-c1-mid",
+                      "number": "منتصف ١",
+                      "title": "اختبار منتصف الفصل ١: المعادلات الخطية",
+                      "pages": "ص ٣٢",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g3m-t1-c1-l4",
                       "number": "١-٤",
-                      "title": "الدرس ١-٤: حل المعادلات التي تحتوي متغيراً في طرفيها",
+                      "title": "حل المعادلات التي تحتوي متغيراً في طرفيها",
                       "pages": "ص ٣٣-٣٧",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c1-l5",
                       "number": "١-٥",
-                      "title": "الدرس ١-٥: حل المعادلات التي تتضمن القيمة المطلقة",
+                      "title": "حل المعادلات التي تتضمن القيمة المطلقة",
                       "pages": "ص ٣٨-٤٣",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g3m-t1-c1-test",
+                      "number": "اختبار ١",
+                      "title": "اختبار الفصل ١: المعادلات الخطية",
+                      "pages": "ص ٤٥",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -752,50 +933,69 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٢",
                   "title": "العلاقات والدوال الخطية",
                   "pages": "ص ٥٠ – ٨٨",
+                  "lessons_count": 8,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ٥٠ – ٨٨)",
                   "lessons": [
                     {
                       "id": "g3m-t1-c2-l1",
                       "number": "٢-١",
-                      "title": "الدرس ٢-١: العلاقات",
+                      "title": "العلاقات",
                       "pages": "ص ٥٠-٥٥",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c2-l2",
                       "number": "٢-٢",
-                      "title": "الدرس ٢-٢: الدوال",
+                      "title": "الدوال",
                       "pages": "ص ٥٦-٦٢",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c2-l3",
                       "number": "٢-٣",
-                      "title": "الدرس ٢-٣: تمثيل المعادلات الخطية بيانياً",
+                      "title": "تمثيل المعادلات الخطية بيانياً",
                       "pages": "ص ٦٣-٦٩",
                       "status": "completed"
                     },
                     {
+                      "id": "g3m-t1-c2-mid",
+                      "number": "منتصف ٢",
+                      "title": "اختبار منتصف الفصل ٢: العلاقات والدوال الخطية",
+                      "pages": "ص ٧٠",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g3m-t1-c2-l4",
                       "number": "٢-٤",
-                      "title": "الدرس ٢-٤: حل المعادلات الخطية بيانياً",
+                      "title": "حل المعادلات الخطية بيانياً",
                       "pages": "ص ٧١-٧٥",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c2-l5",
                       "number": "٢-٥",
-                      "title": "الدرس ٢-٥: معدل التغير والميل",
+                      "title": "معدل التغير والميل",
                       "pages": "ص ٧٦-٨٢",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c2-l6",
                       "number": "٢-٦",
-                      "title": "الدرس ٢-٦: المتتابعات الحسابية كدوال خطية",
+                      "title": "المتتابعات الحسابية كدوال خطية",
                       "pages": "ص ٨٣-٨٨",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g3m-t1-c2-test",
+                      "number": "اختبار ٢",
+                      "title": "اختبار الفصل ٢: العلاقات والدوال الخطية",
+                      "pages": "ص ٨٩",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -804,36 +1004,55 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٣",
                   "title": "الدوال الخطية",
                   "pages": "ص ٩٤ – ١١٨",
+                  "lessons_count": 6,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ٩٤ – ١١٨)",
                   "lessons": [
                     {
                       "id": "g3m-t1-c3-l1",
                       "number": "٣-١",
-                      "title": "الدرس ٣-١: تمثيل المعادلات المكتوبة بصيغة الميل والمقطع بيانياً",
+                      "title": "تمثيل المعادلات المكتوبة بصيغة الميل والمقطع بيانياً",
                       "pages": "ص ٩٤-٩٩",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c3-l2",
                       "number": "٣-٢",
-                      "title": "الدرس ٣-٢: كتابة المعادلات بصيغة الميل والمقطع",
+                      "title": "كتابة المعادلات بصيغة الميل والمقطع",
                       "pages": "ص ١٠٠-١٠٦",
                       "status": "completed"
                     },
                     {
+                      "id": "g3m-t1-c3-mid",
+                      "number": "منتصف ٣",
+                      "title": "اختبار منتصف الفصل ٣: الدوال الخطية",
+                      "pages": "ص ١٠٧",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g3m-t1-c3-l3",
                       "number": "٣-٣",
-                      "title": "الدرس ٣-٣: كتابة المعادلات بصيغة الميل ونقطة",
+                      "title": "كتابة المعادلات بصيغة الميل ونقطة",
                       "pages": "ص ١٠٨-١١٢",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c3-l4",
                       "number": "٣-٤",
-                      "title": "الدرس ٣-٤: المستقيمات المتوازية والمستقيمات المتعامدة",
+                      "title": "المستقيمات المتوازية والمستقيمات المتعامدة",
                       "pages": "ص ١١٣-١١٨",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g3m-t1-c3-test",
+                      "number": "اختبار ٣",
+                      "title": "اختبار الفصل ٣: الدوال الخطية",
+                      "pages": "ص ١١٩",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -842,43 +1061,62 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٤",
                   "title": "المتباينات الخطية",
                   "pages": "ص ١٢٤ – ١٥٢",
+                  "lessons_count": 7,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٢٤ – ١٥٢)",
                   "lessons": [
                     {
                       "id": "g3m-t1-c4-l1",
                       "number": "٤-١",
-                      "title": "الدرس ٤-١: حل المتباينات بالجمع أو بالطرح",
+                      "title": "حل المتباينات بالجمع أو بالطرح",
                       "pages": "ص ١٢٤-١٢٨",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c4-l2",
                       "number": "٤-٢",
-                      "title": "الدرس ٤-٢: حل المتباينات بالضرب أو بالقسمة",
+                      "title": "حل المتباينات بالضرب أو بالقسمة",
                       "pages": "ص ١٣٠-١٣٤",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c4-l3",
                       "number": "٤-٣",
-                      "title": "الدرس ٤-٣: حل المتباينات المتعددة الخطوات",
+                      "title": "حل المتباينات المتعددة الخطوات",
                       "pages": "ص ١٣٥-١٤٠",
                       "status": "completed"
                     },
                     {
+                      "id": "g3m-t1-c4-mid",
+                      "number": "منتصف ٤",
+                      "title": "اختبار منتصف الفصل ٤: المتباينات الخطية",
+                      "pages": "ص ١٤١",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g3m-t1-c4-l4",
                       "number": "٤-٤",
-                      "title": "الدرس ٤-٤: حل المتباينات المركبة",
+                      "title": "حل المتباينات المركبة",
                       "pages": "ص ١٤٣-١٤٧",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c4-l5",
                       "number": "٤-٥",
-                      "title": "الدرس ٤-٥: حل المتباينات التي تتضمن القيمة المطلقة",
+                      "title": "حل المتباينات التي تتضمن القيمة المطلقة",
                       "pages": "ص ١٤٨-١٥٢",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g3m-t1-c4-test",
+                      "number": "اختبار ٤",
+                      "title": "اختبار الفصل ٤: المتباينات الخطية",
+                      "pages": "ص ١٥٣",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -887,43 +1125,62 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل ٥",
                   "title": "أنظمة المعادلات الخطية",
                   "pages": "ص ١٥٨ – ١٨٩",
+                  "lessons_count": 7,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (ص ١٥٨ – ١٨٩)",
                   "lessons": [
                     {
                       "id": "g3m-t1-c5-l1",
                       "number": "٥-١",
-                      "title": "الدرس ٥-١: حل نظام من معادلتين خطيتين بيانياً",
+                      "title": "حل نظام من معادلتين خطيتين بيانياً",
                       "pages": "ص ١٥٨-١٦٣",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c5-l2",
                       "number": "٥-٢",
-                      "title": "الدرس ٥-٢: حل نظام من معادلتين خطيتين بالتعويض",
+                      "title": "حل نظام من معادلتين خطيتين بالتعويض",
                       "pages": "ص ١٦٦-١٧٠",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c5-l3",
                       "number": "٥-٣",
-                      "title": "الدرس ٥-٣: حل نظام من معادلتين خطيتين بالحذف باستعمال الجمع أو الطرح",
+                      "title": "حل نظام من معادلتين خطيتين بالحذف باستعمال الجمع أو الطرح",
                       "pages": "ص ١٧١-١٧٧",
                       "status": "completed"
                     },
                     {
+                      "id": "g3m-t1-c5-mid",
+                      "number": "منتصف ٥",
+                      "title": "اختبار منتصف الفصل ٥: أنظمة المعادلات الخطية",
+                      "pages": "ص ١٧٨",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g3m-t1-c5-l4",
                       "number": "٥-٤",
-                      "title": "الدرس ٥-٤: حل نظام من معادلتين خطيتين بالحذف باستعمال الضرب",
+                      "title": "حل نظام من معادلتين خطيتين بالحذف باستعمال الضرب",
                       "pages": "ص ١٧٩-١٨٤",
                       "status": "completed"
                     },
                     {
                       "id": "g3m-t1-c5-l5",
                       "number": "٥-٥",
-                      "title": "الدرس ٥-٥: تطبيقات على النظام المكون من معادلتين خطيتين",
+                      "title": "تطبيقات على النظام المكون من معادلتين خطيتين",
                       "pages": "ص ١٨٥-١٨٩",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g3m-t1-c5-test",
+                      "number": "اختبار ٥",
+                      "title": "اختبار الفصل ٥: أنظمة المعادلات الخطية",
+                      "pages": "ص ١٩٠",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 }
@@ -987,7 +1244,7 @@ window.CURRICULUM_DATA = {
         {
           "id": "g1s",
           "name": "الصف الأول الثانوي (رياضيات 1)",
-          "badge": "مكتمل 100% (4 فصول • 27 درساً)",
+          "badge": "مكتمل بالكامل (4 فصول • 27 درساً + 8 اختبارات)",
           "terms": [
             {
               "id": "term1",
@@ -998,7 +1255,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 1",
                   "title": "التبرير والبرهان",
                   "pages": "10 - 83",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (10 - 83)",
                   "lessons": [
@@ -1038,6 +1295,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1s-t1-c1-mid",
+                      "number": "منتصف 1",
+                      "title": "اختبار منتصف الفصل 1: التبرير والبرهان",
+                      "pages": "ص 52",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1s-t1-c1-l6",
                       "number": "1-6",
                       "title": "البرهان الجبري",
@@ -1057,6 +1323,15 @@ window.CURRICULUM_DATA = {
                       "title": "إثبات علاقات بين الزوايا",
                       "pages": "ص 66 – 73",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1s-t1-c1-test",
+                      "number": "اختبار 1",
+                      "title": "اختبار الفصل 1: التبرير والبرهان",
+                      "pages": "ص 79",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -1065,7 +1340,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 2",
                   "title": "التوازي والتعامد",
                   "pages": "84 - 143",
-                  "lessons_count": 6,
+                  "lessons_count": 8,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (84 - 143)",
                   "lessons": [
@@ -1091,6 +1366,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1s-t1-c2-mid",
+                      "number": "منتصف 2",
+                      "title": "اختبار منتصف الفصل 2: التوازي والتعامد",
+                      "pages": "ص 108",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1s-t1-c2-l4",
                       "number": "2-4",
                       "title": "ميل المستقيم",
@@ -1110,6 +1394,15 @@ window.CURRICULUM_DATA = {
                       "title": "الأعمدة والمسافة",
                       "pages": "126-134",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1s-t1-c2-test",
+                      "number": "اختبار 2",
+                      "title": "اختبار الفصل 2: التوازي والتعامد",
+                      "pages": "ص 139",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -1118,7 +1411,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 3",
                   "title": "المثلثات المتطابقة",
                   "pages": "144 - 211",
-                  "lessons_count": 7,
+                  "lessons_count": 9,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (144 - 211)",
                   "lessons": [
@@ -1151,6 +1444,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1s-t1-c3-mid",
+                      "number": "منتصف 3",
+                      "title": "اختبار منتصف الفصل 3: المثلثات المتطابقة",
+                      "pages": "ص 178",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1s-t1-c3-l5",
                       "number": "3-5",
                       "title": "إثبات تطابق المثلثات ASA, AAS",
@@ -1170,6 +1472,15 @@ window.CURRICULUM_DATA = {
                       "title": "المثلثات والبرهان الإحداثي",
                       "pages": "196-201",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1s-t1-c3-test",
+                      "number": "اختبار 3",
+                      "title": "اختبار الفصل 3: المثلثات المتطابقة",
+                      "pages": "ص 207",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 },
@@ -1178,7 +1489,7 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 4",
                   "title": "العلاقات في المثلث",
                   "pages": "212 - 271",
-                  "lessons_count": 6,
+                  "lessons_count": 8,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (212 - 271)",
                   "lessons": [
@@ -1204,6 +1515,15 @@ window.CURRICULUM_DATA = {
                       "status": "completed"
                     },
                     {
+                      "id": "g1s-t1-c4-mid",
+                      "number": "منتصف 4",
+                      "title": "اختبار منتصف الفصل 4: العلاقات في المثلث",
+                      "pages": "ص 240",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
                       "id": "g1s-t1-c4-l4",
                       "number": "4-4",
                       "title": "البرهان غير المباشر",
@@ -1223,6 +1543,15 @@ window.CURRICULUM_DATA = {
                       "title": "المتباينات في مثلثين",
                       "pages": "255-262",
                       "status": "completed"
+                    },
+                    {
+                      "id": "g1s-t1-c4-test",
+                      "number": "اختبار 4",
+                      "title": "اختبار الفصل 4: العلاقات في المثلث",
+                      "pages": "ص 267",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
                     }
                   ]
                 }
@@ -1263,7 +1592,7 @@ window.CURRICULUM_DATA = {
         {
           "id": "g2s",
           "name": "الصف الثاني الثانوي (رياضيات 2)",
-          "badge": "مكتمل 100% (4 فصول • 26 درساً)",
+          "badge": "مكتمل بالكامل (4 فصول • 26 درساً + 8 اختبارات)",
           "terms": [
             {
               "id": "term1",
@@ -1274,16 +1603,70 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 1",
                   "title": "الدوال والمتباينات",
                   "pages": "10 - 59",
-                  "lessons_count": 6,
+                  "lessons_count": 8,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (10 - 59)",
                   "lessons": [
-                    { "id": "g2s-t1-c1-l1", "number": "1-1", "title": "خصائص الأعداد الحقيقية", "pages": "ص 12 – 17", "status": "completed" },
-                    { "id": "g2s-t1-c1-l2", "number": "1-2", "title": "العلاقات والدوال", "pages": "ص 18 – 24", "status": "completed" },
-                    { "id": "g2s-t1-c1-l3", "number": "1-3", "title": "دوال خاصة", "pages": "ص 25 – 31", "status": "completed" },
-                    { "id": "g2s-t1-c1-l4", "number": "1-4", "title": "تمثيل المتباينات الخطية ومتباينات القيمة المطلقة بيانياً", "pages": "ص 32 – 36", "status": "completed" },
-                    { "id": "g2s-t1-c1-l5", "number": "1-5", "title": "حل أنظمة المتباينات الخطية بيانياً", "pages": "ص 37 – 43", "status": "completed" },
-                    { "id": "g2s-t1-c1-l6", "number": "1-6", "title": "البرمجة الخطية والحل الأمثل", "pages": "ص 44 – 49", "status": "completed" }
+                    {
+                      "id": "g2s-t1-c1-l1",
+                      "number": "1-1",
+                      "title": "خصائص الأعداد الحقيقية",
+                      "pages": "ص 12 – 17",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c1-l2",
+                      "number": "1-2",
+                      "title": "العلاقات والدوال",
+                      "pages": "ص 18 – 24",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c1-l3",
+                      "number": "1-3",
+                      "title": "دوال خاصة",
+                      "pages": "ص 25 – 31",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c1-mid",
+                      "number": "منتصف 1",
+                      "title": "اختبار منتصف الفصل 1: الدوال والمتباينات",
+                      "pages": "ص 31",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2s-t1-c1-l4",
+                      "number": "1-4",
+                      "title": "تمثيل المتباينات الخطية ومتباينات القيمة المطلقة بيانياً",
+                      "pages": "ص 32 – 36",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c1-l5",
+                      "number": "1-5",
+                      "title": "حل أنظمة المتباينات الخطية بيانياً",
+                      "pages": "ص 37 – 43",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c1-l6",
+                      "number": "1-6",
+                      "title": "البرمجة الخطية والحل الأمثل",
+                      "pages": "ص 44 – 49",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c1-test",
+                      "number": "اختبار 1",
+                      "title": "اختبار الفصل 1: الدوال والمتباينات",
+                      "pages": "ص 55",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 },
                 {
@@ -1291,15 +1674,63 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 2",
                   "title": "المصفوفات",
                   "pages": "60 - 105",
-                  "lessons_count": 5,
+                  "lessons_count": 7,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (60 - 105)",
                   "lessons": [
-                    { "id": "g2s-t1-c2-l1", "number": "2-1", "title": "مقدمة في المصفوفات", "pages": "ص 62 – 68", "status": "completed" },
-                    { "id": "g2s-t1-c2-l2", "number": "2-2", "title": "العمليات على المصفوفات", "pages": "ص 69 – 74", "status": "completed" },
-                    { "id": "g2s-t1-c2-l3", "number": "2-3", "title": "ضرب المصفوفات", "pages": "ص 75 – 82", "status": "completed" },
-                    { "id": "g2s-t1-c2-l4", "number": "2-4", "title": "المحددات وقاعدة كرامر", "pages": "ص 83 – 90", "status": "completed" },
-                    { "id": "g2s-t1-c2-l5", "number": "2-5", "title": "النظير الضربي للمصفوفة وأنظمة المعادلات الخطية", "pages": "ص 91 – 97", "status": "completed" }
+                    {
+                      "id": "g2s-t1-c2-l1",
+                      "number": "2-1",
+                      "title": "مقدمة في المصفوفات",
+                      "pages": "ص 62 – 68",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c2-l2",
+                      "number": "2-2",
+                      "title": "العمليات على المصفوفات",
+                      "pages": "ص 69 – 74",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c2-l3",
+                      "number": "2-3",
+                      "title": "ضرب المصفوفات",
+                      "pages": "ص 75 – 82",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c2-mid",
+                      "number": "منتصف 2",
+                      "title": "اختبار منتصف الفصل 2: المصفوفات",
+                      "pages": "ص 82",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2s-t1-c2-l4",
+                      "number": "2-4",
+                      "title": "المحددات وقاعدة كرامر",
+                      "pages": "ص 83 – 90",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c2-l5",
+                      "number": "2-5",
+                      "title": "النظير الضربي للمصفوفة وأنظمة المعادلات الخطية",
+                      "pages": "ص 91 – 97",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c2-test",
+                      "number": "اختبار 2",
+                      "title": "اختبار الفصل 2: المصفوفات",
+                      "pages": "ص 101",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 },
                 {
@@ -1307,18 +1738,84 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 3",
                   "title": "كثيرات الحدود ودوالها",
                   "pages": "106 - 175",
-                  "lessons_count": 8,
+                  "lessons_count": 10,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (106 - 175)",
                   "lessons": [
-                    { "id": "g2s-t1-c3-l1", "number": "3-1", "title": "الأعداد المركبة", "pages": "ص 108 – 114", "status": "completed" },
-                    { "id": "g2s-t1-c3-l2", "number": "3-2", "title": "القانون العام والمميز", "pages": "ص 115 – 124", "status": "completed" },
-                    { "id": "g2s-t1-c3-l3", "number": "3-3", "title": "العمليات على كثيرات الحدود", "pages": "ص 125 – 130", "status": "completed" },
-                    { "id": "g2s-t1-c3-l4", "number": "3-4", "title": "قسمة كثيرات الحدود", "pages": "ص 131 – 137", "status": "completed" },
-                    { "id": "g2s-t1-c3-l5", "number": "3-5", "title": "دوال كثيرات الحدود", "pages": "ص 138 – 144", "status": "completed" },
-                    { "id": "g2s-t1-c3-l6", "number": "3-6", "title": "حل معادلات كثيرات الحدود", "pages": "ص 145 – 154", "status": "completed" },
-                    { "id": "g2s-t1-c3-l7", "number": "3-7", "title": "نظريتا الباقي والعوامل", "pages": "ص 155 – 160", "status": "completed" },
-                    { "id": "g2s-t1-c3-l8", "number": "3-8", "title": "الجذور والأصفار", "pages": "ص 161 – 170", "status": "completed" }
+                    {
+                      "id": "g2s-t1-c3-l1",
+                      "number": "3-1",
+                      "title": "الأعداد المركبة",
+                      "pages": "ص 108 – 114",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-l2",
+                      "number": "3-2",
+                      "title": "القانون العام والمميز",
+                      "pages": "ص 115 – 124",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-l3",
+                      "number": "3-3",
+                      "title": "العمليات على كثيرات الحدود",
+                      "pages": "ص 125 – 130",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-l4",
+                      "number": "3-4",
+                      "title": "قسمة كثيرات الحدود",
+                      "pages": "ص 131 – 137",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-mid",
+                      "number": "منتصف 3",
+                      "title": "اختبار منتصف الفصل 3: كثيرات الحدود ودوالها",
+                      "pages": "ص 137",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2s-t1-c3-l5",
+                      "number": "3-5",
+                      "title": "دوال كثيرات الحدود",
+                      "pages": "ص 138 – 144",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-l6",
+                      "number": "3-6",
+                      "title": "حل معادلات كثيرات الحدود",
+                      "pages": "ص 145 – 154",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-l7",
+                      "number": "3-7",
+                      "title": "نظريتا الباقي والعوامل",
+                      "pages": "ص 155 – 160",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-l8",
+                      "number": "3-8",
+                      "title": "الجذور والأصفار",
+                      "pages": "ص 161 – 170",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c3-test",
+                      "number": "اختبار 3",
+                      "title": "اختبار الفصل 3: كثيرات الحدود ودوالها",
+                      "pages": "ص 171",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 },
                 {
@@ -1326,17 +1823,77 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 4",
                   "title": "العلاقات والدوال العكسية والجذرية",
                   "pages": "176 - 228",
-                  "lessons_count": 7,
+                  "lessons_count": 9,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (176 - 228)",
                   "lessons": [
-                    { "id": "g2s-t1-c4-l1", "number": "4-1", "title": "العمليات على الدوال", "pages": "ص 178 – 184", "status": "completed" },
-                    { "id": "g2s-t1-c4-l2", "number": "4-2", "title": "العلاقات والدوال العكسية", "pages": "ص 185 – 190", "status": "completed" },
-                    { "id": "g2s-t1-c4-l3", "number": "4-3", "title": "دالة الجذر التربيعي", "pages": "ص 191 – 195", "status": "completed" },
-                    { "id": "g2s-t1-c4-l4", "number": "4-4", "title": "العلاقات والدوال الجذرية", "pages": "ص 196 – 202", "status": "completed" },
-                    { "id": "g2s-t1-c4-l5", "number": "4-5", "title": "الأسس النسبية", "pages": "ص 203 – 208", "status": "completed" },
-                    { "id": "g2s-t1-c4-l6", "number": "4-6", "title": "حل المعادلات والمتباينات الجذرية", "pages": "ص 209 – 214", "status": "completed" },
-                    { "id": "g2s-t1-c4-l7", "number": "4-7", "title": "أنظمة المعادلات غير الخطية", "pages": "ص 215 – 222", "status": "completed" }
+                    {
+                      "id": "g2s-t1-c4-l1",
+                      "number": "4-1",
+                      "title": "العمليات على الدوال",
+                      "pages": "ص 178 – 184",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-l2",
+                      "number": "4-2",
+                      "title": "العلاقات والدوال العكسية",
+                      "pages": "ص 185 – 190",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-l3",
+                      "number": "4-3",
+                      "title": "دالة الجذر التربيعي",
+                      "pages": "ص 191 – 195",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-l4",
+                      "number": "4-4",
+                      "title": "العلاقات والدوال الجذرية",
+                      "pages": "ص 196 – 202",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-mid",
+                      "number": "منتصف 4",
+                      "title": "اختبار منتصف الفصل 4: العلاقات والدوال العكسية والجذرية",
+                      "pages": "ص 202",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2s-t1-c4-l5",
+                      "number": "4-5",
+                      "title": "الأسس النسبية",
+                      "pages": "ص 203 – 208",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-l6",
+                      "number": "4-6",
+                      "title": "حل المعادلات والمتباينات الجذرية",
+                      "pages": "ص 209 – 214",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-l7",
+                      "number": "4-7",
+                      "title": "أنظمة المعادلات غير الخطية",
+                      "pages": "ص 215 – 222",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2s-t1-c4-test",
+                      "number": "اختبار 4",
+                      "title": "اختبار الفصل 4: العلاقات والدوال العكسية والجذرية",
+                      "pages": "ص 228",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 }
               ]
@@ -1346,7 +1903,7 @@ window.CURRICULUM_DATA = {
         {
           "id": "g3s",
           "name": "الصف الثالث الثانوي (رياضيات 3)",
-          "badge": "مكتمل 100% (4 فصول • 22 درساً)",
+          "badge": "مكتمل بالكامل (4 فصول • 22 درساً + 8 اختبارات)",
           "terms": [
             {
               "id": "term1",
@@ -1357,17 +1914,77 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 1",
                   "title": "تحليل الدوال",
                   "pages": "8 - 79",
-                  "lessons_count": 7,
+                  "lessons_count": 9,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (8 - 79)",
                   "lessons": [
-                    { "id": "g3s-t1-c1-l1", "number": "1-1", "title": "الدوال", "pages": "ص 10 – 17", "status": "completed" },
-                    { "id": "g3s-t1-c1-l2", "number": "1-2", "title": "تحليل التمثيلات البيانية للدوال والعلاقات", "pages": "ص 18 – 27", "status": "completed" },
-                    { "id": "g3s-t1-c1-l3", "number": "1-3", "title": "الاتصال والنهايات", "pages": "ص 28 – 37", "status": "completed" },
-                    { "id": "g3s-t1-c1-l4", "number": "1-4", "title": "القيم القصوى ومتوسط معدل التغير", "pages": "ص 38 – 46", "status": "completed" },
-                    { "id": "g3s-t1-c1-l5", "number": "1-5", "title": "الدوال الرئيسة (الأم) والتحويلات الهندسية", "pages": "ص 48 – 57", "status": "completed" },
-                    { "id": "g3s-t1-c1-l6", "number": "1-6", "title": "العمليات على الدوال وتركيب دالتين", "pages": "ص 58 – 65", "status": "completed" },
-                    { "id": "g3s-t1-c1-l7", "number": "1-7", "title": "العلاقات والدوال العكسية", "pages": "ص 66 – 73", "status": "completed" }
+                    {
+                      "id": "g3s-t1-c1-l1",
+                      "number": "1-1",
+                      "title": "الدوال",
+                      "pages": "ص 10 – 17",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-l2",
+                      "number": "1-2",
+                      "title": "تحليل التمثيلات البيانية للدوال والعلاقات",
+                      "pages": "ص 18 – 27",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-l3",
+                      "number": "1-3",
+                      "title": "الاتصال والنهايات",
+                      "pages": "ص 28 – 37",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-l4",
+                      "number": "1-4",
+                      "title": "القيم القصوى ومتوسط معدل التغير",
+                      "pages": "ص 38 – 46",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-mid",
+                      "number": "منتصف 1",
+                      "title": "اختبار منتصف الفصل 1: تحليل الدوال",
+                      "pages": "ص 47",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g3s-t1-c1-l5",
+                      "number": "1-5",
+                      "title": "الدوال الرئيسة (الأم) والتحويلات الهندسية",
+                      "pages": "ص 48 – 57",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-l6",
+                      "number": "1-6",
+                      "title": "العمليات على الدوال وتركيب دالتين",
+                      "pages": "ص 58 – 65",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-l7",
+                      "number": "1-7",
+                      "title": "العلاقات والدوال العكسية",
+                      "pages": "ص 66 – 73",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c1-test",
+                      "number": "اختبار 1",
+                      "title": "اختبار الفصل 1: تحليل الدوال",
+                      "pages": "ص 79",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 },
                 {
@@ -1375,16 +1992,70 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 2",
                   "title": "العلاقات والدوال الأسية واللوغاريتمية",
                   "pages": "80 - 133",
-                  "lessons_count": 6,
+                  "lessons_count": 8,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (80 - 133)",
                   "lessons": [
-                    { "id": "g3s-t1-c2-l1", "number": "2-1", "title": "الدوال الأسية", "pages": "ص 82 – 89", "status": "completed" },
-                    { "id": "g3s-t1-c2-l2", "number": "2-2", "title": "حل المعادلات والمتباينات الأسية", "pages": "ص 92 – 96", "status": "completed" },
-                    { "id": "g3s-t1-c2-l3", "number": "2-3", "title": "اللوغاريتمات والدوال اللوغاريتمية", "pages": "ص 97 – 103", "status": "completed" },
-                    { "id": "g3s-t1-c2-l4", "number": "2-4", "title": "خصائص اللوغاريتمات", "pages": "ص 105 – 111", "status": "completed" },
-                    { "id": "g3s-t1-c2-l5", "number": "2-5", "title": "حل المعادلات والمتباينات اللوغاريتمية", "pages": "ص 112 – 117", "status": "completed" },
-                    { "id": "g3s-t1-c2-l6", "number": "2-6", "title": "اللوغاريتمات العشرية", "pages": "ص 118 – 124", "status": "completed" }
+                    {
+                      "id": "g3s-t1-c2-l1",
+                      "number": "2-1",
+                      "title": "الدوال الأسية",
+                      "pages": "ص 82 – 89",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c2-l2",
+                      "number": "2-2",
+                      "title": "حل المعادلات والمتباينات الأسية",
+                      "pages": "ص 92 – 96",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c2-l3",
+                      "number": "2-3",
+                      "title": "اللوغاريتمات والدوال اللوغاريتمية",
+                      "pages": "ص 97 – 103",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c2-mid",
+                      "number": "منتصف 2",
+                      "title": "اختبار منتصف الفصل 2: العلاقات والدوال الأسية واللوغاريتمية",
+                      "pages": "ص 104",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g3s-t1-c2-l4",
+                      "number": "2-4",
+                      "title": "خصائص اللوغاريتمات",
+                      "pages": "ص 105 – 111",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c2-l5",
+                      "number": "2-5",
+                      "title": "حل المعادلات والمتباينات اللوغاريتمية",
+                      "pages": "ص 112 – 117",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c2-l6",
+                      "number": "2-6",
+                      "title": "اللوغاريتمات العشرية",
+                      "pages": "ص 118 – 124",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c2-test",
+                      "number": "اختبار 2",
+                      "title": "اختبار الفصل 2: العلاقات والدوال الأسية واللوغاريتمية",
+                      "pages": "ص 133",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 },
                 {
@@ -1392,15 +2063,63 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 3",
                   "title": "المتطابقات والمعادلات المثلثية",
                   "pages": "134 - 169",
-                  "lessons_count": 5,
+                  "lessons_count": 7,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (134 - 169)",
                   "lessons": [
-                    { "id": "g3s-t1-c3-l1", "number": "3-1", "title": "المتطابقات المثلثية", "pages": "ص 136 – 140", "status": "completed" },
-                    { "id": "g3s-t1-c3-l2", "number": "3-2", "title": "إثبات صحة المتطابقات المثلثية", "pages": "ص 141 – 145", "status": "completed" },
-                    { "id": "g3s-t1-c3-l3", "number": "3-3", "title": "المتطابقات المثلثية لمجموع زاويتين والفرق بينهما", "pages": "ص 146 – 149", "status": "completed" },
-                    { "id": "g3s-t1-c3-l4", "number": "3-4", "title": "المتطابقات المثلثية لضعف الزاوية ونصفها", "pages": "ص 151 – 156", "status": "completed" },
-                    { "id": "g3s-t1-c3-l5", "number": "3-5", "title": "حل المعادلات المثلثية", "pages": "ص 158 – 163", "status": "completed" }
+                    {
+                      "id": "g3s-t1-c3-l1",
+                      "number": "3-1",
+                      "title": "المتطابقات المثلثية",
+                      "pages": "ص 136 – 140",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c3-l2",
+                      "number": "3-2",
+                      "title": "إثبات صحة المتطابقات المثلثية",
+                      "pages": "ص 141 – 145",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c3-l3",
+                      "number": "3-3",
+                      "title": "المتطابقات المثلثية لمجموع زاويتين والفرق بينهما",
+                      "pages": "ص 146 – 149",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c3-mid",
+                      "number": "منتصف 3",
+                      "title": "اختبار منتصف الفصل 3: المتطابقات والمعادلات المثلثية",
+                      "pages": "ص 150",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g3s-t1-c3-l4",
+                      "number": "3-4",
+                      "title": "المتطابقات المثلثية لضعف الزاوية ونصفها",
+                      "pages": "ص 151 – 156",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c3-l5",
+                      "number": "3-5",
+                      "title": "حل المعادلات المثلثية",
+                      "pages": "ص 158 – 163",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c3-test",
+                      "number": "اختبار 3",
+                      "title": "اختبار الفصل 3: المتطابقات والمعادلات المثلثية",
+                      "pages": "ص 169",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 },
                 {
@@ -1408,14 +2127,56 @@ window.CURRICULUM_DATA = {
                   "number": "الفصل 4",
                   "title": "القطوع المخروطية",
                   "pages": "170 - 209",
-                  "lessons_count": 4,
+                  "lessons_count": 6,
                   "status": "completed",
                   "badge": "مكتمل بالكامل (170 - 209)",
                   "lessons": [
-                    { "id": "g3s-t1-c4-l1", "number": "4-1", "title": "القطوع المكافئة", "pages": "ص 172 – 179", "status": "completed" },
-                    { "id": "g3s-t1-c4-l2", "number": "4-2", "title": "القطوع الناقصة والدوائر", "pages": "ص 180 – 187", "status": "completed" },
-                    { "id": "g3s-t1-c4-l3", "number": "4-3", "title": "القطوع الزائدة", "pages": "ص 189 – 197", "status": "completed" },
-                    { "id": "g3s-t1-c4-l4", "number": "4-4", "title": "تحديد أنواع القطوع المخروطية", "pages": "ص 198 – 201", "status": "completed" }
+                    {
+                      "id": "g3s-t1-c4-l1",
+                      "number": "4-1",
+                      "title": "القطوع المكافئة",
+                      "pages": "ص 172 – 179",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c4-l2",
+                      "number": "4-2",
+                      "title": "القطوع الناقصة والدوائر",
+                      "pages": "ص 180 – 187",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c4-mid",
+                      "number": "منتصف 4",
+                      "title": "اختبار منتصف الفصل 4: القطوع المخروطية",
+                      "pages": "ص 188",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g3s-t1-c4-l3",
+                      "number": "4-3",
+                      "title": "القطوع الزائدة",
+                      "pages": "ص 189 – 197",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c4-l4",
+                      "number": "4-4",
+                      "title": "تحديد أنواع القطوع المخروطية",
+                      "pages": "ص 198 – 201",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g3s-t1-c4-test",
+                      "number": "اختبار 4",
+                      "title": "اختبار الفصل 4: القطوع المخروطية",
+                      "pages": "ص 208",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
                   ]
                 }
               ]
@@ -26051,69 +26812,40 @@ window.CURRICULUM_DATA = {
   ]
 };
 
-// Immediate auto-merge for pre-loaded book data
-if (typeof window !== 'undefined') {
-  if (window.GRADE6_BOOK_DATA && window.GRADE6_BOOK_DATA.lessons) {
-    Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE6_BOOK_DATA.lessons);
-  }
-  if (window.GRADE1M_BOOK_DATA && window.GRADE1M_BOOK_DATA.lessons) {
-    Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE1M_BOOK_DATA.lessons);
-  }
-  if (window.GRADE3M_BOOK_DATA && window.GRADE3M_BOOK_DATA.lessons) {
-    Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE3M_BOOK_DATA.lessons);
-  }
-  if (window.GRADE1S_BOOK_DATA && window.GRADE1S_BOOK_DATA.lessons) {
-    Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE1S_BOOK_DATA.lessons);
-    if (window.CURRICULUM_DATA.stages && window.GRADE1S_BOOK_DATA.chapters) {
-      const secStage = window.CURRICULUM_DATA.stages.find(s => s.id === 'secondary');
-      if (secStage && secStage.grades) {
-        const g1s = secStage.grades.find(g => g.id === 'g1s');
-        if (g1s && g1s.terms) {
-          g1s.badge = window.GRADE1S_BOOK_DATA.bookMeta ? window.GRADE1S_BOOK_DATA.bookMeta.badge : 'مكتمل 100% (4 فصول • 27 درساً)';
-          const t1 = g1s.terms.find(t => t.id === 'term1');
-          if (t1) {
-            t1.chapters = window.GRADE1S_BOOK_DATA.chapters.map(ch => ({
-              id: ch.id,
-              number: ch.number,
-              title: ch.title,
-              pages: ch.pages || '',
-              lessons_count: (ch.lessons || []).length,
-              status: 'completed',
-              badge: ch.badge || 'مكتمل بالكامل',
-              lessons: (ch.lessons || []).map(l => {
-                const fullL = (window.GRADE1S_BOOK_DATA.lessons && window.GRADE1S_BOOK_DATA.lessons[l.id]) || {};
-                return {
-                  id: l.id,
-                  number: l.number || fullL.number || '',
-                  title: fullL.title || l.title || '',
-                  pages: fullL.pages || l.pages || '',
-                  status: 'completed'
-                };
-              })
-            }));
-          }
-        }
-      }
+// Immediate auto-merge for pre-loaded book data across all 6 curricula
+if (typeof window !== 'undefined' && window.CURRICULUM_DATA) {
+  const SYNC_SPECS = [
+    { varName: 'GRADE6_BOOK_DATA', stageId: 'elementary', gradeId: 'g6', gradeName: 'الصف السادس الابتدائي' },
+    { varName: 'GRADE1M_BOOK_DATA', stageId: 'intermediate', gradeId: 'g1m', gradeName: 'الصف الأول المتوسط' },
+    { varName: 'GRADE3M_BOOK_DATA', stageId: 'intermediate', gradeId: 'g3m', gradeName: 'الصف الثالث المتوسط' },
+    { varName: 'GRADE1S_BOOK_DATA', stageId: 'secondary', gradeId: 'g1s', gradeName: 'الصف الأول الثانوي (رياضيات 1)' },
+    { varName: 'GRADE2S_BOOK_DATA', stageId: 'secondary', gradeId: 'g2s', gradeName: 'الصف الثاني الثانوي (رياضيات 2)' },
+    { varName: 'GRADE3S_BOOK_DATA', stageId: 'secondary', gradeId: 'g3s', gradeName: 'الصف الثالث الثانوي (رياضيات 3)' }
+  ];
+  SYNC_SPECS.forEach(function (spec) {
+    const book = window[spec.varName];
+    if (!book || !book.lessons) return;
+    if (window.CURRICULUM_DATA.lessons) {
+      Object.assign(window.CURRICULUM_DATA.lessons, book.lessons);
     }
-  }
-  if (window.GRADE2S_BOOK_DATA && window.GRADE2S_BOOK_DATA.lessons) {
-    Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE2S_BOOK_DATA.lessons);
-    if (window.CURRICULUM_DATA.stages && window.GRADE2S_BOOK_DATA.chapters) {
-      const secStage = window.CURRICULUM_DATA.stages.find(s => s.id === 'secondary');
-      if (secStage && secStage.grades) {
-        let g2s = secStage.grades.find(g => g.id === 'g2s');
-        if (!g2s) {
-          g2s = {
-            id: 'g2s',
-            name: 'الصف الثاني الثانوي (رياضيات 2)',
+    if (window.CURRICULUM_DATA.stages && book.chapters) {
+      const stage = window.CURRICULUM_DATA.stages.find(s => s.id === spec.stageId);
+      if (stage && stage.grades) {
+        let gradeNode = stage.grades.find(g => g.id === spec.gradeId);
+        if (!gradeNode) {
+          gradeNode = {
+            id: spec.gradeId,
+            name: spec.gradeName,
             terms: [{ id: 'term1', name: 'الفصل الدراسي الأول', chapters: [] }]
           };
-          secStage.grades.push(g2s);
+          stage.grades.push(gradeNode);
         }
-        g2s.badge = window.GRADE2S_BOOK_DATA.bookMeta ? window.GRADE2S_BOOK_DATA.bookMeta.badge : 'مكتمل 100% (4 فصول • 26 درساً)';
-        const t1 = g2s.terms ? g2s.terms.find(t => t.id === 'term1') : null;
+        if (book.bookMeta && book.bookMeta.badge) {
+          gradeNode.badge = book.bookMeta.badge;
+        }
+        const t1 = gradeNode.terms ? gradeNode.terms.find(t => t.id === 'term1') : null;
         if (t1) {
-          t1.chapters = window.GRADE2S_BOOK_DATA.chapters.map(ch => ({
+          t1.chapters = book.chapters.map(ch => ({
             id: ch.id,
             number: ch.number,
             title: ch.title,
@@ -26122,59 +26854,20 @@ if (typeof window !== 'undefined') {
             status: 'completed',
             badge: ch.badge || 'مكتمل بالكامل',
             lessons: (ch.lessons || []).map(l => {
-              const fullL = (window.GRADE2S_BOOK_DATA.lessons && window.GRADE2S_BOOK_DATA.lessons[l.id]) || {};
+              const fullL = (book.lessons && book.lessons[l.id]) || {};
               return {
                 id: l.id,
                 number: l.number || fullL.number || '',
                 title: fullL.title || l.title || '',
                 pages: fullL.pages || l.pages || '',
-                status: 'completed'
+                status: 'completed',
+                lessonType: l.lessonType || fullL.lessonType || '',
+                isAssessment: !!(l.isAssessment || fullL.isAssessment)
               };
             })
           }));
         }
       }
     }
-  }
-  if (window.GRADE3S_BOOK_DATA && window.GRADE3S_BOOK_DATA.lessons) {
-    Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE3S_BOOK_DATA.lessons);
-    if (window.CURRICULUM_DATA.stages && window.GRADE3S_BOOK_DATA.chapters) {
-      const secStage = window.CURRICULUM_DATA.stages.find(s => s.id === 'secondary');
-      if (secStage && secStage.grades) {
-        let g3s = secStage.grades.find(g => g.id === 'g3s');
-        if (!g3s) {
-          g3s = {
-            id: 'g3s',
-            name: 'الصف الثالث الثانوي (رياضيات 3)',
-            terms: [{ id: 'term1', name: 'الفصل الدراسي الأول', chapters: [] }]
-          };
-          secStage.grades.push(g3s);
-        }
-        g3s.badge = window.GRADE3S_BOOK_DATA.bookMeta ? window.GRADE3S_BOOK_DATA.bookMeta.badge : 'مكتمل 100% (4 فصول • 22 درساً)';
-        const t1 = g3s.terms ? g3s.terms.find(t => t.id === 'term1') : null;
-        if (t1) {
-          t1.chapters = window.GRADE3S_BOOK_DATA.chapters.map(ch => ({
-            id: ch.id,
-            number: ch.number,
-            title: ch.title,
-            pages: ch.pages || '',
-            lessons_count: (ch.lessons || []).length,
-            status: 'completed',
-            badge: ch.badge || 'مكتمل بالكامل',
-            lessons: (ch.lessons || []).map(l => {
-              const fullL = (window.GRADE3S_BOOK_DATA.lessons && window.GRADE3S_BOOK_DATA.lessons[l.id]) || {};
-              return {
-                id: l.id,
-                number: l.number || fullL.number || '',
-                title: fullL.title || l.title || '',
-                pages: fullL.pages || l.pages || '',
-                status: 'completed'
-              };
-            })
-          }));
-        }
-      }
-    }
-  }
+  });
 }
-

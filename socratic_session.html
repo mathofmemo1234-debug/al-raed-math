@@ -900,14 +900,14 @@
   </div>
 
   <!-- Required Scripts -->
-  <script src="assets/js/arabic_utils.js?v=20261125_v8"></script>
-  <script src="assets/js/grade6_book_data.js?v=20261125_v8"></script>
-  <script src="assets/js/grade1m_book_data.js?v=20261125_v8"></script>
-  <script src="assets/js/grade3m_book_data.js?v=20261125_v8"></script>
-  <script src="assets/js/grade1s_book_data.js?v=20261125_v8"></script>
-  <script src="assets/js/grade2s_book_data.js?v=20261125_v8"></script>
-  <script src="assets/js/grade3s_book_data.js?v=20261125_v8"></script>
-  <script src="assets/js/curriculum_tree.js?v=20261125_v8"></script>
+  <script src="assets/js/arabic_utils.js?v=20261129_v15"></script>
+  <script src="assets/js/grade6_book_data.js?v=20261129_v15"></script>
+  <script src="assets/js/grade1m_book_data.js?v=20261129_v15"></script>
+  <script src="assets/js/grade3m_book_data.js?v=20261129_v15"></script>
+  <script src="assets/js/grade1s_book_data.js?v=20261129_v15"></script>
+  <script src="assets/js/grade2s_book_data.js?v=20261129_v15"></script>
+  <script src="assets/js/grade3s_book_data.js?v=20261129_v15"></script>
+  <script src="assets/js/curriculum_tree.js?v=20261129_v15"></script>
 
   <script>
     (function () {
@@ -1004,7 +1004,8 @@
           <span class="hero-badge" style="background:rgba(245, 158, 11, 0.35);">🏛️ المنهج السقراطي</span>
         `;
 
-        document.getElementById('hero-title').innerText = `الدرس ${fmtD(lesson.number)}: ${fmtD(lesson.title)}`;
+        const isAssessment = !!(lesson.isAssessment || lesson.lessonType === 'mid-chapter-test' || lesson.lessonType === 'chapter-test' || /-(mid|test)$/.test(String(lessonId || '')));
+        document.getElementById('hero-title').innerText = isAssessment ? fmtD(lesson.title) : `الدرس ${fmtD(lesson.number)}: ${fmtD(lesson.title)}`;
 
         // Stage 1: Inquiry Question
         const inqEl = document.getElementById('stage1-inquiry-text');

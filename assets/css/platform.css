@@ -2467,14 +2467,33 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 /* ================= Responsive Print Styles ================= */
+.raed-print-only-header,
+.raed-print-only-footer {
+  display: none;
+}
+
 @media print {
   body {
     background: #ffffff !important;
     color: #000000 !important;
   }
   .platform-navbar, .app-sidebar, .viewport-top-tabs, .lesson-nav-tabs, .nav-btn, .ws-toggle-btn,
-  .qb-act-btn, .q-inline-tools, .qb-bulk-bar, .qb-filter-card, .eb-export-bar, .qb-grade-switcher {
+  .qb-act-btn, .q-inline-tools, .qb-bulk-bar, .qb-filter-card, .eb-export-bar, .qb-grade-switcher,
+  .raed-modal-backdrop, .interactive-modal-overlay, .prep-mode-toolbar {
     display: none !important;
+  }
+  .raed-print-only-header {
+    display: block !important;
+    margin-bottom: 14px !important;
+  }
+  .raed-print-only-footer {
+    display: block !important;
+    margin-top: 18px !important;
+    padding-top: 8px !important;
+    border-top: 1.5px solid #cbd5e1 !important;
+    text-align: center !important;
+    font-size: 0.8rem !important;
+    color: #475569 !important;
   }
   .q-figure-img {
     max-height: 175px !important;
@@ -2488,8 +2507,41 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
     display: block !important;
     page-break-after: always;
   }
+  .tab-pane-content[data-print-hidden="true"] {
+    display: none !important;
+  }
+  body.raed-print-active-only .tab-pane-content {
+    display: none !important;
+    page-break-after: auto !important;
+  }
+  body.raed-print-active-only .tab-pane-content.active {
+    display: block !important;
+  }
+  body.raed-print-no-page-break .tab-pane-content {
+    page-break-after: auto !important;
+  }
   .ws-solution-box, .q-explanation-box {
     display: block !important;
+  }
+  body.raed-print-hide-solutions .ws-solution-box,
+  body.raed-print-hide-solutions .q-explanation-box,
+  body.raed-print-hide-solutions .socratic-feedback-reveal {
+    display: none !important;
+  }
+  body.raed-print-hide-figures .q-figure-img,
+  body.raed-print-hide-figures .lesson-figures-grid,
+  body.raed-print-hide-figures .lesson-figure-card {
+    display: none !important;
+  }
+  body.raed-print-hide-banner .lesson-cockpit-header {
+    display: none !important;
+  }
+  body.raed-print-hide-meta .lesson-meta-badges {
+    display: none !important;
+  }
+  body.raed-print-border-frame #app-viewport {
+    border: 2px solid #000000 !important;
+    padding: 12px !important;
   }
   .opt-btn, .tf-btn {
     border: 1px solid #999999 !important;
@@ -6559,3 +6611,263 @@ html {
 [data-theme="dark"] .ce-check-box { background: #1e293b; border-color: #475569; }
 [data-theme="dark"] .ce-check-hdr { color: #e2e8f0; }
 [data-theme="dark"] .ce-check-ans { background: rgba(30, 58, 138, 0.35); color: #bfdbfe; }
+
+
+/* ==========================================================================
+   Admin Print, Official Letterhead & Student HTML Visibility Control Styles
+   ========================================================================== */
+.director-main-nav-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--bg-page, #f8fafc);
+  border-bottom: 1px solid var(--border-light, #e2e8f0);
+  flex-wrap: wrap;
+}
+
+.director-main-tab {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-light, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-main, #1e293b);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.director-main-tab:hover {
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+.director-main-tab.active {
+  background: linear-gradient(135deg, #1d4ed8, #1e40af);
+  color: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.25);
+}
+
+.raed-admin-settings-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.raed-ctrl-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.raed-ctrl-card-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #1e3a8a;
+  margin-bottom: 10px;
+}
+
+.raed-ctrl-radio-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.raed-ctrl-radio,
+.raed-ctrl-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main, #0f172a);
+  cursor: pointer;
+  user-select: none;
+}
+
+.raed-ctrl-checks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 9px 14px;
+}
+
+.raed-ctrl-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px 14px;
+}
+
+.raed-ctrl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.raed-ctrl-field label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted, #64748b);
+}
+
+.raed-ctrl-field input[type="text"] {
+  padding: 7px 10px;
+  border: 1.5px solid var(--border-light, #cbd5e1);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  background: var(--bg-page, #f8fafc);
+  color: var(--text-main, #0f172a);
+}
+
+.raed-ctrl-field input[type="text"]:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: var(--bg-card, #ffffff);
+}
+
+/* Official Letterhead (Preview & Print) */
+.raed-lh-preview-box {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px dashed #94a3b8;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.raed-official-letterhead {
+  width: 100%;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid #cbd5e1;
+  border-bottom: 3px solid #1e3a8a;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.raed-lh-top-ribbon {
+  width: 100%;
+  max-height: 30px;
+  object-fit: cover;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.raed-lh-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.raed-lh-table td {
+  vertical-align: middle;
+  padding: 3px 6px;
+  border: none !important;
+}
+
+.raed-lh-right {
+  width: 34%;
+  text-align: right;
+  font-weight: 800;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.raed-lh-center {
+  width: 38%;
+  text-align: center;
+}
+
+.raed-lh-left {
+  width: 28%;
+  text-align: left;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.raed-lh-moe-logo {
+  max-height: 44px;
+  width: auto;
+  display: block;
+  margin: 0 auto 4px auto;
+}
+
+.raed-lh-school-logo {
+  max-width: 85px;
+  max-height: 54px;
+  object-fit: contain;
+  display: block;
+  margin-right: auto;
+  margin-bottom: 4px;
+}
+
+.raed-lh-title {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #1e3a8a;
+}
+
+.raed-lh-sub {
+  font-size: 0.78rem;
+  color: #475569;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+/* HTML Generator Modal — Admin Live Control Drawer */
+.html-admin-controls-drawer {
+  background: #f8fafc;
+  border-bottom: 2px solid #cbd5e1;
+  padding: 12px 18px;
+  transition: all 0.2s ease;
+}
+
+.html-admin-controls-drawer.collapsed {
+  display: none;
+}
+
+.html-admin-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.html-admin-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.html-admin-group {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.html-admin-group-title {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #1e3a8a;
+  margin-bottom: 3px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 4px;
+}
+
+.html-admin-group label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}

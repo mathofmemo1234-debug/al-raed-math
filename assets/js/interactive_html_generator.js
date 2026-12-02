@@ -89,11 +89,100 @@
     return true;
   }
 
+  function getEffectiveConfig(overrideConfig) {
+    if (overrideConfig) return overrideConfig;
+    if (global.PrintAndHtmlManager && typeof global.PrintAndHtmlManager.getConfig === 'function') {
+      return global.PrintAndHtmlManager.getConfig();
+    }
+    return {
+      header: {
+        enabled: true,
+        showMinistryLogo: true,
+        showSchoolLogo: true,
+        customLogoDataUrl: '',
+        ministry: 'المملكة العربية السعودية',
+        department: 'وزارة التعليم',
+        district: 'الإدارة العامة للتعليم',
+        school: 'منصة الرائد التعليمية الذكية للرياضيات',
+        teacher: 'أ. محمد عبدالله جمعة',
+        principal: '',
+        academicYear: '١٤٤٨ هـ',
+        subtitle: 'نموذج تعليمي معتمد • مادة الرياضيات',
+        showTopRibbon: false,
+        showFooter: true,
+        footerText: 'منصة الرائد التعليمية الذكية للرياضيات • إعداد وإشراف: أ. محمد عبدالله جمعة'
+      },
+      htmlExport: {
+        showTopBar: true,
+        showThemeToggle: true,
+        showPrintBtn: true,
+        showCopyLinkBtn: true,
+        showOfficialHeader: true,
+        showHeaderCard: true,
+        showTeacherChip: true,
+        showMetaChips: true,
+        showRoadmap: true,
+        sections: {
+          objectives: true,
+          socratic: true,
+          explanation: true,
+          pitfalls: true,
+          quiz: true,
+          closure: true
+        },
+        quizOptions: {
+          showMcq: true,
+          showTf: true,
+          showEssay: true,
+          showScoreBanner: true,
+          showExplanations: true,
+          showSolutionButtons: true
+        },
+        printSolutionsInHtml: false,
+        showFooter: true
+      }
+    };
+  }
+
+  function isAdminUser() {
+    return !!(
+      global.FirebaseAuthManager &&
+      typeof global.FirebaseAuthManager.isAdmin === 'function' &&
+      global.FirebaseAuthManager.isAdmin()
+    );
+  }
+
+  // Active live draft config while Admin is customizing inside the modal
+  let activeModalConfig = null;
+  let activeModalLessonId = null;
+  let activePreviewBlobUrl = null;
+
   /**
    * Main Generator Function: Produces a 100% self-contained interactive HTML string
    */
-  function buildStandaloneLessonHtml(lesson) {
+  function buildStandaloneLessonHtml(lesson, overrideConfig) {
     if (!lesson) return '';
+
+    const cfg = getEffectiveConfig(overrideConfig);
+    const hdr = cfg.header || {};
+    const hx = cfg.htmlExport || {};
+    const secs = hx.sections || {};
+    const qOpts = hx.quizOptions || {};
+
+    const showObj = secs.objectives !== false;
+    const showSoc = secs.socratic !== false;
+    const showExp = secs.explanation !== false;
+    const showPit = secs.pitfalls !== false;
+    const showQuiz = secs.quiz !== false;
+    const showCls = secs.closure !== false;
+
+    const showMcq = qOpts.showMcq !== false;
+    const showTf = qOpts.showTf !== false;
+    const showEssay = qOpts.showEssay !== false;
+    const showScoreBanner = qOpts.showScoreBanner !== false;
+    const showExplanations = qOpts.showExplanations !== false;
+    const showSolutionButtons = qOpts.showSolutionButtons !== false;
+    const printSolutionsInHtml = !!hx.printSolutionsInHtml;
 
     const isArabicNum = isArabicStageLesson(lesson);
     const numFmt = (n) => isArabicNum ? toEasternArabicNumerals(n) : toWesternNumerals(n);
@@ -105,9 +194,9 @@
     }
 
     const quiz = lesson.quiz || { mcq: [], tf: [], essay: [] };
-    const mcqs = quiz.mcq || [];
-    const tfs = quiz.tf || [];
-    const essays = quiz.essay || [];
+    const mcqs = showMcq ? (quiz.mcq || []) : [];
+    const tfs = showTf ? (quiz.tf || []) : [];
+    const essays = showEssay ? (quiz.essay || []) : [];
 
     const summary = lesson.summary || { concept: '', methods: [], golden_rule: '', examples: [] };
     const socratic = lesson.socratic || { introduction: '', dialogue: [], conclusion: '' };
@@ -119,6 +208,51 @@
     const lessonNumber = numFmt(lesson.number || '1');
     const lessonPages = numFmt(lesson.pages || 'غير محدد');
     const lessonHeadingText = isAssessment ? lessonTitle : `الدرس ${lessonNumber}: ${lessonTitle}`;
+
+    // Dynamic section numbering based on enabled sections
+    let secCounter = 0;
+    const secNum = {
+      objectives: showObj ? ++secCounter : 0,
+      socratic: showSoc ? ++secCounter : 0,
+      explanation: showExp ? ++secCounter : 0,
+      pitfalls: showPit ? ++secCounter : 0,
+      quiz: showQuiz ? ++secCounter : 0,
+      closure: showCls ? ++secCounter : 0
+    };
+
+    // Official Letterhead HTML for standalone page
+    let officialLetterheadHtml = '';
+    if (hx.showOfficialHeader !== false && hdr.enabled !== false) {
+      const rightLines = [hdr.ministry, hdr.department, hdr.district, hdr.school]
+        .filter(v => v && String(v).trim())
+        .map(v => `<div class="lh-line">${escapeHtml(numFmt(v))}</div>`)
+        .join('');
+      const leftLines = [];
+      if (hdr.academicYear) leftLines.push(`<div><strong>العام الدراسي:</strong> ${escapeHtml(numFmt(hdr.academicYear))}</div>`);
+      if (hdr.teacher) leftLines.push(`<div><strong>المعلم:</strong> ${escapeHtml(numFmt(hdr.teacher))}</div>`);
+      if (hdr.principal) leftLines.push(`<div><strong>مدير المدرسة:</strong> ${escapeHtml(numFmt(hdr.principal))}</div>`);
+      const schoolLogoHtml = (hdr.showSchoolLogo !== false && hdr.customLogoDataUrl)
+        ? `<img src="${escapeHtml(hdr.customLogoDataUrl)}" alt="شعار المدرسة" class="lh-school-logo">`
+        : '';
+
+      officialLetterheadHtml = `
+        <div class="official-letterhead-card" dir="rtl">
+          <table class="lh-table" dir="rtl">
+            <tr>
+              <td class="lh-right">${rightLines}</td>
+              <td class="lh-center">
+                <div class="lh-title">${lessonHeadingText}</div>
+                ${hdr.subtitle ? `<div class="lh-sub">${escapeHtml(numFmt(hdr.subtitle))}</div>` : ''}
+              </td>
+              <td class="lh-left">
+                ${schoolLogoHtml}
+                <div class="lh-meta">${leftLines.join('')}</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
 
     // Socratic steps JSON serialized for embedding
     const socraticSteps = (socratic.dialogue || []).map((step, idx) => ({
@@ -137,7 +271,7 @@
         question: formatMathDisplay(q.q || q.question || '', isArabicNum),
         options: (q.options || []).map(opt => formatMathDisplay(opt, isArabicNum)),
         answer: (q.correct !== undefined) ? q.correct : ((q.answer !== undefined) ? q.answer : 0),
-        explanation: formatMathDisplay(q.explanation || '', isArabicNum)
+        explanation: showExplanations ? formatMathDisplay(q.explanation || '', isArabicNum) : ''
       })),
       ...tfs.map((q, idx) => ({
         type: 'tf',
@@ -145,9 +279,13 @@
         question: formatMathDisplay(q.statement || q.q || q.question || '', isArabicNum),
         options: ['صواب', 'خطأ'],
         answer: (q.is_true === true || q.answer === true) ? 0 : 1,
-        explanation: formatMathDisplay(q.explanation || '', isArabicNum)
+        explanation: showExplanations ? formatMathDisplay(q.explanation || '', isArabicNum) : ''
       }))
     ];
+
+    const teacherDisplay = escapeHtml(numFmt(hdr.teacher || 'أ. محمد عبدالله جمعة'));
+    const schoolDisplay = escapeHtml(numFmt(hdr.school || 'منصة الرائد التعليمية للرياضيات'));
+    const footerDisplay = escapeHtml(numFmt(hdr.footerText || 'منصة الرائد التعليمية الذكية للرياضيات • إعداد وإشراف: أ. محمد عبدالله جمعة'));
 
     // Build the standalone HTML document
     return `<!DOCTYPE html>
@@ -809,16 +947,37 @@
       gap: 8px;
     }
 
+    /* Official Letterhead Card */
+    .official-letterhead-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-bottom: 3.5px solid var(--primary);
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--card-shadow);
+    }
+    .lh-table { width: 100%; border-collapse: collapse; }
+    .lh-table td { vertical-align: middle; padding: 4px 8px; }
+    .lh-right { width: 34%; text-align: right; font-weight: 800; font-size: 0.85rem; line-height: 1.55; color: var(--text-main); }
+    .lh-center { width: 38%; text-align: center; }
+    .lh-left { width: 28%; text-align: left; font-size: 0.82rem; line-height: 1.55; color: var(--text-muted); }
+    .lh-title { font-size: 1.08rem; font-weight: 900; color: var(--primary); }
+    .lh-sub { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; margin-top: 3px; }
+    .lh-school-logo { max-width: 90px; max-height: 58px; object-fit: contain; display: block; margin-right: auto; margin-bottom: 4px; }
+
     /* Print styling */
     @media print {
-      .top-action-bar, .socratic-reveal-btn, .solution-toggle-btn, .quiz-score-banner {
+      .top-action-bar, .socratic-reveal-btn, .solution-toggle-btn, .quiz-score-banner, .lesson-roadmap-bar {
         display: none !important;
       }
+      ${printSolutionsInHtml ? `
       .example-solution-box, .socratic-feedback-reveal, .quiz-explanation-box {
         display: block !important;
       }
-      body { background: #fff !important; color: #000 !important; }
-      .section-card, .header-card { box-shadow: none !important; border: 1px solid #ccc !important; }
+      ` : ''}
+      body { background: #fff !important; color: #000 !important; padding-bottom: 0 !important; }
+      .section-card, .header-card, .official-letterhead-card { box-shadow: none !important; border: 1px solid #bbb !important; }
     }
 
     .sec-math, .ltr-math {
@@ -890,21 +1049,26 @@
 <body>
 
   <!-- Floating Sticky Action Bar -->
+  ${hx.showTopBar !== false ? `
   <header class="top-action-bar">
     <div class="top-bar-brand">
-      <span>📐 منصة الرائد التعليمية للرياضيات</span>
+      <span>📐 ${schoolDisplay}</span>
       <span class="brand-badge">صفحة تفاعلية مستقلة</span>
     </div>
     <div class="top-bar-tools">
-      <button class="interactive-btn" onclick="togglePageTheme()" title="تبديل الوضع الليلي والنهاري">🌙 النمط</button>
-      <button class="interactive-btn primary" onclick="window.print()" title="طباعة كامل الدرس أو تصدير PDF">🖨️ طباعة / PDF</button>
-      <button class="interactive-btn success" onclick="copyShareableLink()" title="نسخ رابط الدرس للطالب">🔗 نسخ الرابط</button>
+      ${hx.showThemeToggle !== false ? `<button class="interactive-btn" onclick="togglePageTheme()" title="تبديل الوضع الليلي والنهاري">🌙 النمط</button>` : ''}
+      ${hx.showPrintBtn !== false ? `<button class="interactive-btn primary" onclick="window.print()" title="طباعة كامل الدرس أو تصدير PDF">🖨️ طباعة / PDF</button>` : ''}
+      ${hx.showCopyLinkBtn !== false ? `<button class="interactive-btn success" onclick="copyShareableLink()" title="نسخ رابط الدرس للطالب">🔗 نسخ الرابط</button>` : ''}
     </div>
   </header>
+  ` : ''}
 
   <main class="lesson-wrapper">
     
+    ${officialLetterheadHtml}
+
     <!-- Header Card -->
+    ${hx.showHeaderCard !== false ? `
     <div class="header-card">
       <div class="header-top-row">
         <div class="header-titles">
@@ -913,35 +1077,42 @@
             صفحات الكتاب المدرسي: <strong>${lessonPages}</strong>
           </p>
         </div>
+        ${hx.showTeacherChip !== false ? `
         <div>
-          <span class="meta-chip teacher">🌟 إشراف خبير الرياضيات: أ. محمد عبدالله جمعة</span>
+          <span class="meta-chip teacher">🌟 إشراف: ${teacherDisplay}</span>
         </div>
+        ` : ''}
       </div>
 
+      ${hx.showMetaChips !== false ? `
       <div class="header-meta-row">
-        <span class="meta-chip">المملكة العربية السعودية • وزارة التعليم</span>
+        <span class="meta-chip">${escapeHtml(numFmt(hdr.ministry || 'المملكة العربية السعودية'))} • ${escapeHtml(numFmt(hdr.department || 'وزارة التعليم'))}</span>
         <span class="meta-chip">المنهج السعودي المعتمد</span>
-        <span class="meta-chip">منصة سقراط التوليدية</span>
-        <span class="meta-chip">تقويم ذاتي تفاعلي فوري</span>
-        <span class="meta-chip verified-member" style="background:rgba(16,185,129,0.12); color:#059669; border-color:rgba(16,185,129,0.3); font-weight:800;">🌟 نسخة العضوية المعتمدة (كامل الصلاحيات) ✓</span>
+        ${showSoc ? '<span class="meta-chip">منصة سقراط التوليدية</span>' : ''}
+        ${showQuiz ? '<span class="meta-chip">تقويم ذاتي تفاعلي فوري</span>' : ''}
       </div>
+      ` : ''}
 
       <!-- Quick Step Navigation -->
+      ${hx.showRoadmap !== false ? `
       <nav class="lesson-roadmap-bar">
-        <a href="#sec-objectives" class="roadmap-step-pill">${numFmt(1)}. الأهداف والمفاهيم</a>
-        <a href="#sec-socratic" class="roadmap-step-pill">${numFmt(2)}. محاورة سقراط التفاعلية</a>
-        <a href="#sec-explanation" class="roadmap-step-pill">${numFmt(3)}. الشرح والأمثلة المحلولة</a>
-        <a href="#sec-pitfalls" class="roadmap-step-pill">${numFmt(4)}. فخاخ التفكير</a>
-        <a href="#sec-quiz" class="roadmap-step-pill">${numFmt(5)}. الاختبار الذاتي الفوري</a>
-        <a href="#sec-closure" class="roadmap-step-pill">${numFmt(6)}. الغلق والواجب</a>
+        ${showObj ? `<a href="#sec-objectives" class="roadmap-step-pill">${numFmt(secNum.objectives)}. الأهداف والمفاهيم</a>` : ''}
+        ${showSoc ? `<a href="#sec-socratic" class="roadmap-step-pill">${numFmt(secNum.socratic)}. محاورة سقراط التفاعلية</a>` : ''}
+        ${showExp ? `<a href="#sec-explanation" class="roadmap-step-pill">${numFmt(secNum.explanation)}. الشرح والأمثلة المحلولة</a>` : ''}
+        ${showPit ? `<a href="#sec-pitfalls" class="roadmap-step-pill">${numFmt(secNum.pitfalls)}. فخاخ التفكير</a>` : ''}
+        ${showQuiz ? `<a href="#sec-quiz" class="roadmap-step-pill">${numFmt(secNum.quiz)}. الاختبار الذاتي الفوري</a>` : ''}
+        ${showCls ? `<a href="#sec-closure" class="roadmap-step-pill">${numFmt(secNum.closure)}. الغلق والواجب</a>` : ''}
       </nav>
+      ` : ''}
     </div>
+    ` : ''}
 
     <!-- Section 1: Objectives & Key Concepts -->
+    ${showObj ? `
     <section class="section-card" id="sec-objectives">
       <div class="section-header">
         <div class="section-title">
-          <span>🎯 ${numFmt(1)}. نواتج التعلم والمفاهيم والمصطلحات الأساسية</span>
+          <span>🎯 ${numFmt(secNum.objectives)}. نواتج التعلم والمفاهيم والمصطلحات الأساسية</span>
         </div>
         <span class="section-time-badge">محطة الانطلاق</span>
       </div>
@@ -972,12 +1143,14 @@
         </div>
       </div>
     </section>
+    ` : ''}
 
     <!-- Section 2: Interactive Socratic Dialogue -->
+    ${showSoc ? `
     <section class="section-card" id="sec-socratic">
       <div class="section-header">
         <div class="section-title">
-          <span>🏛️ ${numFmt(2)}. المحاورة السقراطية التفاعلية خطوة بخطوة (Socratic Dialogue)</span>
+          <span>🏛️ ${numFmt(secNum.socratic)}. المحاورة السقراطية التفاعلية خطوة بخطوة (Socratic Dialogue)</span>
         </div>
         <span class="section-time-badge">تفكير استقصائي وتوليدي</span>
       </div>
@@ -997,15 +1170,17 @@
             
             <div class="socratic-input-box">
               <input type="text" class="socratic-student-input" id="soc-in-${idx}" placeholder="اكتب استنتاجك أو إجابتك هنا...">
-              <button class="socratic-reveal-btn" onclick="revealSocraticFeedback(${idx})">تحقق من تفكيرك 💡</button>
+              ${showSolutionButtons ? `<button class="socratic-reveal-btn" onclick="revealSocraticFeedback(${idx})">تحقق من تفكيرك 💡</button>` : ''}
             </div>
 
+            ${showSolutionButtons ? `
             <div class="socratic-feedback-reveal" id="soc-box-${idx}">
               <div class="socratic-feedback-title">
                 <span>🌟 تعليق وتوجيه سقراط الرياضي:</span>
               </div>
               <p style="font-size:0.92rem; line-height:1.7;">${step.socraticFeedback || step.expectedAnswer}</p>
             </div>
+            ` : ''}
           </div>
         `).join('') : `
           <div style="padding:14px; text-align:center; color:var(--text-muted);">
@@ -1014,12 +1189,14 @@
         `}
       </div>
     </section>
+    ` : ''}
 
     <!-- Section 3: Explanation and Graduated Solved Examples -->
+    ${showExp ? `
     <section class="section-card" id="sec-explanation">
       <div class="section-header">
         <div class="section-title">
-          <span>📖 ${numFmt(3)}. الشرح المتدرج والأمثلة المحلولة خطوة بخطوة</span>
+          <span>📖 ${numFmt(secNum.explanation)}. الشرح المتدرج والأمثلة المحلولة خطوة بخطوة</span>
         </div>
         <span class="section-time-badge">بناء المفهوم الرياضي</span>
       </div>
@@ -1042,6 +1219,7 @@
             <span style="font-size:0.75rem; color:var(--text-muted);">مثال محلول ${numFmt(idx + 1)}</span>
           </div>
           <div class="example-prompt">${formatMathDisplay(ex.problem || ex.title || 'مسألة تدريبية', isArabicNum)}</div>
+          ${showSolutionButtons ? `
           <button class="solution-toggle-btn" onclick="toggleExampleSolution(${idx})">
             <span>👁️ إظهار خطوات الحل والشرح الرياضي</span>
           </button>
@@ -1049,6 +1227,7 @@
             <strong>خطوات الحل المنظم:</strong>
             <p style="margin-top:6px;">${formatMathDisplay(ex.solution || ex.steps || 'يتم تطبيق القاعدة الرياضية بالتعويض المباشر والتبسيط.', isArabicNum)}</p>
           </div>
+          ` : ''}
         </div>
       `).join('') : `
         <div class="example-card">
@@ -1056,12 +1235,14 @@
         </div>
       `}
     </section>
+    ` : ''}
 
     <!-- Section 4: Misconceptions & Pitfalls -->
+    ${showPit ? `
     <section class="section-card" id="sec-pitfalls">
       <div class="section-header">
         <div class="section-title">
-          <span>⚠️ ${numFmt(4)}. فخاخ التفكير ومعالجة الأخطاء الشائعة</span>
+          <span>⚠️ ${numFmt(secNum.pitfalls)}. فخاخ التفكير ومعالجة الأخطاء الشائعة</span>
         </div>
         <span class="section-time-badge">وقاية ومعالجة فورية</span>
       </div>
@@ -1090,26 +1271,31 @@
         </div>
       `}
     </section>
+    ` : ''}
 
     <!-- Section 5: Interactive Self-Grading Quiz -->
+    ${showQuiz ? `
     <section class="section-card" id="sec-quiz">
       <div class="section-header">
         <div class="section-title">
-          <span>📝 ${numFmt(5)}. التقييم الذاتي التفاعلي الفوري (الاختبار المقنن: ${numFmt(mcqs.length || 10)} اختيار + ${numFmt(tfs.length || 5)} صواب وخطأ + ${numFmt(essays.length || 3)} مقالي)</span>
+          <span>📝 ${numFmt(secNum.quiz)}. التقييم الذاتي التفاعلي الفوري</span>
         </div>
         <span class="section-time-badge">تصحيح إلكتروني لحظي</span>
       </div>
 
+      ${(showScoreBanner && quizItems.length) ? `
       <div class="quiz-score-banner" id="quiz-score-banner">
         <div>
           <div style="font-weight:900; font-size:1.1rem;">لوحة التقييم الفوري للطالب</div>
-          <div style="font-size:0.85rem; opacity:0.9;">أجب عن الأسئلة الموضوعية وتعرف على درجتك فوراً، ثم أنجز المسائل المقالية التحليلية</div>
+          <div style="font-size:0.85rem; opacity:0.9;">أجب عن الأسئلة الموضوعية وتعرف على درجتك فوراً</div>
         </div>
         <div style="text-align:left;">
           <span style="font-size:1.6rem; font-weight:900;" id="user-score-display">${numFmt(0)} / ${numFmt(quizItems.length)}</span>
         </div>
       </div>
+      ` : ''}
 
+      ${quizItems.length ? `
       <div class="quiz-container">
         ${quizItems.map((q, qIdx) => `
           <div class="quiz-item-card" id="q-card-${qIdx}">
@@ -1125,20 +1311,23 @@
                 </div>
               `).join('')}
             </div>
+            ${showExplanations ? `
             <div class="quiz-explanation-box" id="q-exp-${qIdx}">
               <strong>💡 الشرح والتفسير الرياضي:</strong>
               <p style="margin-top:4px;">${q.explanation || 'الإجابة الصحيحة مبنية على التطبيق المباشر لقواعد الدرس.'}</p>
             </div>
+            ` : ''}
           </div>
         `).join('')}
       </div>
+      ` : ''}
 
       <!-- Part 3: Essay & Application Problems (المسائل المقالية التحليلية) -->
       ${essays.length ? `
         <div style="margin-top:28px; padding-top:20px; border-top:1px dashed var(--border-color);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
             <div style="font-weight:900; font-size:1.05rem; color:var(--primary);">
-              <span>✍️ القسم الثاني: المسائل المقالية والتحليلية (${numFmt(essays.length)} مسائل)</span>
+              <span>✍️ المسائل المقالية والتحليلية (${numFmt(essays.length)} مسائل)</span>
             </div>
             <span style="font-size:0.8rem; background:rgba(124,58,237,0.1); color:#7c3aed; padding:3px 10px; border-radius:12px; font-weight:700;">
               حل كتابي ونموذج إجابة
@@ -1158,30 +1347,36 @@
                 </div>
 
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  ${showSolutionButtons ? `
                   <button type="button" class="solution-toggle-btn" onclick="toggleEssaySolution(${eIdx})">
                     <span>👁️ إظهار نموذج الحل والتفسير الرياضي</span>
                   </button>
+                  ` : '<span></span>'}
                   <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">درجة السؤال: ${escapeHtml((global.ArabicUtils && typeof global.ArabicUtils.formatMark === 'function') ? global.ArabicUtils.formatMark(es.marks || 2, !isArabicNum) : (numFmt(es.marks || 2) + ' درجات'))}</span>
                 </div>
 
+                ${showSolutionButtons ? `
                 <div class="socratic-feedback-reveal" id="essay-sol-${eIdx}">
                   <div class="socratic-feedback-title" style="color:#7c3aed;">
                     <span>✓ نموذج الحل والخطوات المعتمدة:</span>
                   </div>
                   <p style="font-size:0.92rem; line-height:1.7; margin-top:4px;">${formatMathDisplay(es.ans || es.answer || 'الحل مبني على تطبيق الخطوات الأربع وقواعد الدرس بدقة.', isArabicNum)}</p>
                 </div>
+                ` : ''}
               </div>
             `).join('')}
           </div>
         </div>
       ` : ''}
     </section>
+    ` : ''}
 
     <!-- Section 6: Closure & Graduated Homework -->
+    ${showCls ? `
     <section class="section-card" id="sec-closure">
       <div class="section-header">
         <div class="section-title">
-          <span>🏁 ${numFmt(6)}. الغلق والواجب المنزلي وسؤال التحدي</span>
+          <span>🏁 ${numFmt(secNum.closure)}. الغلق والواجب المنزلي وسؤال التحدي</span>
         </div>
         <span class="section-time-badge">تثبيت واستدامة التعلم</span>
       </div>
@@ -1208,13 +1403,15 @@
         </div>
       </div>
     </section>
+    ` : ''}
 
     <!-- Footer Credentials -->
+    ${(hx.showFooter !== false && hdr.showFooter !== false) ? `
     <footer style="text-align:center; padding:24px 10px; font-size:0.85rem; color:var(--text-muted); border-top:1px solid var(--border-color); margin-top:30px;">
-      <p style="font-weight:700; color:var(--text-main); margin-bottom:4px;">منصة الرائد التعليمية الذكية للرياضيات • الإصدار ${numFmt('2.0')}</p>
-      <p>إعداد وإشراف خبير الرياضيات: أ. محمد عبدالله جمعة</p>
+      <p style="font-weight:700; color:var(--text-main); margin-bottom:4px;">${footerDisplay}</p>
       <p style="font-size:0.75rem; margin-top:4px;">صفحة تفاعلية مستقلة بصيغة HTML تعمل دون اتصال بالإنترنت</p>
     </footer>
+    ` : ''}
 
   </main>
 
@@ -1329,6 +1526,13 @@
 </html>`;
   }
 
+  function getModalOrSavedConfig(lessonId) {
+    if (activeModalConfig && activeModalLessonId === lessonId && isAdminUser()) {
+      return activeModalConfig;
+    }
+    return getEffectiveConfig();
+  }
+
   /**
    * Download the generated HTML file directly to user device
    */
@@ -1337,7 +1541,7 @@
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson);
+    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId));
     const cleanTitle = (lesson.title || 'درس').replace(/[\\/:*?"<>|]/g, '_');
     const fileName = `الرائد_درس_${cleanTitle}.html`;
 
@@ -1360,7 +1564,7 @@
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson);
+    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId));
     const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank');
@@ -1375,7 +1579,7 @@
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson);
+    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId));
     if (navigator.clipboard) {
       navigator.clipboard.writeText(htmlContent).then(() => {
         alert('✓ تم نسخ كود HTML الكامل للدرس بنجاح!\nيمكنك الآن لصقه في أي محرر أو موقع أو منصة تعليمية.');
@@ -1403,6 +1607,87 @@
     document.body.removeChild(ta);
   }
 
+  function _readModalAdminConfig() {
+    const base = getEffectiveConfig(activeModalConfig);
+    const getChk = (id, fallback) => {
+      const el = document.getElementById(id);
+      return el ? !!el.checked : fallback;
+    };
+    base.htmlExport = Object.assign({}, base.htmlExport, {
+      showTopBar: getChk('hm_topbar', true),
+      showOfficialHeader: getChk('hm_official_hdr', true),
+      showHeaderCard: getChk('hm_hdr_card', true),
+      showTeacherChip: getChk('hm_teacher', true),
+      showMetaChips: getChk('hm_meta', true),
+      showRoadmap: getChk('hm_roadmap', true),
+      showPrintBtn: getChk('hm_printbtn', true),
+      showCopyLinkBtn: getChk('hm_copybtn', true),
+      showThemeToggle: getChk('hm_theme', true),
+      showFooter: getChk('hm_footer', true),
+      printSolutionsInHtml: getChk('hm_print_sols', false),
+      sections: {
+        objectives: getChk('hm_sec_obj', true),
+        socratic: getChk('hm_sec_soc', true),
+        explanation: getChk('hm_sec_exp', true),
+        pitfalls: getChk('hm_sec_pit', true),
+        quiz: getChk('hm_sec_quiz', true),
+        closure: getChk('hm_sec_cls', true)
+      },
+      quizOptions: {
+        showMcq: getChk('hm_q_mcq', true),
+        showTf: getChk('hm_q_tf', true),
+        showEssay: getChk('hm_q_essay', true),
+        showScoreBanner: getChk('hm_q_score', true),
+        showExplanations: getChk('hm_q_expl', true),
+        showSolutionButtons: getChk('hm_q_solbtn', true)
+      }
+    });
+    return base;
+  }
+
+  function _refreshModalPreview() {
+    if (!activeModalLessonId || !global.CURRICULUM_DATA || !global.CURRICULUM_DATA.lessons) return;
+    const lesson = global.CURRICULUM_DATA.lessons[activeModalLessonId];
+    if (!lesson) return;
+
+    activeModalConfig = _readModalAdminConfig();
+    const htmlContent = buildStandaloneLessonHtml(lesson, activeModalConfig);
+    if (activePreviewBlobUrl) {
+      try { URL.revokeObjectURL(activePreviewBlobUrl); } catch (e) {}
+    }
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+    activePreviewBlobUrl = URL.createObjectURL(blob);
+    const frame = document.getElementById('html-preview-frame');
+    if (frame) {
+      frame.src = activePreviewBlobUrl;
+    }
+  }
+
+  function _toggleAdminControlDrawer() {
+    const panel = document.getElementById('html-admin-controls-drawer');
+    if (!panel) return;
+    panel.classList.toggle('collapsed');
+  }
+
+  async function _saveModalConfigAsDefault() {
+    if (!isAdminUser()) return;
+    activeModalConfig = _readModalAdminConfig();
+    if (global.PrintAndHtmlManager && typeof global.PrintAndHtmlManager.updateConfig === 'function') {
+      await global.PrintAndHtmlManager.updateConfig({ htmlExport: activeModalConfig.htmlExport }, false);
+    }
+  }
+
+  function _closeGeneratorModal() {
+    const el = document.getElementById('interactive-html-modal');
+    if (el) el.remove();
+    activeModalConfig = null;
+    activeModalLessonId = null;
+    if (activePreviewBlobUrl) {
+      try { URL.revokeObjectURL(activePreviewBlobUrl); } catch (e) {}
+      activePreviewBlobUrl = null;
+    }
+  }
+
   /**
    * Show Interactive HTML Generator Modal in the platform
    */
@@ -1411,9 +1696,12 @@
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    // Remove existing modal if any
-    const existing = document.getElementById('interactive-html-modal');
-    if (existing) existing.remove();
+    _closeGeneratorModal();
+
+    activeModalLessonId = lessonId;
+    activeModalConfig = getEffectiveConfig();
+    const adminMode = isAdminUser();
+    const hx = activeModalConfig.htmlExport;
 
     const isArabicNum = isArabicStageLesson(lesson);
     const numFmt = (n) => isArabicNum ? toEasternArabicNumerals(n) : toWesternNumerals(n);
@@ -1422,9 +1710,55 @@
     const lessonNumber = numFmt(lesson.number || '1');
     const modalSubTitle = isAssessment ? lessonTitle : `الدرس ${lessonNumber}: ${lessonTitle}`;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson);
+    const htmlContent = buildStandaloneLessonHtml(lesson, activeModalConfig);
     const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-    const previewUrl = URL.createObjectURL(blob);
+    activePreviewBlobUrl = URL.createObjectURL(blob);
+
+    const adminDrawerHtml = adminMode ? `
+      <div class="html-admin-controls-drawer" id="html-admin-controls-drawer">
+        <div class="html-admin-drawer-head">
+          <div style="font-weight:800; color:#1e3a8a; font-size:0.88rem;">👑 تحكم المدير فيما يظهر أو لا يظهر للطالب في ملف HTML</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="nav-btn" style="font-size:0.75rem; padding:4px 10px;" onclick="window.InteractiveHtmlGenerator._closeGeneratorModal(); window.FirebaseAuthManager && window.FirebaseAuthManager.openDirectorDashboard('print-settings');">🏛️ تعديل الترويسة</button>
+            <button type="button" class="nav-btn primary" style="font-size:0.75rem; padding:4px 10px;" onclick="window.InteractiveHtmlGenerator._saveModalConfigAsDefault()">💾 حفظ كافتراضي للجميع</button>
+          </div>
+        </div>
+        <div class="html-admin-drawer-grid">
+          <div class="html-admin-group">
+            <div class="html-admin-group-title">📚 أقسام الدرس</div>
+            <label><input type="checkbox" id="hm_sec_obj" ${hx.sections.objectives ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ١. الأهداف والمفاهيم</label>
+            <label><input type="checkbox" id="hm_sec_soc" ${hx.sections.socratic ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٢. المحاورة السقراطية</label>
+            <label><input type="checkbox" id="hm_sec_exp" ${hx.sections.explanation ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٣. الشرح والأمثلة</label>
+            <label><input type="checkbox" id="hm_sec_pit" ${hx.sections.pitfalls ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٤. فخاخ التفكير</label>
+            <label><input type="checkbox" id="hm_sec_quiz" ${hx.sections.quiz ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٥. الاختبار التفاعلي</label>
+            <label><input type="checkbox" id="hm_sec_cls" ${hx.sections.closure ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٦. الغلق والواجب</label>
+          </div>
+          <div class="html-admin-group">
+            <div class="html-admin-group-title">🏛️ الترويسة والواجهة</div>
+            <label><input type="checkbox" id="hm_official_hdr" ${hx.showOfficialHeader ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> الترويسة الرسمية</label>
+            <label><input type="checkbox" id="hm_topbar" ${hx.showTopBar ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> الشريط العلوي</label>
+            <label><input type="checkbox" id="hm_hdr_card" ${hx.showHeaderCard ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> بطاقة عنوان الدرس</label>
+            <label><input type="checkbox" id="hm_teacher" ${hx.showTeacherChip ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> اسم المعلم</label>
+            <label><input type="checkbox" id="hm_meta" ${hx.showMetaChips ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> شارات الوزارة</label>
+            <label><input type="checkbox" id="hm_roadmap" ${hx.showRoadmap ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> شريط التنقل</label>
+            <label><input type="checkbox" id="hm_printbtn" ${hx.showPrintBtn ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> زر الطباعة للطالب</label>
+            <label><input type="checkbox" id="hm_copybtn" ${hx.showCopyLinkBtn ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> زر نسخ الرابط</label>
+            <label><input type="checkbox" id="hm_theme" ${hx.showThemeToggle ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> زر الوضع الليلي</label>
+            <label><input type="checkbox" id="hm_footer" ${hx.showFooter ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> التذييل السفلي</label>
+          </div>
+          <div class="html-admin-group">
+            <div class="html-admin-group-title">📝 الاختبار والحلول</div>
+            <label><input type="checkbox" id="hm_q_mcq" ${hx.quizOptions.showMcq ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> الاختيار من متعدد</label>
+            <label><input type="checkbox" id="hm_q_tf" ${hx.quizOptions.showTf ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> الصواب والخطأ</label>
+            <label><input type="checkbox" id="hm_q_essay" ${hx.quizOptions.showEssay ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> المسائل المقالية</label>
+            <label><input type="checkbox" id="hm_q_score" ${hx.quizOptions.showScoreBanner ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> لوحة النتيجة الفورية</label>
+            <label><input type="checkbox" id="hm_q_expl" ${hx.quizOptions.showExplanations ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> التفسير بعد الإجابة</label>
+            <label><input type="checkbox" id="hm_q_solbtn" ${hx.quizOptions.showSolutionButtons ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> أزرار كشف الحل</label>
+            <label><input type="checkbox" id="hm_print_sols" ${hx.printSolutionsInHtml ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> طباعة الحلول تلقائياً</label>
+          </div>
+        </div>
+      </div>
+    ` : '';
 
     const modal = document.createElement('div');
     modal.id = 'interactive-html-modal';
@@ -1439,7 +1773,7 @@
               <p style="font-size:0.8rem; color:#93c5fd; margin-top:2px;">${escapeHtml(modalSubTitle)} • صفحة قائمة بذاتها تعمل دون إنترنت</p>
             </div>
           </div>
-          <button type="button" class="modal-close-x" onclick="document.getElementById('interactive-html-modal').remove()">✕</button>
+          <button type="button" class="modal-close-x" onclick="window.InteractiveHtmlGenerator._closeGeneratorModal()">✕</button>
         </div>
 
         <div class="interactive-modal-toolbar">
@@ -1456,14 +1790,21 @@
             <button class="nav-chip-btn" onclick="window.InteractiveHtmlGenerator.copyDirectStudentLink('${lessonId}')" title="نسخ رابط الطالب التفاعلي بالمنهج السقراطي">
               <span>🔗 رابط الطالب السقراطي</span>
             </button>
+            ${adminMode ? `
+            <button class="nav-chip-btn" style="background:#fef3c7; color:#92400e; border-color:#f59e0b;" onclick="window.InteractiveHtmlGenerator._toggleAdminControlDrawer()" title="إظهار / إخفاء لوحة تحكم المدير في عناصر ملف HTML">
+              <span>👑 تخصيص ما يظهر للطالب ▾</span>
+            </button>
+            ` : ''}
           </div>
           <div style="font-size:0.78rem; color:#64748b; font-weight:700;">
-            ✓ صفحة متكاملة تشمل: محاورة سقراط + أمثلة تفاعلية + اختبار ذاتي مصحح + النمط الليلي
+            ${adminMode ? '👑 وضع المدير: يمكنك تحديد العناصر الظاهرة للطالب مع معاينة فورية' : '✓ صفحة متكاملة وفق إعدادات المدير العام'}
           </div>
         </div>
 
+        ${adminDrawerHtml}
+
         <div class="interactive-modal-body">
-          <iframe id="html-preview-frame" class="html-preview-frame" src="${previewUrl}"></iframe>
+          <iframe id="html-preview-frame" class="html-preview-frame" src="${activePreviewBlobUrl}"></iframe>
         </div>
       </div>
     `;
@@ -1490,7 +1831,11 @@
     openLessonInNewTab,
     copyLessonHtmlCode,
     showGeneratorModal,
-    copyDirectStudentLink
+    copyDirectStudentLink,
+    _refreshModalPreview,
+    _toggleAdminControlDrawer,
+    _saveModalConfigAsDefault,
+    _closeGeneratorModal
   };
 
 })(typeof window !== 'undefined' ? window : this);

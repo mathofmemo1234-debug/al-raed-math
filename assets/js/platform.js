@@ -1680,7 +1680,7 @@
           <div class="lesson-header-actions">
             <button class="nav-btn success" onclick="window.Platform.openCurrentLessonHtmlGenerator()" title="توليد وتصدير صفحة تفاعلية مستقلة بصيغة HTML للدرس تعمل دون إنترنت">🌐 صفحة تفاعلية (HTML)</button>
             ${hasBookActions ? `<button class="nav-btn" onclick="window.Platform.addAllLessonQuestionsToExam('${lesson.id}')">➕ أضف أسئلة الدرس للاختبار</button>` : ''}
-            <button class="nav-btn primary" onclick="window.print()">🖨️ طباعة الدرس</button>
+            <button class="nav-btn primary" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint() : window.print()">🖨️ طباعة الدرس</button>
           </div>
         </div>
       </div>
@@ -2018,7 +2018,7 @@
             <button class="nav-btn" onclick="window.Platform.resetQuiz('${lesson.id}')">🔄 إعادة الاختبار</button>
             <div style="display:flex; gap:8px;">
               ${hasBookActions ? `<button class="nav-btn" onclick="window.Platform.addAllLessonQuestionsToExam('${lesson.id}')">➕ إضافة كل أسئلة الدرس للاختبار</button>` : ''}
-              <button class="nav-btn primary" onclick="window.print()">🖨️ طباعة تقرير النتيجة</button>
+              <button class="nav-btn primary" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint('quiz') : window.print()">🖨️ طباعة تقرير النتيجة</button>
             </div>
           </div>
         </div>
@@ -2407,7 +2407,7 @@
             <h2 style="font-size:1.4rem; font-weight:800; color:var(--text-main);">🗺️ خريطة المناهج الدراسية التفاعلية الكاملة</h2>
             <p style="color:var(--text-muted); font-size:0.9rem;">استعراض هيكلي شامل لكافة المراحل والصفوف الدراسية والفصول الثلاثة والأبواب والدروس:</p>
           </div>
-          <button class="nav-btn primary" onclick="window.print()">🖨️ طباعة المخطط الهيكلي</button>
+          <button class="nav-btn primary" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint('tree') : window.print()">🖨️ طباعة المخطط الهيكلي</button>
         </div>
         <div class="tree-chart-wrapper">
     `;

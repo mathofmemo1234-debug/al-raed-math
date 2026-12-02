@@ -478,7 +478,7 @@
             <button type="button" class="nav-btn primary" onclick="window.LessonPrepManager.copyPrepToWord('${lesson.id}', ${activeSubTab === 'ai-studio'})" title="نسخ التحضير بالكامل كجدول رسمي جاهز للصق في Word">
               📋 نسخ التحضير إلى Word
             </button>
-            <button type="button" class="nav-btn" onclick="window.print()" title="طباعة التحضير الميداني">
+            <button type="button" class="nav-btn" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint('prep') : window.print()" title="طباعة التحضير الميداني">
               🖨️ طباعة التحضير
             </button>
           </div>

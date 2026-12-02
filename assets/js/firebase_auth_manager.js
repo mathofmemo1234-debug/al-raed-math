@@ -983,7 +983,7 @@
       modal.style.display = 'flex';
     },
 
-    openDirectorDashboard() {
+    openDirectorDashboard(initialTab) {
       if (!this.isAdmin()) {
         alert('هذه اللوحة مخصصة للمدير العام فقط.');
         return;
@@ -997,17 +997,22 @@
         document.body.appendChild(modal);
       }
 
-      this.refreshDirectorModal();
+      const startView = initialTab || 'all';
+      modal.dataset.activeView = startView;
+      this.refreshDirectorModal(startView);
       modal.style.display = 'flex';
       syncUsersFromCloud().then(() => {
-        this.refreshDirectorModal();
+        const cur = modal.dataset.activeView || 'all';
+        if (cur !== 'print-settings' && cur !== 'html-settings') {
+          this.refreshDirectorModal(cur);
+        }
       });
     },
 
     async syncCloudUsersNow() {
       this.showToast('جاري جلب وتحديث المستخدمين من سحابة Firebase...', 'info');
       await syncUsersFromCloud();
-      this.refreshDirectorModal();
+      this.refreshDirectorModal('all');
       this.showToast('✓ تم تحديث قائمة المستخدمين السحابية بنجاح!', 'success');
     },
 
@@ -1016,7 +1021,13 @@
       if (!modal) return;
 
       usersDirectory = loadUsersDirectory();
-      const currentFilter = filterRole || 'all';
+      const currentView = filterRole || modal.dataset.activeView || 'all';
+      modal.dataset.activeView = currentView;
+
+      const isPrintTab = currentView === 'print-settings';
+      const isHtmlTab = currentView === 'html-settings';
+      const isUsersTab = !isPrintTab && !isHtmlTab;
+      const currentFilter = isUsersTab ? currentView : 'all';
 
       const filtered = usersDirectory.filter(u => {
         if (currentFilter === 'pending') return u.role === 'pending';
@@ -1027,21 +1038,17 @@
       const pendingCount = usersDirectory.filter(u => u.role === 'pending').length;
       const approvedCount = usersDirectory.filter(u => u.role === 'approved').length;
 
-      modal.innerHTML = `
-        <div class="raed-director-dialog">
-          <div class="raed-auth-header">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <span style="font-size:1.8rem; background:#fef3c7; padding:6px 10px; border-radius:10px; border:1px solid #fde68a;">👑</span>
-              <div>
-                <h3 style="font-size:1.2rem; font-weight:800; color:#1e3a8a;">لوحة المدير العام: إدارة واعتماد المستخدمين</h3>
-                <p style="font-size:0.82rem; color:var(--text-muted);">إشراف أ. محمد عبدالله جمعة • حماية الجلسة الواحدة (Single Active Session)</p>
-              </div>
-            </div>
-            <button type="button" class="raed-modal-close" onclick="window.FirebaseAuthManager.closeAllModals()">✖</button>
-          </div>
-
-          <div class="raed-director-body">
-            
+      let bodyInnerHtml = '';
+      if (isPrintTab) {
+        bodyInnerHtml = (global.PrintAndHtmlManager && typeof global.PrintAndHtmlManager.renderDirectorPrintSettingsHtml === 'function')
+          ? global.PrintAndHtmlManager.renderDirectorPrintSettingsHtml()
+          : '<div style="padding:20px; text-align:center;">جاري تحميل وحدة إعدادات الطباعة والترويسة...</div>';
+      } else if (isHtmlTab) {
+        bodyInnerHtml = (global.PrintAndHtmlManager && typeof global.PrintAndHtmlManager.renderDirectorHtmlSettingsHtml === 'function')
+          ? global.PrintAndHtmlManager.renderDirectorHtmlSettingsHtml()
+          : '<div style="padding:20px; text-align:center;">جاري تحميل وحدة التحكم بملف HTML للطالب...</div>';
+      } else {
+        bodyInnerHtml = `
             <!-- Quick Add Pre-approved User -->
             <div class="director-quick-add-box">
               <h4 style="font-size:0.95rem; font-weight:800; margin-bottom:8px; color:#1e3a8a;">➕ إضافة مستخدم واعتماده مباشرة:</h4>
@@ -1133,7 +1140,37 @@
                 `;
               }).join('')}
             </div>
+        `;
+      }
 
+      modal.innerHTML = `
+        <div class="raed-director-dialog" style="max-width:880px;">
+          <div class="raed-auth-header">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:1.8rem; background:#fef3c7; padding:6px 10px; border-radius:10px; border:1px solid #fde68a;">👑</span>
+              <div>
+                <h3 style="font-size:1.2rem; font-weight:800; color:#1e3a8a;">لوحة المدير العام: الإدارة والطباعة والترويسة وملف HTML</h3>
+                <p style="font-size:0.82rem; color:var(--text-muted);">إشراف أ. محمد عبدالله جمعة • تحكم كامل بالمنصة والمخرجات</p>
+              </div>
+            </div>
+            <button type="button" class="raed-modal-close" onclick="window.FirebaseAuthManager.closeAllModals()">✖</button>
+          </div>
+
+          <!-- Top-Level Director Sections Switcher -->
+          <div class="director-main-nav-tabs">
+            <button type="button" class="director-main-tab ${isUsersTab ? 'active' : ''}" onclick="window.FirebaseAuthManager.refreshDirectorModal('all')">
+              👥 إدارة المستخدمين (${usersDirectory.length})
+            </button>
+            <button type="button" class="director-main-tab ${isPrintTab ? 'active' : ''}" onclick="window.FirebaseAuthManager.refreshDirectorModal('print-settings')">
+              🖨️ التحكم بالطباعة والترويسة
+            </button>
+            <button type="button" class="director-main-tab ${isHtmlTab ? 'active' : ''}" onclick="window.FirebaseAuthManager.refreshDirectorModal('html-settings')">
+              🌐 التحكم بملف HTML للطالب
+            </button>
+          </div>
+
+          <div class="raed-director-body">
+            ${bodyInnerHtml}
           </div>
         </div>
       `;

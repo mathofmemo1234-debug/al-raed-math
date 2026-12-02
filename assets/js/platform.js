@@ -225,25 +225,77 @@
     }, 120);
   }
 
+  function isSecondaryLesson(lessonOrId) {
+    if (typeof lessonOrId === 'boolean') return lessonOrId;
+    if (!lessonOrId) return false;
+    if (window.ArabicUtils && typeof window.ArabicUtils.isSecondaryStage === 'function') {
+      if (window.ArabicUtils.isSecondaryStage(lessonOrId)) return true;
+      if (typeof window.ArabicUtils.isPrimaryOrMiddleStage === 'function' && window.ArabicUtils.isPrimaryOrMiddleStage(lessonOrId)) {
+        return false;
+      }
+    }
+    if (typeof lessonOrId === 'string') {
+      return lessonOrId.startsWith('g1s') || lessonOrId.startsWith('g2s') || lessonOrId.startsWith('g3s') || lessonOrId === 'secondary';
+    }
+    const lid = String(lessonOrId.id || '');
+    const gid = String(lessonOrId.gradeId || '');
+    return !!(
+      lid.startsWith('g1s') || lid.startsWith('g2s') || lid.startsWith('g3s') ||
+      gid === 'g1s' || gid === 'g2s' || gid === 'g3s' ||
+      lessonOrId.stageId === 'secondary'
+    );
+  }
+
   function isCurrentSecondary() {
-    if (state.currentLessonId && (state.currentLessonId.startsWith('g1s') || state.currentLessonId.startsWith('g2s') || state.currentLessonId.startsWith('g3s'))) return true;
-    if (window.QuestionBank && window.QuestionBank.getCurrentBookId && (window.QuestionBank.getCurrentBookId() === 'g1s' || window.QuestionBank.getCurrentBookId() === 'g2s' || window.QuestionBank.getCurrentBookId() === 'g3s')) return true;
-    if (window.ExamBuilder && window.ExamBuilder.getCurrentBookId && (window.ExamBuilder.getCurrentBookId() === 'g1s' || window.ExamBuilder.getCurrentBookId() === 'g2s' || window.ExamBuilder.getCurrentBookId() === 'g3s')) return true;
+    if (state.activeView === 'question-bank') {
+      return !!(window.QuestionBank && window.QuestionBank.getCurrentBookId && isSecondaryLesson(window.QuestionBank.getCurrentBookId()));
+    }
+    if (state.activeView === 'exam-builder') {
+      return !!(window.ExamBuilder && window.ExamBuilder.getCurrentBookId && isSecondaryLesson(window.ExamBuilder.getCurrentBookId()));
+    }
+    if (state.activeView === 'cockpit') {
+      const lesson = (window.CURRICULUM_DATA && window.CURRICULUM_DATA.lessons && window.CURRICULUM_DATA.lessons[state.currentLessonId]) || null;
+      return isSecondaryLesson(lesson || state.currentLessonId);
+    }
     return false;
   }
 
-  function fmtNum(val, forceEastern) {
+  function fmtStageDigits(val, isSec) {
+    if (val === null || val === undefined) return '';
+    const sec = typeof isSec === 'boolean' ? isSec : isSecondaryLesson(isSec);
+    if (window.ArabicUtils && typeof window.ArabicUtils.formatStageDigits === 'function') {
+      return window.ArabicUtils.formatStageDigits(val, sec);
+    }
+    return String(val);
+  }
+
+  function fmtStageMath(val, isSec) {
+    if (val === null || val === undefined) return '';
+    const sec = typeof isSec === 'boolean' ? isSec : isSecondaryLesson(isSec);
+    if (window.ArabicUtils && typeof window.ArabicUtils.renderMathHtml === 'function') {
+      return window.ArabicUtils.renderMathHtml(val, sec);
+    }
+    return escHtml(String(val));
+  }
+
+  function fmtNum(val, stageOrForceEastern) {
+    let sec;
+    if (stageOrForceEastern && (typeof stageOrForceEastern === 'object' || typeof stageOrForceEastern === 'string')) {
+      sec = isSecondaryLesson(stageOrForceEastern);
+    } else {
+      sec = isCurrentSecondary();
+    }
     if (window.ArabicUtils) {
-      if (isCurrentSecondary()) {
-        if (typeof val === 'string' && (val.indexOf('$') !== -1 || val.indexOf('sec-math') !== -1 || val.indexOf('ltr-math') !== -1 || val.indexOf('sec-pow') !== -1 || val.indexOf('^') !== -1)) {
+      if (sec) {
+        if (typeof val === 'string' && (val.indexOf('$') !== -1 || val.indexOf('sec-math') !== -1 || val.indexOf('ltr-math') !== -1 || val.indexOf('sec-pow') !== -1 || val.indexOf('^') !== -1 || val.indexOf('/') !== -1)) {
           return window.ArabicUtils.renderMathHtml(val, true);
         }
         return window.ArabicUtils.toWesternDigits ? window.ArabicUtils.toWesternDigits(val) : String(val);
       }
-      if (typeof val === 'string' && (val.indexOf('ar-pow') !== -1 || val.indexOf('^') !== -1 || val.indexOf('sec-pow') !== -1)) {
+      if (typeof val === 'string' && (val.indexOf('ar-pow') !== -1 || val.indexOf('^') !== -1 || val.indexOf('sec-pow') !== -1 || val.indexOf('$') !== -1 || val.indexOf('/') !== -1)) {
         return window.ArabicUtils.renderMathHtml(val, false);
       }
-      if (forceEastern !== false) {
+      if (stageOrForceEastern !== false) {
         return window.ArabicUtils.toEasternDigits(val);
       }
     }
@@ -278,13 +330,14 @@
     return '';
   }
 
-  function formatLessonHeading(lesson, isG6) {
+  function formatLessonHeading(lesson, isSec) {
     if (!lesson) return '';
+    const sec = typeof isSec === 'boolean' ? isSec : isSecondaryLesson(lesson);
     if (isAssessmentLesson(lesson)) {
       const icon = getAssessmentIcon(lesson);
-      return `${icon ? icon + ' ' : ''}${fmtNum(lesson.title || '', isG6)}`;
+      return `${icon ? icon + ' ' : ''}${fmtStageDigits(lesson.title || '', sec)}`;
     }
-    return `الدرس ${fmtNum(lesson.number, isG6)}: ${lesson.title}`;
+    return `الدرس ${fmtStageDigits(lesson.number, sec)}: ${fmtStageDigits(lesson.title || '', sec)}`;
   }
 
   function syncBookIntoStageTree(bookData, stageId, gradeId) {
@@ -349,7 +402,7 @@
     }
   }
 
-  function openImageLightbox(src, caption) {
+  function openImageLightbox(src, caption, isSec) {
     if (!src) return;
     let lb = document.getElementById('raed-lightbox');
     if (!lb) {
@@ -367,9 +420,10 @@
     }
     const imgEl = document.getElementById('raed-lightbox-img');
     const capEl = document.getElementById('raed-lightbox-cap');
+    const sec = typeof isSec === 'boolean' ? isSec : isCurrentSecondary();
     if (imgEl) imgEl.src = src;
     if (capEl) {
-      capEl.textContent = caption ? fmtNum(caption, true) : '';
+      capEl.textContent = caption ? fmtStageDigits(caption, sec) : '';
       capEl.style.display = caption ? 'block' : 'none';
     }
     lb.classList.add('open');
@@ -386,10 +440,11 @@
     });
   }
 
-  function renderQuestionFigure(item) {
+  function renderQuestionFigure(item, isSec) {
     const imgSrc = item && (item.image || item.fig);
     if (!imgSrc) return '';
-    const cap = item.imageCaption ? fmtNum(item.imageCaption, true) : '';
+    const sec = typeof isSec === 'boolean' ? isSec : isSecondaryLesson(item);
+    const cap = item.imageCaption ? fmtStageDigits(item.imageCaption, sec) : '';
     const altText = cap || 'شكل توضيحي للسؤال';
     return `
       <div class="q-figure-box">
@@ -399,7 +454,7 @@
           alt="${escHtml(altText)}"
           loading="lazy"
           title="اضغط للتكبير"
-          onclick="window.Platform.openImageLightbox(this.getAttribute('src'), this.getAttribute('data-caption'))"
+          onclick="window.Platform.openImageLightbox(this.getAttribute('src'), this.getAttribute('data-caption'), ${sec})"
           data-caption="${escHtml(cap)}"
         />
         ${cap ? `<div class="q-figure-caption">${escHtml(cap)}</div>` : ''}
@@ -885,7 +940,7 @@
             <div class="smc-title">حساب قيد المراجعة</div>
             <span class="smc-badge pending">بانتظار الاعتماد</span>
           </div>
-          <div class="smc-desc">طلبك قيد المراجعة لدى المدير العام. متاح لك أول درسين من كل فصل كمعاينة وتوليد حتى ${fmtNum(5, true)} أسئلة لكل نوع.</div>
+          <div class="smc-desc">طلبك قيد المراجعة لدى المدير العام. متاح لك أول درسين من كل فصل كمعاينة وتوليد حتى ${fmtStageDigits(5, false)} أسئلة لكل نوع.</div>
         </div>
       `;
     } else {
@@ -896,7 +951,7 @@
             <div class="smc-title">نسخة المعاينة المجانية</div>
             <span class="smc-badge visitor">طلب العضوية ↗</span>
           </div>
-          <div class="smc-desc">متاح أول درسين من كل فصل كمعاينة وتوليد حتى ${fmtNum(5, true)} أسئلة للنوع. سجّل واطلب تفعيل العضوية لفتح جميع المناهج المتاحة (ابتدائي، متوسط، ثانوي) وبنك الأسئلة الشامل.</div>
+          <div class="smc-desc">متاح أول درسين من كل فصل كمعاينة وتوليد حتى ${fmtStageDigits(5, false)} أسئلة للنوع. سجّل واطلب تفعيل العضوية لفتح جميع المناهج المتاحة (ابتدائي، متوسط، ثانوي) وبنك الأسئلة الشامل.</div>
         </div>
       `;
     }
@@ -904,6 +959,8 @@
     html += membershipCardHtml;
 
     stages.forEach(stage => {
+      const stageIsSec = stage.id === 'secondary';
+      const fmtTree = (v) => fmtStageDigits(v, stageIsSec);
       let stageMatches = false;
       let gradesHtml = '';
 
@@ -942,13 +999,15 @@
                 const isAssess = isAssessmentLesson(mergedLesson);
                 const assessType = (mergedLesson.lessonType === 'chapter-test' || /-test$/.test(lesson.id)) ? 'is-chapter-test' : (isAssess ? 'is-mid-test' : '');
                 const assessIcon = getAssessmentIcon(mergedLesson);
+                const dispTitle = fmtTree(title || '');
+                const dispNum = fmtTree(lessonNum);
 
                 lessonsHtml += `
-                  <div class="tree-lesson-item ${isActive ? 'active' : ''} ${!isUnlocked ? 'locked-lesson' : ''} ${isAssess ? 'is-assessment ' + assessType : ''}" onclick="window.Platform.selectLesson('${lesson.id}')" title="${escHtml(title)}${!isUnlocked ? ' (مخصص للأعضاء المعتمدين - المعاينة لدرسين)' : ''}">
+                  <div class="tree-lesson-item ${isActive ? 'active' : ''} ${!isUnlocked ? 'locked-lesson' : ''} ${isAssess ? 'is-assessment ' + assessType : ''}" onclick="window.Platform.selectLesson('${lesson.id}')" title="${escHtml(dispTitle)}${!isUnlocked ? ' (مخصص للأعضاء المعتمدين - المعاينة لدرسين)' : ''}">
                     <span class="tree-lesson-main">
                       ${isAssess ? `<span class="tree-assess-badge">${assessIcon}</span>` : `<span class="lesson-status-dot ${isCompleted ? 'completed' : 'roadmap'}"></span>`}
-                      ${!isAssess && lessonNum ? `<span class="tree-lesson-num">${escHtml(lessonNum)}</span>` : ''}
-                      <span class="tree-lesson-title">${escHtml(title || '')}</span>
+                      ${!isAssess && dispNum ? `<span class="tree-lesson-num">${escHtml(dispNum)}</span>` : ''}
+                      <span class="tree-lesson-title">${escHtml(dispTitle)}</span>
                     </span>
                     <span class="tree-lesson-meta">
                       ${isUnlocked ? (isApproved ? '<span class="tree-unlocked-star" title="عضو معتمد: وصول كامل ومفتوح">🌟</span>' : '') : '<span class="tree-lock-badge" title="هذا الدرس متاح للأعضاء المعتمدين والمدير">🔒</span>'}
@@ -969,10 +1028,10 @@
                   <div class="tree-chapter-header" onclick="window.Platform.toggleNode('${chapter.id}')">
                     <span class="tree-chapter-main">
                       <span>📖</span>
-                      <span class="tree-chapter-title">${chapter.number}: ${chapter.title}</span>
+                      <span class="tree-chapter-title">${escHtml(fmtTree(chapter.number))}: ${escHtml(fmtTree(chapter.title))}</span>
                     </span>
                     <div class="tree-chapter-meta">
-                      <span class="tree-chapter-count">(${lessonCount})</span>
+                      <span class="tree-chapter-count">(${fmtTree(lessonCount)})</span>
                       <span class="node-arrow ${isChapterOpen ? 'open' : ''}">◀</span>
                     </div>
                   </div>
@@ -990,7 +1049,7 @@
             termsHtml += `
               <div class="tree-term-node">
                 <div class="tree-term-header" onclick="window.Platform.toggleNode('${termKey}')">
-                  <span>${term.icon || '📅'} ${term.name}</span>
+                  <span>${term.icon || '📅'} ${escHtml(fmtTree(term.name))}</span>
                   <span class="node-arrow ${isTermOpen ? 'open' : ''}">◀</span>
                 </div>
                 <div class="tree-term-children" style="display:${isTermOpen ? 'block' : 'none'};">
@@ -1003,15 +1062,16 @@
 
         if (gradeMatches || !state.searchQuery) {
           const isGradeOpen = state.expandedNodes.has(grade.id) || !!state.searchQuery;
+          const badgeShort = grade.badge ? fmtTree(grade.badge.split('(')[0].trim()) : '';
           gradesHtml += `
             <div class="tree-grade-node">
               <div class="tree-grade-header" onclick="window.Platform.toggleNode('${grade.id}')">
                 <div class="tree-grade-title">
                   <span>${isGradeOpen ? '📂' : '📁'}</span>
-                  <span>${grade.name}</span>
+                  <span>${escHtml(fmtTree(grade.name))}</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:5px;">
-                  <span class="grade-badge">${grade.badge ? grade.badge.split('(')[0].trim() : ''}</span>
+                  <span class="grade-badge">${escHtml(badgeShort)}</span>
                   <span class="node-arrow ${isGradeOpen ? 'open' : ''}">◀</span>
                 </div>
               </div>
@@ -1028,7 +1088,7 @@
         html += `
           <div class="tree-stage-group">
             <div class="tree-stage-header" onclick="window.Platform.toggleNode('${stage.id}')">
-              <span>${stage.icon} ${stage.name}</span>
+              <span>${stage.icon} ${escHtml(fmtTree(stage.name))}</span>
               <span class="node-arrow ${isStageOpen ? 'open' : ''}">◀</span>
             </div>
             <div class="tree-stage-children" style="display:${isStageOpen ? 'block' : 'none'};">
@@ -1097,6 +1157,10 @@
   // ================= View Switcher Handler =================
   function renderCurrentView() {
     if (!viewportArea) return;
+
+    if (window.ExamBuilder && typeof window.ExamBuilder.updateBadge === 'function') {
+      window.ExamBuilder.updateBadge();
+    }
 
     if (state.activeView === 'cockpit') {
       renderLessonCockpit();
@@ -1225,11 +1289,12 @@
     }
     const lesson = window.CURRICULUM_DATA.lessons[lessonId];
     const qObj = buildLessonQuestionPayload(lesson, type, idx);
+    const isSec = isSecondaryLesson(lesson || lessonId);
     if (qObj && window.ArabicUtils) {
       window.ArabicUtils.copyQuestionsToWord([qObj], {
         includeAnswers: false,
         numbered: false,
-        isSecondary: !!(lessonId && (lessonId.startsWith('g1s') || lessonId.startsWith('g2s') || lessonId.startsWith('g3s')))
+        isSecondary: isSec
       });
     }
   }
@@ -1238,11 +1303,12 @@
     const base = window.location.href.split('?')[0].split('#')[0].replace(/index\.html$/, '');
     const cleanBase = base.endsWith('/') ? base : (base + '/');
     const fullUrl = cleanBase + 'socratic_session.html?lesson=' + encodeURIComponent(lessonId);
+    const isSec = isSecondaryLesson(lessonId);
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(fullUrl).then(() => {
         if (window.ArabicUtils && window.ArabicUtils.showToast) {
-          window.ArabicUtils.showToast('✓ تم نسخ رابط الجلسة السقراطية التفاعلية للطالب بنجاح!', 'success');
+          window.ArabicUtils.showToast('✓ تم نسخ رابط الجلسة السقراطية التفاعلية للطالب بنجاح!', 'success', isSec);
         }
       }).catch(() => fallbackCopyText(fullUrl));
     } else {
@@ -1258,17 +1324,18 @@
     document.execCommand('copy');
     document.body.removeChild(ta);
     if (window.ArabicUtils && window.ArabicUtils.showToast) {
-      window.ArabicUtils.showToast('✓ تم نسخ رابط الجلسة السقراطية التفاعلية للطالب بنجاح!', 'success');
+      window.ArabicUtils.showToast('✓ تم نسخ رابط الجلسة السقراطية التفاعلية للطالب بنجاح!', 'success', isCurrentSecondary());
     }
   }
 
   function toggleLessonQuestionInExam(lessonId, type, idx) {
     const lesson = window.CURRICULUM_DATA.lessons[lessonId];
     const qObj = buildLessonQuestionPayload(lesson, type, idx);
+    const isSec = isSecondaryLesson(lesson || lessonId);
     if (!qObj || !window.ExamBuilder) return;
     if (window.ExamBuilder.hasQuestion(qObj.uid)) {
       window.ExamBuilder.removeQuestion(qObj.uid);
-      if (window.ArabicUtils) window.ArabicUtils.showToast('تمت إزالة السؤال من منشئ الاختبارات.', 'info');
+      if (window.ArabicUtils) window.ArabicUtils.showToast('تمت إزالة السؤال من منشئ الاختبارات.', 'info', isSec);
     } else {
       window.ExamBuilder.addQuestion(qObj);
     }
@@ -1298,6 +1365,8 @@
   function buildBreadcrumbsHtml(pathInfo, lesson) {
     if (pathInfo) {
       const { stage, grade, term, chapter } = pathInfo;
+      const isSec = stage.id === 'secondary';
+      const f = (v) => escHtml(fmtStageDigits(v, isSec));
       const allLessons = getAllLessonsList();
       const currentIdx = allLessons.findIndex(item => item.id === lesson.id);
       const hasPrev = currentIdx > 0;
@@ -1305,28 +1374,28 @@
 
       const stagesDropHtml = (window.CURRICULUM_DATA.stages || []).map(s => `
         <div class="crumb-dropdown-item ${s.id === stage.id ? 'active' : ''}" onclick="window.Platform.selectFirstLessonOfStage('${s.id}')">
-          <span>${s.icon} ${s.name}</span>
+          <span>${s.icon} ${escHtml(fmtStageDigits(s.name, s.id === 'secondary'))}</span>
           ${s.id === stage.id ? '<span>✓</span>' : ''}
         </div>
       `).join('');
 
       const gradesDropHtml = (stage.grades || []).map(g => `
         <div class="crumb-dropdown-item ${g.id === grade.id ? 'active' : ''}" onclick="window.Platform.selectFirstLessonOfGrade('${g.id}')">
-          <span>🎓 ${g.name}</span>
+          <span>🎓 ${f(g.name)}</span>
           ${g.id === grade.id ? '<span>✓</span>' : ''}
         </div>
       `).join('');
 
       const termsDropHtml = (grade.terms || []).map(t => `
         <div class="crumb-dropdown-item ${t.id === term.id ? 'active' : ''}" onclick="window.Platform.selectFirstLessonOfTerm('${grade.id}', '${t.id}')">
-          <span>${t.icon || '📅'} ${t.name}</span>
+          <span>${t.icon || '📅'} ${f(t.name)}</span>
           ${t.id === term.id ? '<span>✓</span>' : ''}
         </div>
       `).join('');
 
       const chaptersDropHtml = (term.chapters || []).map(ch => `
         <div class="crumb-dropdown-item ${ch.id === chapter.id ? 'active' : ''}" onclick="window.Platform.selectFirstLessonOfChapter('${ch.id}')">
-          <span>📖 ${ch.number}: ${ch.title}</span>
+          <span>📖 ${f(ch.number)}: ${f(ch.title)}</span>
           ${ch.id === chapter.id ? '<span>✓</span>' : ''}
         </div>
       `).join('');
@@ -1335,7 +1404,7 @@
         <div class="crumb-dropdown-item ${l.id === lesson.id ? 'active' : ''}" onclick="window.Platform.selectLesson('${l.id}')">
           <span style="display:flex; align-items:center; gap:6px;">
             <span class="lesson-status-dot ${l.status === 'completed' ? 'completed' : 'roadmap'}"></span>
-            ${l.number} ${l.title}
+            ${f(l.number)} ${f(l.title)}
           </span>
           ${l.id === lesson.id ? '<span>✓</span>' : ''}
         </div>
@@ -1348,7 +1417,7 @@
           </div>
 
           <div class="tree-crumb-item" onclick="window.Platform.toggleCrumbDropdown(event, 'crumb-drop-stage')" title="المرحلة التعليمية">
-            <span>${stage.icon} ${stage.name}</span>
+            <span>${stage.icon} ${f(stage.name)}</span>
             <span class="crumb-arrow">▾</span>
             <div class="crumb-dropdown" id="crumb-drop-stage">
               ${stagesDropHtml}
@@ -1358,7 +1427,7 @@
           <span class="crumb-sep">/</span>
 
           <div class="tree-crumb-item" onclick="window.Platform.toggleCrumbDropdown(event, 'crumb-drop-grade')" title="الصف الدراسي">
-            <span>🎓 ${grade.name}</span>
+            <span>🎓 ${f(grade.name)}</span>
             <span class="crumb-arrow">▾</span>
             <div class="crumb-dropdown" id="crumb-drop-grade">
               ${gradesDropHtml}
@@ -1368,7 +1437,7 @@
           <span class="crumb-sep">/</span>
 
           <div class="tree-crumb-item" onclick="window.Platform.toggleCrumbDropdown(event, 'crumb-drop-term')" title="الفصل الدراسي">
-            <span>${term.icon || '📅'} ${term.name}</span>
+            <span>${term.icon || '📅'} ${f(term.name)}</span>
             <span class="crumb-arrow">▾</span>
             <div class="crumb-dropdown" id="crumb-drop-term">
               ${termsDropHtml}
@@ -1378,7 +1447,7 @@
           <span class="crumb-sep">/</span>
 
           <div class="tree-crumb-item" onclick="window.Platform.toggleCrumbDropdown(event, 'crumb-drop-chapter')" title="الباب أو الفصل">
-            <span>📖 ${chapter.number}: ${chapter.title}</span>
+            <span>📖 ${f(chapter.number)}: ${f(chapter.title)}</span>
             <span class="crumb-arrow">▾</span>
             <div class="crumb-dropdown" id="crumb-drop-chapter">
               ${chaptersDropHtml}
@@ -1389,7 +1458,7 @@
 
           <div class="tree-crumb-item current-lesson" onclick="window.Platform.toggleCrumbDropdown(event, 'crumb-drop-lesson')" title="الدرس الحالي">
             <span class="lesson-status-dot completed" style="margin-left:4px;"></span>
-            <span>${isAssessmentLesson(lesson) ? (getAssessmentIcon(lesson) + ' ' + lesson.title) : ('🎯 ' + lesson.number + ': ' + lesson.title)}</span>
+            <span>${isAssessmentLesson(lesson) ? (getAssessmentIcon(lesson) + ' ' + f(lesson.title)) : ('🎯 ' + f(lesson.number) + ': ' + f(lesson.title))}</span>
             <span class="crumb-arrow">▾</span>
             <div class="crumb-dropdown" id="crumb-drop-lesson">
               ${lessonsDropHtml}
@@ -1407,22 +1476,25 @@
         </nav>
       `;
     }
+    const isSecFallback = isSecondaryLesson(lesson);
+    const ff = (v) => escHtml(fmtStageDigits(v || '', isSecFallback));
     return `
       <div class="breadcrumb-trail">
-        <span>🏫 ${lesson.stage || ''}</span>
+        <span>🏫 ${ff(lesson.stage)}</span>
         <span>/</span>
-        <span>🎓 ${lesson.grade || ''}</span>
+        <span>🎓 ${ff(lesson.grade)}</span>
         <span>/</span>
-        <span>📅 ${lesson.term || ''}</span>
+        <span>📅 ${ff(lesson.term)}</span>
         <span>/</span>
-        <span>📖 ${lesson.chapter || ''}</span>
+        <span>📖 ${ff(lesson.chapter)}</span>
       </div>
     `;
   }
 
   function renderVisitorLockedLessonGate(lesson, pathInfo) {
     if (!viewportArea) return;
-    const isG6 = isFullBookLesson(lesson);
+    const isSec = isSecondaryLesson(lesson);
+    const dN = (v) => fmtStageDigits(v, isSec);
     const topTreeBreadcrumbsHtml = buildBreadcrumbsHtml(pathInfo, lesson);
 
     const currentUser = window.FirebaseAuthManager ? window.FirebaseAuthManager.getCurrentUser() : null;
@@ -1433,11 +1505,11 @@
         ${topTreeBreadcrumbsHtml}
         <div class="lesson-header-main">
           <div class="lesson-title-area">
-            <h2>${formatLessonHeading(lesson, isG6)}</h2>
-            <div class="lesson-subtitle">${lesson.english_title ? (lesson.english_title + ' • ') : ''}صفحات الكتاب المدرسي: ${fmtNum(lesson.pages, isG6)}</div>
+            <h2>${formatLessonHeading(lesson, isSec)}</h2>
+            <div class="lesson-subtitle">${(isSec && lesson.english_title) ? (escHtml(dN(lesson.english_title)) + ' • ') : ''}صفحات الكتاب المدرسي: ${escHtml(dN(lesson.pages))}</div>
             <div class="lesson-meta-badges">
               <span class="meta-badge red">🔒 محتوى مخصص للأعضاء المعتمدين</span>
-              <span class="meta-badge">📖 ${lesson.chapter || ''}</span>
+              <span class="meta-badge">📖 ${escHtml(dN(lesson.chapter || ''))}</span>
               <span class="meta-badge">💡 إشراف: أ. محمد عبدالله جمعة</span>
             </div>
           </div>
@@ -1455,7 +1527,7 @@
               يُتاح لزوار المنصة الكرام استعراض <strong>أول درسين مجاناً من كل فصل دراسي</strong> كعينة معاينة شاملة لكافة المحتويات والأنشطة والتحضير الميداني والاختبارات.
             </p>
             <p style="margin-top:6px; line-height:1.7;">
-              للوصول إلى هذا الدرس (<strong>${lesson.number}: ${lesson.title}</strong>) وبقية دروس المنهج، يرجى تسجيل الدخول بحساب Google أو رقم الجوال ليتم اعتماد حسابك من قبل المدير العام (أ. محمد عبدالله جمعة).
+              للوصول إلى هذا الدرس (<strong>${escHtml(dN(lesson.number))}: ${escHtml(dN(lesson.title))}</strong>) وبقية دروس المنهج، يرجى تسجيل الدخول بحساب Google أو رقم الجوال ليتم اعتماد حسابك من قبل المدير العام (أ. محمد عبدالله جمعة).
             </p>
           </div>
 
@@ -1513,7 +1585,7 @@
             <h4 style="color:#1e3a8a; font-weight:800; margin-bottom:12px;">مزايا الحساب المعتمد والوصول الإداري:</h4>
             <div class="features-check-grid">
               <div class="feat-item">✓ وصول غير محدود لكافة دروس ومناهج الرياضيات المتاحة (المرحلة الابتدائية، المتوسطة، والثانوية) بجميع فصولها الدراسية.</div>
-              <div class="feat-item">✓ التحضير الميداني الشامل المعتمد بـ ${fmtNum(6, true)} محطات متكاملة وتوزيع زمني واقعي (${fmtNum(45, true)} دقيقة).</div>
+              <div class="feat-item">✓ التحضير الميداني الشامل المعتمد بـ ${fmtStageDigits(6, isSec)} محطات متكاملة وتوزيع زمني واقعي (${fmtStageDigits(45, isSec)} دقيقة).</div>
               <div class="feat-item">✓ استوديو توليد التحضير بالذكاء الاصطناعي مع تخصيص زمن الحصة والأنماط التدريسية.</div>
               <div class="feat-item">✓ نسخ التحضير الميداني والأسئلة بضغطة زر إلى Word بصيغة جداول رسمية جاهزة للطباعة.</div>
               <div class="feat-item">✓ بنك الأسئلة الشامل ومنشئ الاختبارات مع نماذج الإجابة وسلم الدرجات لكافة الصفوف.</div>
@@ -1567,7 +1639,10 @@
       return;
     }
 
-    const isG6 = isFullBookLesson(lesson);
+    const isSec = isSecondaryLesson(lesson);
+    const hasBookActions = isFullBookLesson(lesson);
+    const dN = (v) => fmtStageDigits(v, isSec);
+    const mH = (v) => fmtStageMath(v, isSec);
     const quiz = lesson.quiz || { mcq: [], tf: [], essay: [] };
     const essays = quiz.essay || [];
     const quizStats = state.quizScores[lesson.id] || { answeredCount: 0, correctCount: 0, userAnswers: {} };
@@ -1585,8 +1660,8 @@
         ${topTreeBreadcrumbsHtml}
         <div class="lesson-header-main">
           <div class="lesson-title-area">
-            <h2>${formatLessonHeading(lesson, isG6)}</h2>
-            <div class="lesson-subtitle">${lesson.english_title ? (lesson.english_title + ' • ') : ''}صفحات الكتاب المدرسي: ${fmtNum(lesson.pages, isG6)}</div>
+            <h2>${formatLessonHeading(lesson, isSec)}</h2>
+            <div class="lesson-subtitle">${(isSec && lesson.english_title) ? (escHtml(dN(lesson.english_title)) + ' • ') : ''}صفحات الكتاب المدرسي: ${escHtml(dN(lesson.pages))}</div>
             <div class="lesson-meta-badges">
               ${isAdmin ? `
                 <span class="meta-badge admin-member" title="حساب المدير العام">👑 الحساب: المدير العام (أ. محمد عبدالله جمعة)</span>
@@ -1597,14 +1672,14 @@
               ` : `
                 <span class="meta-badge visitor-member" onclick="window.FirebaseAuthManager.openAuthModal()" style="cursor:pointer;" title="انقر لتسجيل الدخول وطلب الاعتماد">🔒 نسخة تجريبية (اطلب الاعتماد) ↗</span>
               `))}
-              <span class="meta-badge green">✓ ${lesson.badge || 'مكتمل وشامل'}</span>
-              <span class="meta-badge orange" onclick="window.Platform.switchLessonTab('quiz')" style="cursor:pointer;" title="انقر للانتقال المباشر وحل الاختبار المقنن">📝 الاختبار: ${fmtNum(quiz.mcq.length, true)} اختيار + ${fmtNum(quiz.tf.length, true)} ص/خ${essays.length ? (' + ' + fmtNum(essays.length, true) + ' مقالي') : ''}</span>
+              <span class="meta-badge green">✓ ${escHtml(dN(lesson.badge || 'مكتمل وشامل'))}</span>
+              <span class="meta-badge orange" onclick="window.Platform.switchLessonTab('quiz')" style="cursor:pointer;" title="انقر للانتقال المباشر وحل الاختبار المقنن">📝 الاختبار: ${dN(quiz.mcq.length)} اختيار + ${dN(quiz.tf.length)} ص/خ${essays.length ? (' + ' + dN(essays.length) + ' مقالي') : ''}</span>
               <span class="meta-badge">💡 إشراف: أ. محمد عبدالله جمعة</span>
             </div>
           </div>
           <div class="lesson-header-actions">
             <button class="nav-btn success" onclick="window.Platform.openCurrentLessonHtmlGenerator()" title="توليد وتصدير صفحة تفاعلية مستقلة بصيغة HTML للدرس تعمل دون إنترنت">🌐 صفحة تفاعلية (HTML)</button>
-            ${isG6 ? `<button class="nav-btn" onclick="window.Platform.addAllLessonQuestionsToExam('${lesson.id}')">➕ أضف أسئلة الدرس للاختبار</button>` : ''}
+            ${hasBookActions ? `<button class="nav-btn" onclick="window.Platform.addAllLessonQuestionsToExam('${lesson.id}')">➕ أضف أسئلة الدرس للاختبار</button>` : ''}
             <button class="nav-btn primary" onclick="window.print()">🖨️ طباعة الدرس</button>
           </div>
         </div>
@@ -1627,11 +1702,11 @@
         <button class="lesson-tab-button ${state.activeLessonTab === 'socratic' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('socratic')" title="منصة سقراط التوليدية للحوار والاستقصاء المعرفي">
           🏛️ منصة سقراط التوليدية
         </button>
-        <button class="lesson-tab-button ${state.activeLessonTab === 'tools' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('tools')" title="${escHtml((lesson.lesson_tools && lesson.lesson_tools.title) || 'المختبر والأدوات التفاعلية')}">
+        <button class="lesson-tab-button ${state.activeLessonTab === 'tools' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('tools')" title="${escHtml(dN((lesson.lesson_tools && lesson.lesson_tools.title) || 'المختبر والأدوات التفاعلية'))}">
           🖥️ المختبر التفاعلي
         </button>
-        <button class="lesson-tab-button ${state.activeLessonTab === 'quiz' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('quiz')" title="الاختبار المقنن: ${fmtNum(quiz.mcq.length, true)} اختيار + ${fmtNum(quiz.tf.length, true)} صواب وخطأ${essays.length ? (' + ' + fmtNum(essays.length, true) + ' مقالي') : ''}">
-          📝 الاختبار المقنن (${fmtNum(totalAutoQ + essays.length, true)})
+        <button class="lesson-tab-button ${state.activeLessonTab === 'quiz' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('quiz')" title="الاختبار المقنن: ${dN(quiz.mcq.length)} اختيار + ${dN(quiz.tf.length)} صواب وخطأ${essays.length ? (' + ' + dN(essays.length) + ' مقالي') : ''}">
+          📝 الاختبار المقنن (${dN(totalAutoQ + essays.length)})
         </button>
       </div>
 
@@ -1647,26 +1722,26 @@
             <span>📚 الخلاصة المعرفية ومطوية المفاهيم والقوانين</span>
           </div>
           <div style="font-size:1.05rem; line-height:1.7; margin-bottom:16px;">
-            <strong>📌 المفهوم الأساسي:</strong> ${fmtNum(lesson.summary.concept, isG6)}
+            <strong>📌 المفهوم الأساسي:</strong> ${mH(lesson.summary.concept)}
           </div>
           <div style="margin-bottom:16px;">
             <strong style="color:var(--primary);">الطرق والخصائص الإجرائية:</strong>
             <ul style="margin-right:24px; margin-top:8px; line-height:1.8;">
-              ${lesson.summary.methods.map(m => `<li>${fmtNum(m, isG6)}</li>`).join('')}
+              ${lesson.summary.methods.map(m => `<li>${mH(m)}</li>`).join('')}
             </ul>
           </div>
           <div class="golden-rule-box">
             <span class="golden-rule-icon">🌟</span>
             <div>
               <strong>القاعدة الذهبية للمعلم والطالب:</strong>
-              <div>${fmtNum(lesson.summary.golden_rule, isG6)}</div>
+              <div>${mH(lesson.summary.golden_rule)}</div>
             </div>
           </div>
           <div class="solved-example-box">
             <div class="solved-example-title">
               <span>✍️ مثال محلول تطبيقي شامل:</span>
             </div>
-            <div class="solved-example-body">${fmtNum(lesson.summary.solved_example, isG6)}</div>
+            <div class="solved-example-body">${mH(lesson.summary.solved_example)}</div>
           </div>
           ${(lesson.figures && lesson.figures.length) ? `
             <div style="margin-top:20px;">
@@ -1676,11 +1751,11 @@
                   const imgSrc = typeof fig === 'string' ? fig : ((fig && fig.image) || '');
                   if (!imgSrc) return '';
                   const rawCap = (typeof fig === 'object' && fig && fig.caption) ? fig.caption : '';
-                  const cap = fmtNum(rawCap, true);
+                  const cap = dN(rawCap);
                   return `
                     <div class="lesson-figure-card">
                       <img src="${escHtml(imgSrc)}" alt="${escHtml(cap || 'شكل تعليمي')}" loading="lazy"
-                        onclick="window.Platform.openImageLightbox(this.getAttribute('src'), this.getAttribute('data-caption'))"
+                        onclick="window.Platform.openImageLightbox(this.getAttribute('src'), this.getAttribute('data-caption'), ${isSec})"
                         data-caption="${escHtml(cap)}" />
                       ${cap ? `<div class="lesson-figure-caption">${escHtml(cap)}</div>` : ''}
                     </div>
@@ -1701,13 +1776,13 @@
       <div class="tab-pane-content ${state.activeLessonTab === 'worksheet' ? 'active' : ''}" id="tab-worksheet">
         <div class="worksheet-container">
           <div class="card-section-title" style="justify-content:space-between;">
-            <span>📄 ${fmtNum(lesson.worksheet.title, isG6)}</span>
+            <span>📄 ${escHtml(dN(lesson.worksheet.title))}</span>
             <button class="nav-btn" onclick="window.Platform.toggleAllSolutions()">إظهار / إخفاء جميع الحلول</button>
           </div>
           ${lesson.worksheet.questions.map((q, idx) => `
             <div class="ws-item">
-              <div class="ws-question-text">${fmtNum(q.q, isG6)}</div>
-              ${renderQuestionFigure(q)}
+              <div class="ws-question-text">${mH(q.q)}</div>
+              ${renderQuestionFigure(q, isSec)}
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <button class="ws-toggle-btn" onclick="window.Platform.toggleWsSolution('ws-sol-${idx}')">
                   <span>💡 إظهار الحل النموذجي</span>
@@ -1717,7 +1792,7 @@
                 </button>
               </div>
               <div class="ws-solution-box" id="ws-sol-${idx}">
-                <strong>الحل النموذجي:</strong> ${fmtNum(q.ans, isG6)}
+                <strong>الحل النموذجي:</strong> ${mH(q.ans)}
               </div>
             </div>
           `).join('')}
@@ -1726,12 +1801,12 @@
 
       <!-- Tab 5: Socratic Inquiry Platform (منصة سقراط التوليدية المخصصة للدرس) -->
       <div class="tab-pane-content ${state.activeLessonTab === 'socratic' ? 'active' : ''}" id="tab-socratic">
-        ${renderSocraticPane(lesson, isG6)}
+        ${renderSocraticPane(lesson, isSec)}
       </div>
 
       <!-- Tab 6: Interactive Tools & Smart Boards (المختبر والأدوات التفاعلية المخصصة) -->
       <div class="tab-pane-content ${state.activeLessonTab === 'tools' ? 'active' : ''}" id="tab-tools">
-        ${renderLessonToolsPane(lesson, isG6)}
+        ${renderLessonToolsPane(lesson, isSec)}
       </div>
 
       <!-- Tab 6: STANDARDIZED QUIZ (10 MCQs + 5 TF + Essay) -->
@@ -1751,19 +1826,19 @@
               <div class="quiz-header-banner">
                 <div>
                   <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:4px;">📝 الاختبار المقنن والتقييم الإلكتروني الفوري</h3>
-                  <p style="font-size:0.88rem; opacity:0.9;">مكون من ${fmtNum(quiz.mcq.length, true)} فقرات اختيار من متعدد بأربع خيارات أفقية + ${fmtNum(quiz.tf.length, true)} فقرات صواب وخطأ${essays.length ? (' + ' + fmtNum(essays.length, true) + ' مسائل مقالية') : ''}</p>
+                  <p style="font-size:0.88rem; opacity:0.9;">مكون من ${dN(quiz.mcq.length)} فقرات اختيار من متعدد بأربع خيارات أفقية + ${dN(quiz.tf.length)} فقرات صواب وخطأ${essays.length ? (' + ' + dN(essays.length) + ' مسائل مقالية') : ''}</p>
                 </div>
                 <div class="quiz-score-badge" id="quiz-live-score">
                   ${isUserFullyAuthorized 
-                    ? `الدرجة: ${fmtNum(quizStats.correctCount, true)} / ${fmtNum(totalAutoQ, true)}`
-                    : `الدرجة: ${fmtNum(quizStats.correctCount, true)} / ${fmtNum(totalPreviewCount, true)} (معاينة ${fmtNum(5, true)} أسئلة)`
+                    ? `الدرجة: ${dN(quizStats.correctCount)} / ${dN(totalAutoQ)}`
+                    : `الدرجة: ${dN(quizStats.correctCount)} / ${dN(totalPreviewCount)} (معاينة ${dN(5)} أسئلة)`
                   }
                 </div>
               </div>
 
               <!-- Part 1: 10 MCQs with 4 Horizontal Options -->
               <div class="quiz-part-title">
-                <span>🔹 القسم الأول: أسئلة الاختيار من متعدد (${fmtNum(quiz.mcq.length, true)} فقرات - ${fmtNum(4, true)} خيارات أفقية)${!isUserFullyAuthorized ? ` [معاينة ${fmtNum(5, true)} أسئلة]` : ''}</span>
+                <span>🔹 القسم الأول: أسئلة الاختيار من متعدد (${dN(quiz.mcq.length)} فقرات - ${dN(4)} خيارات أفقية)${!isUserFullyAuthorized ? ` [معاينة ${dN(5)} أسئلة]` : ''}</span>
                 <span style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">(لكل فقرة خيار واحد فقط صحيح)</span>
               </div>
 
@@ -1773,22 +1848,21 @@
                   const isAnswered = userAns !== undefined;
                   const uid = lesson.id + '-mcq-' + (qIdx + 1);
                   const inExam = examApi && examApi.hasQuestion(uid);
-                  const isSecQuiz = isCurrentSecondary();
-                  const letters = isSecQuiz ? ['A', 'B', 'C', 'D'] : ['أ', 'ب', 'ج', 'د'];
+                  const letters = isSec ? ['A', 'B', 'C', 'D'] : ['أ', 'ب', 'ج', 'د'];
                   return `
                     <div class="question-card" id="card-mcq-${qIdx}">
                       <div class="question-header" style="justify-content:space-between; width:100%;">
                         <div style="display:flex; align-items:flex-start; gap:10px; flex:1;">
-                          <span class="q-badge">س ${fmtNum(qIdx + 1, true)}</span>
-                          <span class="q-text">${fmtNum(mcq.q, isG6)}</span>
+                          <span class="q-badge">س ${dN(qIdx + 1)}</span>
+                          <span class="q-text">${mH(mcq.q)}</span>
                         </div>
                         <div class="q-inline-tools">
-                          ${mcq.difficulty ? `<span class="qb-pill">${mcq.difficulty}</span>` : ''}
+                          ${mcq.difficulty ? `<span class="qb-pill">${escHtml(dN(mcq.difficulty))}</span>` : ''}
                           <button type="button" class="qb-act-btn copy-word-btn" onclick="window.Platform.copyLessonQuestionToWord('${lesson.id}', 'mcq', ${qIdx})">📋 نسخ لـ Word</button>
                           <button type="button" class="qb-act-btn add-exam-btn ${inExam ? 'added' : ''}" onclick="window.Platform.toggleLessonQuestionInExam('${lesson.id}', 'mcq', ${qIdx})">${inExam ? '✓ مضاف' : '➕ للاختبار'}</button>
                         </div>
                       </div>
-                      ${renderQuestionFigure(mcq)}
+                      ${renderQuestionFigure(mcq, isSec)}
                       <div class="mcq-options-horizontal">
                         ${mcq.options.map((opt, optIdx) => {
                           let btnClass = 'opt-btn';
@@ -1799,13 +1873,13 @@
                           return `
                             <button class="${btnClass}" ${isAnswered ? 'disabled' : ''} onclick="window.Platform.answerMCQ(${qIdx}, ${optIdx})">
                               <span class="opt-letter">${letters[optIdx]}</span>
-                              <span class="opt-text">${fmtNum(opt, isG6)}</span>
+                              <span class="opt-text">${mH(opt)}</span>
                             </button>
                           `;
                         }).join('')}
                       </div>
                       <div class="q-explanation-box ${isAnswered ? 'show' : ''}" id="exp-mcq-${qIdx}">
-                        <strong>💡 التفسير الرياضي:</strong> ${fmtNum(mcq.explanation, isG6)}
+                        <strong>💡 التفسير الرياضي:</strong> ${mH(mcq.explanation)}
                       </div>
                     </div>
                   `;
@@ -1814,9 +1888,9 @@
                   <div class="quiz-locked-gate">
                     <div class="qlg-shield-icon">🔒</div>
                     <div class="qlg-info">
-                      <div class="qlg-title">الأسئلة المقننة المتبقية (من س ${fmtNum(6, true)} إلى س ${fmtNum(10, true)}) مخصصة للأعضاء المعتمدين والمدير العام</div>
+                      <div class="qlg-title">الأسئلة المقننة المتبقية (من س ${dN(6)} إلى س ${dN(10)}) مخصصة للأعضاء المعتمدين والمدير العام</div>
                       <div class="qlg-desc">
-                        وفق ضوابط المنصة، يُسمح لغير الأعضاء المعتمدين بمعاينة ${fmtNum(5, true)} أسئلة فقط لكل نوع. سجّل دخولك واطلب اعتماد العضوية فوراً لفتح كافة أسئلة الاختبار المقنن بالكامل (${fmtNum(10, true)} اختيار من متعدد + ${fmtNum(5, true)} صواب وخطأ + ${fmtNum(3, true)} مقالي) مع التفسيرات الرياضية، وإتاحة تصديرها لـ Word وبنك الأسئلة الشامل.
+                        وفق ضوابط المنصة، يُسمح لغير الأعضاء المعتمدين بمعاينة ${dN(5)} أسئلة فقط لكل نوع. سجّل دخولك واطلب اعتماد العضوية فوراً لفتح كافة أسئلة الاختبار المقنن بالكامل (${dN(10)} اختيار من متعدد + ${dN(5)} صواب وخطأ + ${dN(3)} مقالي) مع التفسيرات الرياضية، وإتاحة تصديرها لـ Word وبنك الأسئلة الشامل.
                       </div>
                     </div>
                     <button type="button" class="qlg-action-btn" onclick="window.FirebaseAuthManager && window.FirebaseAuthManager.openAuthModal()">
@@ -1828,7 +1902,7 @@
 
               <!-- Part 2: 5 True / False Questions -->
               <div class="quiz-part-title">
-                <span>🔹 القسم الثاني: أسئلة الصواب والخطأ (${fmtNum(quiz.tf.length, true)} فقرات)${!isUserFullyAuthorized && hasLockedTfs ? ` [معاينة ${fmtNum(5, true)} أسئلة]` : ''}</span>
+                <span>🔹 القسم الثاني: أسئلة الصواب والخطأ (${dN(quiz.tf.length)} فقرات)${!isUserFullyAuthorized && hasLockedTfs ? ` [معاينة ${dN(5)} أسئلة]` : ''}</span>
                 <span style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">(حدد صواب أو خطأ مع التبرير)</span>
               </div>
 
@@ -1855,16 +1929,16 @@
                     <div class="question-card" id="card-tf-${qIdx}">
                       <div class="question-header" style="justify-content:space-between; width:100%;">
                         <div style="display:flex; align-items:flex-start; gap:10px; flex:1;">
-                          <span class="q-badge" style="background:#059669;">س ${fmtNum(qIdx + quiz.mcq.length + 1, true)}</span>
-                          <span class="q-text">${fmtNum(tf.statement, isG6)}</span>
+                          <span class="q-badge" style="background:#059669;">س ${dN(qIdx + quiz.mcq.length + 1)}</span>
+                          <span class="q-text">${mH(tf.statement)}</span>
                         </div>
                         <div class="q-inline-tools">
-                          ${tf.difficulty ? `<span class="qb-pill">${tf.difficulty}</span>` : ''}
+                          ${tf.difficulty ? `<span class="qb-pill">${escHtml(dN(tf.difficulty))}</span>` : ''}
                           <button type="button" class="qb-act-btn copy-word-btn" onclick="window.Platform.copyLessonQuestionToWord('${lesson.id}', 'tf', ${qIdx})">📋 نسخ لـ Word</button>
                           <button type="button" class="qb-act-btn add-exam-btn ${inExam ? 'added' : ''}" onclick="window.Platform.toggleLessonQuestionInExam('${lesson.id}', 'tf', ${qIdx})">${inExam ? '✓ مضاف' : '➕ للاختبار'}</button>
                         </div>
                       </div>
-                      ${renderQuestionFigure(tf)}
+                      ${renderQuestionFigure(tf, isSec)}
                       <div class="tf-options-horizontal">
                         <button class="${trueClass}" ${isAnswered ? 'disabled' : ''} onclick="window.Platform.answerTF(${qIdx}, true)">
                           <span>✓ صواب</span>
@@ -1874,7 +1948,7 @@
                         </button>
                       </div>
                       <div class="q-explanation-box ${isAnswered ? 'show' : ''}" id="exp-tf-${qIdx}">
-                        <strong>💡 التفسير الرياضي:</strong> ${fmtNum(tf.explanation, isG6)}
+                        <strong>💡 التفسير الرياضي:</strong> ${mH(tf.explanation)}
                       </div>
                     </div>
                   `;
@@ -1894,7 +1968,7 @@
               ${displayedEssays.length ? `
                 <!-- Part 3: Essay & Application Problems -->
                 <div class="quiz-part-title">
-                  <span>🔹 القسم الثالث: المسائل المقالية والتطبيقية (${fmtNum(essays.length, true)} مسائل)${!isUserFullyAuthorized && hasLockedEssays ? ` [معاينة ${fmtNum(5, true)} مسائل]` : ''}</span>
+                  <span>🔹 القسم الثالث: المسائل المقالية والتطبيقية (${dN(essays.length)} مسائل)${!isUserFullyAuthorized && hasLockedEssays ? ` [معاينة ${dN(5)} مسائل]` : ''}</span>
                   <span style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">(تُستخدم في الاختبارات الكتابية والنسخ لـ Word)</span>
                 </div>
                 <div class="tf-list">
@@ -1905,21 +1979,21 @@
                       <div class="question-card" id="card-essay-${eIdx}">
                         <div class="question-header" style="justify-content:space-between; width:100%;">
                           <div style="display:flex; align-items:flex-start; gap:10px; flex:1;">
-                            <span class="q-badge" style="background:#7c3aed;">س ${fmtNum(eIdx + quiz.mcq.length + quiz.tf.length + 1, true)}</span>
-                            <span class="q-text">${fmtNum(es.q, isG6)}</span>
+                            <span class="q-badge" style="background:#7c3aed;">س ${dN(eIdx + quiz.mcq.length + quiz.tf.length + 1)}</span>
+                            <span class="q-text">${mH(es.q)}</span>
                           </div>
                           <div class="q-inline-tools">
-                            <span class="qb-pill marks-pill">${window.ArabicUtils ? window.ArabicUtils.formatMark(es.marks || 2, isCurrentSecondary()) : fmtNum(2, true) + ' درجة'}</span>
+                            <span class="qb-pill marks-pill">${window.ArabicUtils ? window.ArabicUtils.formatMark(es.marks || 2, isSec) : dN(2) + ' درجة'}</span>
                             <button type="button" class="qb-act-btn copy-word-btn" onclick="window.Platform.copyLessonQuestionToWord('${lesson.id}', 'essay', ${eIdx})">📋 نسخ لـ Word</button>
                             <button type="button" class="qb-act-btn add-exam-btn ${inExam ? 'added' : ''}" onclick="window.Platform.toggleLessonQuestionInExam('${lesson.id}', 'essay', ${eIdx})">${inExam ? '✓ مضاف' : '➕ للاختبار'}</button>
                           </div>
                         </div>
-                        ${renderQuestionFigure(es)}
+                        ${renderQuestionFigure(es, isSec)}
                         <div style="display:flex; gap:8px; margin-top:8px;">
                           <button type="button" class="ws-toggle-btn" onclick="window.Platform.toggleWsSolution('essay-sol-${eIdx}')">💡 إظهار الحل النموذجي</button>
                         </div>
                         <div class="ws-solution-box" id="essay-sol-${eIdx}">
-                          <strong>الحل النموذجي:</strong> ${fmtNum(es.ans, isG6)}
+                          <strong>الحل النموذجي:</strong> ${mH(es.ans)}
                         </div>
                       </div>
                     `;
@@ -1943,7 +2017,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px; padding-top:16px; border-top:1px solid var(--border-light); flex-wrap:wrap; gap:10px;">
             <button class="nav-btn" onclick="window.Platform.resetQuiz('${lesson.id}')">🔄 إعادة الاختبار</button>
             <div style="display:flex; gap:8px;">
-              ${isG6 ? `<button class="nav-btn" onclick="window.Platform.addAllLessonQuestionsToExam('${lesson.id}')">➕ إضافة كل أسئلة الدرس للاختبار</button>` : ''}
+              ${hasBookActions ? `<button class="nav-btn" onclick="window.Platform.addAllLessonQuestionsToExam('${lesson.id}')">➕ إضافة كل أسئلة الدرس للاختبار</button>` : ''}
               <button class="nav-btn primary" onclick="window.print()">🖨️ طباعة تقرير النتيجة</button>
             </div>
           </div>
@@ -1985,7 +2059,10 @@
   }
 
   // ================= Socratic Platform & Interactive Tools Panes =================
-  function renderSocraticPane(lesson, isG6) {
+  function renderSocraticPane(lesson, isSecFlag) {
+    const isSec = typeof isSecFlag === 'boolean' ? isSecFlag : isSecondaryLesson(lesson);
+    const dN = (v) => fmtStageDigits(v, isSec);
+    const mH = (v) => fmtStageMath(v, isSec);
     const s = lesson.socratic || {};
     const dialogue = s.dialogue || [];
     const probing = s.probing_questions || [];
@@ -1996,7 +2073,7 @@
         <!-- Header Banner -->
         <div class="socratic-header-card">
           <div class="socratic-badge-pill">🏛️ منصة سقراط التوليدية • الحوار والاستقصاء المعرفي</div>
-          <h3 class="socratic-main-title">${formatLessonHeading(lesson, isG6)}</h3>
+          <h3 class="socratic-main-title">${formatLessonHeading(lesson, isSec)}</h3>
           <p class="socratic-lead">حوار فلسفي استقصائي يقود المتعلم لاكتشاف المفهوم وتصحيح التصورات البديلة عبر التفكير الناقد والبرهان المنطقي.</p>
         </div>
 
@@ -2007,7 +2084,7 @@
             <h4>السؤال التوليدي الاستقصائي للدرس</h4>
           </div>
           <div class="socratic-card-body inquiry-text">
-            ${fmtNum(s.inquiry_question || 'كيف يمثل هذا الدرس مدخلاً لفهم النماذج الرياضية في واقع الحياة؟', isG6)}
+            ${mH(s.inquiry_question || 'كيف يمثل هذا الدرس مدخلاً لفهم النماذج الرياضية في واقع الحياة؟')}
           </div>
         </div>
 
@@ -2019,7 +2096,7 @@
               <h4>المأزق المفاهيمي (Cognitive Dissonance)</h4>
             </div>
             <div class="socratic-card-body dilemma-text">
-              ${fmtNum(s.conceptual_dilemma, isG6)}
+              ${mH(s.conceptual_dilemma)}
             </div>
           </div>
         ` : ''}
@@ -2035,8 +2112,8 @@
               <div class="dialogue-turn ${turn.role || 'teacher'}">
                 <div class="turn-avatar">${turn.avatar || (turn.role === 'teacher' ? '🏛️' : '🎓')}</div>
                 <div class="turn-bubble">
-                  <div class="turn-speaker">${turn.speaker}</div>
-                  <div class="turn-content">${fmtNum(turn.text, isG6)}</div>
+                  <div class="turn-speaker">${escHtml(dN(turn.speaker || ''))}</div>
+                  <div class="turn-content">${mH(turn.text)}</div>
                 </div>
               </div>
             `).join('')}
@@ -2053,8 +2130,8 @@
             <div class="socratic-probing-list">
               ${probing.map((q, idx) => `
                 <div class="probing-item">
-                  <span class="probing-num">${fmtNum(idx + 1, true)}</span>
-                  <span>${fmtNum(q, isG6)}</span>
+                  <span class="probing-num">${dN(idx + 1)}</span>
+                  <span>${mH(q)}</span>
                 </div>
               `).join('')}
             </div>
@@ -2071,11 +2148,11 @@
             <div class="socratic-card-body buster-grid">
               <div class="buster-side wrong">
                 <div class="buster-title">❌ الفهم الخاطئ الشائع:</div>
-                <div>${fmtNum(mb.misconception, isG6)}</div>
+                <div>${mH(mb.misconception)}</div>
               </div>
               <div class="buster-side right">
                 <div class="buster-title">✓ التصحيح والبرهان الرياضي:</div>
-                <div>${fmtNum(mb.correction, isG6)}</div>
+                <div>${mH(mb.correction)}</div>
               </div>
             </div>
           </div>
@@ -2111,7 +2188,9 @@
     `;
   }
 
-  function renderLessonToolsPane(lesson, isG6) {
+  function renderLessonToolsPane(lesson, isSecFlag) {
+    const isSec = typeof isSecFlag === 'boolean' ? isSecFlag : isSecondaryLesson(lesson);
+    const dN = (v) => fmtStageDigits(v, isSec);
     const tools = lesson.lesson_tools || {};
     const features = tools.features || [];
     const actions = tools.quick_actions || [];
@@ -2123,9 +2202,9 @@
         <div class="tools-header-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:12px; padding:18px 20px; margin-bottom:16px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
             <div>
-              <div class="socratic-badge-pill" style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe;">🛠️ ${tools.widget_badge || 'بيئة التعلم الرقمية والمختبر النشط'}</div>
-              <h3 style="font-size:1.25rem; font-weight:800; margin:6px 0; color:var(--text-main);">${tools.title || ('مختبر ' + lesson.title)}</h3>
-              <p style="color:var(--text-muted); font-size:0.92rem; max-width:700px;">${tools.description || 'أداة تفاعلية مخصصة تدمج النمذجة البصرية بالاستقصاء الرياضي النشط.'}</p>
+              <div class="socratic-badge-pill" style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe;">🛠️ ${escHtml(dN(tools.widget_badge || 'بيئة التعلم الرقمية والمختبر النشط'))}</div>
+              <h3 style="font-size:1.25rem; font-weight:800; margin:6px 0; color:var(--text-main);">${escHtml(dN(tools.title || ('مختبر ' + lesson.title)))}</h3>
+              <p style="color:var(--text-muted); font-size:0.92rem; max-width:700px;">${escHtml(dN(tools.description || 'أداة تفاعلية مخصصة تدمج النمذجة البصرية بالاستقصاء الرياضي النشط.'))}</p>
             </div>
             <div>
               <a href="${toolUrl}" target="_blank" class="nav-btn primary">
@@ -2140,7 +2219,7 @@
               ${actions.map(act => `
                 <button class="nav-btn" type="button" onclick="window.Platform.runToolAction('${act.id}', '${lesson.id}')">
                   <span>${act.icon}</span>
-                  <span>${act.label}</span>
+                  <span>${escHtml(dN(act.label))}</span>
                 </button>
               `).join('')}
             </div>
@@ -2153,7 +2232,7 @@
             ${features.map(f => `
               <div style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:8px; padding:10px 14px; font-size:0.88rem; display:flex; align-items:center; gap:8px;">
                 <span style="color:var(--primary); font-weight:bold;">✦</span>
-                <span>${f}</span>
+                <span>${escHtml(dN(f))}</span>
               </div>
             `).join('')}
           </div>
@@ -2161,7 +2240,7 @@
 
         <!-- Interactive Whiteboard & Tool IFrame -->
         <div class="tool-embed-container">
-          <iframe class="tool-embed-iframe" src="${toolUrl}" title="${tools.title || 'المختبر التفاعلي'}"></iframe>
+          <iframe class="tool-embed-iframe" src="${toolUrl}" title="${escHtml(dN(tools.title || 'المختبر التفاعلي'))}"></iframe>
         </div>
       </div>
     `;
@@ -2198,7 +2277,8 @@
     const isAdmin = window.FirebaseAuthManager && typeof window.FirebaseAuthManager.isAdmin === 'function' && window.FirebaseAuthManager.isAdmin();
     if (!isApproved && !isAdmin && qIdx >= 5) {
       if (window.FirebaseAuthManager && window.FirebaseAuthManager.showToast) {
-        window.FirebaseAuthManager.showToast(`عفواً، الأسئلة من س ${fmtNum(6, true)} إلى س ${fmtNum(10, true)} وبقية الاختبار المقنن متاحة حصرياً للأعضاء المعتمدين والمدير العام.`, 'warning');
+        const curSec = isSecondaryLesson(state.currentLessonId);
+        window.FirebaseAuthManager.showToast(`عفواً، الأسئلة من س ${fmtStageDigits(6, curSec)} إلى س ${fmtStageDigits(10, curSec)} وبقية الاختبار المقنن متاحة حصرياً للأعضاء المعتمدين والمدير العام.`, 'warning');
       }
       return;
     }
@@ -2333,16 +2413,18 @@
     `;
 
     stages.forEach(stage => {
+      const stageIsSec = stage.id === 'secondary';
+      const f = (v) => escHtml(fmtStageDigits(v, stageIsSec));
       html += `
         <div style="margin-bottom:32px; background:var(--bg-page); border:1px solid var(--border-light); border-radius:var(--radius-lg); padding:20px;">
-          <h3 style="font-size:1.2rem; font-weight:800; color:#1e3a8a; margin-bottom:16px;">${stage.icon} ${stage.name}</h3>
+          <h3 style="font-size:1.2rem; font-weight:800; color:#1e3a8a; margin-bottom:16px;">${stage.icon} ${f(stage.name)}</h3>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
       `;
 
       stage.grades.forEach(grade => {
         html += `
           <div class="tree-node-card">
-            <h4 style="font-size:1.05rem; font-weight:800; color:var(--text-main); margin-bottom:8px;">🎓 ${grade.name}</h4>
+            <h4 style="font-size:1.05rem; font-weight:800; color:var(--text-main); margin-bottom:8px;">🎓 ${f(grade.name)}</h4>
             <div style="display:flex; flex-direction:column; gap:6px;">
         `;
 
@@ -2351,9 +2433,9 @@
           const chapters = term.chapters || [];
           html += `
             <div style="background:var(--bg-card); border-right:3px solid #3b82f6; padding:8px 12px; border-radius:6px;">
-              <div style="font-weight:700; font-size:0.85rem; color:#1e40af; margin-bottom:4px;">${term.icon || '📅'} ${term.name}</div>
+              <div style="font-weight:700; font-size:0.85rem; color:#1e40af; margin-bottom:4px;">${term.icon || '📅'} ${f(term.name)}</div>
               <div style="font-size:0.78rem; color:var(--text-muted);">
-                ${chapters.map(ch => `<span style="display:block; padding:2px 0;">• ${ch.number}: ${ch.title}</span>`).join('')}
+                ${chapters.map(ch => `<span style="display:block; padding:2px 0;">• ${f(ch.number)}: ${f(ch.title)}</span>`).join('')}
               </div>
             </div>
           `;
@@ -2391,13 +2473,16 @@
           </div>
         </div>
         <div class="vault-grid">
-          ${tools.map(tool => `
+          ${tools.map(tool => {
+            const itemIsSec = /ثانوي/.test((tool.target || '') + ' ' + (tool.title || ''));
+            const f = (v) => escHtml(fmtStageDigits(v, itemIsSec));
+            return `
             <div class="vault-item-card">
               <div>
                 <div style="font-size:2.2rem; margin-bottom:10px;">${tool.icon}</div>
-                <h3 style="font-size:1.15rem; font-weight:800; color:var(--text-main); margin-bottom:6px;">${tool.title}</h3>
-                <span class="meta-badge" style="margin-bottom:10px;">${tool.target}</span>
-                <p style="color:var(--text-muted); font-size:0.88rem; line-height:1.6;">${tool.desc}</p>
+                <h3 style="font-size:1.15rem; font-weight:800; color:var(--text-main); margin-bottom:6px;">${f(tool.title)}</h3>
+                <span class="meta-badge" style="margin-bottom:10px;">${f(tool.target)}</span>
+                <p style="color:var(--text-muted); font-size:0.88rem; line-height:1.6;">${f(tool.desc)}</p>
               </div>
               <div style="display:flex; gap:8px;">
                 <a href="${tool.file}" target="_blank" class="nav-btn primary" style="flex:1; justify-content:center;">
@@ -2405,7 +2490,8 @@
                 </a>
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       </div>
     `;
@@ -2424,11 +2510,14 @@
           </div>
         </div>
         <div class="vault-grid">
-          ${downloads.map(item => `
+          ${downloads.map(item => {
+            const itemIsSec = /ثانوي/.test((item.badge || '') + ' ' + (item.title || ''));
+            const f = (v) => escHtml(fmtStageDigits(v, itemIsSec));
+            return `
             <div class="vault-item-card">
               <div>
-                <span class="meta-badge green" style="margin-bottom:8px;">${item.badge}</span>
-                <h3 style="font-size:1.05rem; font-weight:800; color:var(--text-main); line-height:1.5;">${item.title}</h3>
+                <span class="meta-badge green" style="margin-bottom:8px;">${f(item.badge)}</span>
+                <h3 style="font-size:1.05rem; font-weight:800; color:var(--text-main); line-height:1.5;">${f(item.title)}</h3>
               </div>
               <div style="display:flex; gap:8px;">
                 <a href="${item.pdf}" download class="nav-btn primary" style="flex:1; justify-content:center;">
@@ -2439,7 +2528,8 @@
                 </a>
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       </div>
     `;
@@ -2495,15 +2585,19 @@
 
   function saveNewLesson(e) {
     e.preventDefault();
-    const title = document.getElementById('new-lesson-title').value.trim();
+    const rawTitle = document.getElementById('new-lesson-title').value.trim();
     const grade = document.getElementById('new-lesson-grade').value;
     const term = document.getElementById('new-lesson-term').value;
     const objsText = document.getElementById('new-lesson-objectives').value.trim();
-    const objs = objsText.split('\n').filter(o => o.trim());
+    const isSec = isSecondaryLesson(grade);
+    const title = fmtStageDigits(rawTitle, isSec);
+    const objs = objsText.split('\n').map(o => fmtStageDigits(o.trim(), isSec)).filter(Boolean);
 
-    const newId = `custom-${Date.now()}`;
+    const newId = `${grade}-custom-${Date.now()}`;
     const newLessonObj = {
       id: newId,
+      gradeId: grade,
+      stageId: isSec ? 'secondary' : (grade.endsWith('m') ? 'intermediate' : 'elementary'),
       number: 'جديد',
       title: title,
       grade: grade,

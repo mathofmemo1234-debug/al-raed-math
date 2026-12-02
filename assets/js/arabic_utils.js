@@ -28,22 +28,88 @@
   function isSecondaryStage(val) {
     if (!val) return false;
     if (typeof val === 'string') {
+      const s = val.trim();
       return (
-        val === 'g1s' || val === '1s' ||
-        val === 'g2s' || val === '2s' ||
-        val === 'g3s' || val === '3s' ||
-        val === 'secondary' || val === 'المرحلة الثانوية' ||
-        val.startsWith('g1s') || val.startsWith('g2s') || val.startsWith('g3s')
+        s === 'g1s' || s === '1s' ||
+        s === 'g2s' || s === '2s' ||
+        s === 'g3s' || s === '3s' ||
+        s === 'secondary' || s === 'المرحلة الثانوية' ||
+        s.startsWith('g1s') || s.startsWith('g2s') || s.startsWith('g3s') ||
+        s.includes('ثانوي')
       );
     }
     if (typeof val === 'object') {
-      if (val.isSecondary || val.secondary) return true;
+      if (val.isSecondary === true || val.secondary === true) return true;
+      if (val.isSecondary === false || val.secondary === false) return false;
+      if (val.stageId === 'secondary') return true;
+      if (val.stageId === 'elementary' || val.stageId === 'intermediate') return false;
       if (val.id && (val.id === 'g1s' || val.id.startsWith('g1s') || val.id === 'g2s' || val.id.startsWith('g2s') || val.id === 'g3s' || val.id.startsWith('g3s'))) return true;
       if (val.bookId && (val.bookId === 'g1s' || val.bookId === '1s' || val.bookId === 'g2s' || val.bookId === '2s' || val.bookId === 'g3s' || val.bookId === '3s')) return true;
       if (val.gradeId && (val.gradeId === 'g1s' || val.gradeId === '1s' || val.gradeId === 'g2s' || val.gradeId === '2s' || val.gradeId === 'g3s' || val.gradeId === '3s')) return true;
       if (val.lessonId && (val.lessonId.startsWith('g1s') || val.lessonId.startsWith('g2s') || val.lessonId.startsWith('g3s'))) return true;
+      if (val.chapterId && (val.chapterId.startsWith('g1s') || val.chapterId.startsWith('g2s') || val.chapterId.startsWith('g3s'))) return true;
+      if (val.uid && (val.uid.startsWith('g1s') || val.uid.startsWith('g2s') || val.uid.startsWith('g3s'))) return true;
       if (val.stage && (val.stage === 'المرحلة الثانوية' || val.stage.includes('ثانوي'))) return true;
-      if (val.grade && val.grade.includes('الثانوي')) return true;
+      if (val.grade && /ثانوي/.test(val.grade)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * فحص ما إذا كان السياق أو الكتاب أو الدرس ينتمي إلى المرحلة الابتدائية أو المتوسطة
+   * حيث تُعتمد الأرقام العربية المشرقية (٠-٩) حصراً
+   */
+  function isPrimaryOrMiddleStage(val) {
+    if (!val) return false;
+    if (typeof val === 'string') {
+      const s = val.trim();
+      return (
+        s === 'g6' || s === '6b' ||
+        s === 'g1m' || s === '1m' ||
+        s === 'g2m' || s === '2m' ||
+        s === 'g3m' || s === '3m' ||
+        s === 'elementary' || s === 'intermediate' || s === 'primary' || s === 'middle' ||
+        s.startsWith('g6') || s.startsWith('g1m') || s.startsWith('g2m') || s.startsWith('g3m') ||
+        s.includes('ابتدائي') || s.includes('متوسط')
+      );
+    }
+    if (typeof val === 'object') {
+      if (val.isSecondary === false || val.secondary === false) return true;
+      if (val.stageId === 'elementary' || val.stageId === 'intermediate') return true;
+      if (val.id && (val.id.startsWith('g6') || val.id.startsWith('g1m') || val.id.startsWith('g2m') || val.id.startsWith('g3m'))) return true;
+      if (val.gradeId && (val.gradeId === 'g6' || val.gradeId === 'g1m' || val.gradeId === 'g2m' || val.gradeId === 'g3m' || val.gradeId === '6b' || val.gradeId === '1m' || val.gradeId === '2m' || val.gradeId === '3m')) return true;
+      if (val.bookId && (val.bookId === 'g6' || val.bookId === 'g1m' || val.bookId === 'g2m' || val.bookId === 'g3m' || val.bookId === '6b' || val.bookId === '1m' || val.bookId === '2m' || val.bookId === '3m')) return true;
+      if (val.lessonId && (val.lessonId.startsWith('g6') || val.lessonId.startsWith('g1m') || val.lessonId.startsWith('g2m') || val.lessonId.startsWith('g3m'))) return true;
+      if (val.chapterId && (val.chapterId.startsWith('g6') || val.chapterId.startsWith('g1m') || val.chapterId.startsWith('g2m') || val.chapterId.startsWith('g3m'))) return true;
+      if (val.uid && (val.uid.startsWith('g6') || val.uid.startsWith('g1m') || val.uid.startsWith('g2m') || val.uid.startsWith('g3m'))) return true;
+      if (val.stage && (val.stage.includes('ابتدائي') || val.stage.includes('متوسط'))) return true;
+      if (val.grade && (val.grade.includes('ابتدائي') || val.grade.includes('متوسط'))) return true;
+    }
+    return false;
+  }
+
+  /**
+   * حسم المرحلة الدراسية بعزل صارم:
+   * لا يسمح بتجاوز الخيار الصريح (true / false / كائن المرحلة) عبر تخمين النص أبداً
+   */
+  function resolveIsSecondary(opts, fallbackStr) {
+    if (opts === true) return true;
+    if (opts === false) return false;
+    if (opts && typeof opts === 'object') {
+      if (typeof opts.isSecondary === 'boolean') return opts.isSecondary;
+      if (typeof opts.secondary === 'boolean') return opts.secondary;
+      if (isSecondaryStage(opts)) return true;
+      if (isPrimaryOrMiddleStage(opts)) return false;
+    }
+    if (typeof opts === 'string') {
+      if (isSecondaryStage(opts)) return true;
+      if (isPrimaryOrMiddleStage(opts)) return false;
+    }
+    if (opts === undefined || opts === null) {
+      const s = String(fallbackStr || '');
+      if (s.indexOf('sec-math') !== -1 || s.indexOf('ltr-math') !== -1 || s.indexOf('sec-pow') !== -1) {
+        return true;
+      }
     }
     return false;
   }
@@ -955,13 +1021,40 @@
     return s;
   }
 
+  const UNICODE_SUB_TO_EASTERN_MAP = {
+    '₀': '٠', '₁': '١', '₂': '٢', '₃': '٣', '₄': '٤',
+    '₅': '٥', '₆': '٦', '₇': '٧', '₈': '٨', '₉': '٩'
+  };
+
+  function normalizePrimaryScriptsToArabic(str) {
+    let s = String(str || '');
+    s = s.replace(/<span\s+class=["'][^"']*sec-pow[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*sec-base[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<(?:sup|span)\s+class=["'][^"']*sec-exp[^"']*["'][^>]*>([\s\S]*?)<\/(?:sup|span)>\s*<\/span>/gi, function (_, base, exp) {
+      return formatArabicExponent(String(base || '').replace(/<[^>]+>/g, ''), String(exp || '').replace(/<[^>]+>/g, ''));
+    });
+    s = s.replace(/<span\s+class=["'][^"']*sec-pow[^"']*["'][^>]*>([^<]+)<\/span>/gi, function (_, exp) {
+      return '<sup class="ar-exp">' + toEasternDigits(exp.trim()) + '</sup>';
+    });
+    s = s.replace(/<(?:sup|span)\s+class=["'][^"']*sec-exp[^"']*["'][^>]*>([\s\S]*?)<\/(?:sup|span)>/gi, function (_, exp) {
+      return '<sup class="ar-exp">' + toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim()) + '</sup>';
+    });
+    s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, sub) {
+      return '<sub class="ar-sub">' + toEasternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim()) + '</sub>';
+    });
+    s = s.replace(/<span\s+class=["'][^"']*sec-sub[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, function (_, sub) {
+      return '<sub class="ar-sub">' + toEasternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim()) + '</sub>';
+    });
+    s = s.replace(/<span\s+class=["'][^"']*(?:sec-math|ltr-math)[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, '$1');
+    return s;
+  }
+
   function formatMathExponents(input, isSecondary) {
     if (input === null || input === undefined) return '';
     let str = String(input);
-    const sec = (isSecondary === true) || isSecondaryStage(isSecondary) || str.indexOf('sec-math') !== -1 || str.indexOf('ltr-math') !== -1 || str.indexOf('sec-pow') !== -1;
+    const sec = resolveIsSecondary(isSecondary, str);
     if (sec) {
       return convertSecInnerMath(str);
     }
+    str = normalizePrimaryScriptsToArabic(str);
     str = str.replace(PAT_CARET_JS, function (_, base, exp) {
       return formatArabicExponent(base, exp);
     });
@@ -1066,25 +1159,23 @@
   function formatMathForWordHtml(input, opts) {
     if (input === null || input === undefined) return '';
     let s = String(input);
-    const sec = (opts === true) || isSecondaryStage(opts) || s.indexOf('class="sec-math"') !== -1 || s.indexOf('class="ltr-math"') !== -1 || s.indexOf('class="sec-pow"') !== -1;
+    const sec = resolveIsSecondary(opts, s);
 
-    if (s.indexOf('$') !== -1 || s.indexOf('\\(') !== -1 || s.indexOf('\\[') !== -1) {
-      s = s.replace(/\$\$([\s\S]+?)\$\$/g, function (_, tex) {
-        return '<span class="sec-math ltr-math" dir="ltr">' + latexToReadableUnicode(tex) + '</span>';
-      });
-      s = s.replace(/\\\[([\s\S]+?)\\\]/g, function (_, tex) {
-        return '<span class="sec-math ltr-math" dir="ltr">' + latexToReadableUnicode(tex) + '</span>';
-      });
-      s = s.replace(/\\\(([\s\S]+?)\\\)/g, function (_, tex) {
-        return '<span class="sec-math ltr-math" dir="ltr">' + latexToReadableUnicode(tex) + '</span>';
-      });
-      s = s.replace(/(^|[^\\])\$([^\$]+?)\$/g, function (_, pre, tex) {
-        return pre + '<span class="sec-math ltr-math" dir="ltr">' + latexToReadableUnicode(tex) + '</span>';
-      });
+    if (s.indexOf('&lt;') !== -1 && (s.indexOf('ar-pow') !== -1 || s.indexOf('sec-pow') !== -1 || s.indexOf('ar-frac') !== -1 || s.indexOf('span') !== -1 || s.indexOf('sup') !== -1 || s.indexOf('sub') !== -1 || s.indexOf('vmatrix') !== -1 || s.indexOf('bmatrix') !== -1)) {
+      s = s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
     }
 
-    if (s.indexOf('&lt;') !== -1 && (s.indexOf('ar-pow') !== -1 || s.indexOf('sec-pow') !== -1 || s.indexOf('span') !== -1 || s.indexOf('sup') !== -1 || s.indexOf('vmatrix') !== -1 || s.indexOf('bmatrix') !== -1)) {
-      s = s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    if (s.indexOf('$') !== -1 || s.indexOf('\\(') !== -1 || s.indexOf('\\[') !== -1) {
+      const wrapWordLatex = function (tex) {
+        const readable = latexToReadableUnicode(tex);
+        return sec
+          ? ('<span class="sec-math ltr-math" dir="ltr">' + readable + '</span>')
+          : toEasternDigits(readable);
+      };
+      s = s.replace(/\$\$([\s\S]+?)\$\$/g, function (_, tex) { return wrapWordLatex(tex); });
+      s = s.replace(/\\\[([\s\S]+?)\\\]/g, function (_, tex) { return wrapWordLatex(tex); });
+      s = s.replace(/\\\(([\s\S]+?)\\\)/g, function (_, tex) { return wrapWordLatex(tex); });
+      s = s.replace(/(^|[^\\])\$([^\$]+?)\$/g, function (_, pre, tex) { return pre + wrapWordLatex(tex); });
     }
 
     // استبدال المحددات والمصفوفات بجداول Word المتوافقة مع حفظها بعلامات آمنة
@@ -1136,6 +1227,9 @@
     });
 
     if (sec) {
+      s = s.replace(/<span\s+class=["'][^"']*ar-frac[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*ar-frac-num[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["'][^"']*ar-frac-den[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d) {
+        return '(' + String(n || '').replace(/<[^>]+>/g, '').trim() + ')/(' + String(d || '').replace(/<[^>]+>/g, '').trim() + ')';
+      });
       s = toWesternDigits(s);
       s = s.replace(/<span\s+class=["'][^"']*(?:sec-math|ltr-math)[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, function (_, inner) {
         const formatted = convertSecInnerMath(inner);
@@ -1153,16 +1247,38 @@
     }
 
     const powers = [];
-    s = formatMathExponents(s);
+    s = formatMathExponents(s, false);
     s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
       const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
-      powers.push({ base: toEasternDigits(base), exp: toEasternDigits(exp) });
+      powers.push('<span dir="rtl" style="direction:rtl; unicode-bidi:isolate;">' + toEasternDigits(base) + '<sup style="font-size:75%; vertical-align:super; font-weight:bold;">' + toEasternDigits(exp) + '</sup></span>');
+      return ph;
+    });
+    s = s.replace(/<sup\b[^>]*>([\s\S]*?)<\/sup>/gi, function (_, exp) {
+      const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
+      powers.push('<sup style="font-size:75%; vertical-align:super; font-weight:bold;">' + toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim()) + '</sup>');
+      return ph;
+    });
+    s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, subTxt) {
+      const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
+      powers.push('<sub style="font-size:75%; vertical-align:sub;">' + toEasternDigits(String(subTxt || '').replace(/<[^>]+>/g, '').trim()) + '</sub>');
+      return ph;
+    });
+    s = s.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/g, function (sups) {
+      const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
+      const expEastern = Array.from(sups).map(function (c) { return UNICODE_SUP_TO_EASTERN_MAP[c] || c; }).join('');
+      powers.push('<sup style="font-size:75%; vertical-align:super; font-weight:bold;">' + expEastern + '</sup>');
+      return ph;
+    });
+    s = s.replace(/([₀₁₂₃₄₅₆₇₈₉]+)/g, function (subs) {
+      const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
+      const subEastern = Array.from(subs).map(function (c) { return UNICODE_SUB_TO_EASTERN_MAP[c] || c; }).join('');
+      powers.push('<sub style="font-size:75%; vertical-align:sub;">' + subEastern + '</sub>');
       return ph;
     });
     s = escapeHtml(toEasternDigits(s));
-    powers.forEach(function (p, i) {
+    powers.forEach(function (htmlTag, i) {
       const ph = '___ARPOW' + numToAlpha(i) + '___';
-      s = s.split(ph).join('<span dir="rtl" style="direction:rtl; unicode-bidi:isolate;">' + p.base + '<sup style="font-size:75%; vertical-align:super; font-weight:bold;">' + p.exp + '</sup></span>');
+      s = s.split(ph).join(htmlTag);
     });
     return restoreWordMats(s);
   }
@@ -1216,7 +1332,14 @@
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
     let s = String(str);
-    if (s.indexOf('ar-pow') === -1 && s.indexOf('sec-pow') === -1 && s.indexOf('sec-sub') === -1) {
+    if (
+      s.indexOf('ar-pow') === -1 &&
+      s.indexOf('sec-pow') === -1 &&
+      s.indexOf('sec-sub') === -1 &&
+      s.indexOf('ar-sub') === -1 &&
+      s.indexOf('ar-frac') === -1 &&
+      s.indexOf('ar-exp') === -1
+    ) {
       return s
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -1225,7 +1348,7 @@
         .replace(/'/g, '&#39;');
     }
     const preserved = [];
-    s = s.replace(/<span\s+class=["'][^"']*(?:ar-pow|sec-pow)[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*(?:ar-base|sec-base)[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["'][^"']*(?:ar-exp|sec-exp)[^"']*["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>|<sub\b[^>]*>[\s\S]*?<\/sub>/gi, function (fullTag) {
+    s = s.replace(/<span\s+class=["'][^"']*(?:ar-pow|sec-pow)[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*(?:ar-base|sec-base)[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["'][^"']*(?:ar-exp|sec-exp)[^"']*["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>|<span\s+class=["'][^"']*ar-frac[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*ar-frac-num[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["'][^"']*ar-frac-den[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>|<sup\s+class=["'][^"']*(?:ar-exp|sec-exp)[^"']*["'][^>]*>[\s\S]*?<\/sup>|<sub\b[^>]*>[\s\S]*?<\/sub>/gi, function (fullTag) {
       const ph = '___ESCPOW' + numToAlpha(preserved.length) + '___';
       preserved.push(fullTag);
       return ph;
@@ -1251,11 +1374,93 @@
   function renderMathHtml(input, opts) {
     if (input === null || input === undefined) return '';
     let s = String(input);
-    const sec = (opts === true) || isSecondaryStage(opts) || s.indexOf('class="sec-math"') !== -1 || s.indexOf('class="ltr-math"') !== -1 || s.indexOf('class="sec-pow"') !== -1;
+    const sec = resolveIsSecondary(opts, s);
 
-    if (s.indexOf('&lt;') !== -1 && (s.indexOf('ar-pow') !== -1 || s.indexOf('sec-pow') !== -1 || s.indexOf('span') !== -1 || s.indexOf('sup') !== -1 || s.indexOf('sub') !== -1 || s.indexOf('vmatrix') !== -1 || s.indexOf('bmatrix') !== -1)) {
+    if (s.indexOf('&lt;') !== -1 && (s.indexOf('ar-pow') !== -1 || s.indexOf('sec-pow') !== -1 || s.indexOf('ar-frac') !== -1 || s.indexOf('span') !== -1 || s.indexOf('sup') !== -1 || s.indexOf('sub') !== -1 || s.indexOf('vmatrix') !== -1 || s.indexOf('bmatrix') !== -1)) {
       s = s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
     }
+
+    if (!sec) {
+      // المرحلة الابتدائية والمتوسطة: عزل صارم — لا يُمرَّر أي LaTeX إلى KaTeX ذي الأرقام الإنجليزية
+      if (s.indexOf('$') !== -1 || s.indexOf('\\(') !== -1 || s.indexOf('\\[') !== -1 || s.indexOf('\\begin{') !== -1) {
+        s = convertLatexBlocksToPlain(s);
+        s = s.replace(/\\begin\{(vmatrix|matrix|cases)\}([\s\S]*?)\\end\{\1\}/g, function (_, env, body) {
+          const rows = body.trim().split(/\\\\/).map(function (r) { return r.replace(/&/g, '  ').trim(); });
+          return env === 'cases' ? ('{ ' + rows.join(' ; ') + ' }') : ('| ' + rows.join(' ; ') + ' |');
+        });
+        s = s.replace(/\\begin\{(bmatrix|pmatrix)\}([\s\S]*?)\\end\{\1\}/g, function (_, env, body) {
+          const rows = body.trim().split(/\\\\/).map(function (r) { return r.replace(/&/g, '  ').trim(); });
+          return '[ ' + rows.join(' ; ') + ' ]';
+        });
+      }
+      // تحويل أي وسوم ثانوية أو أرقام مشفرة منقولة بالخطأ إلى مكافئات عربية مشرقية
+      s = normalizePrimaryScriptsToArabic(s);
+
+      const arSaved = [];
+      const stashAr = function (tagHtml) {
+        const ph = '___ARPOW' + numToAlpha(arSaved.length) + '___';
+        arSaved.push(tagHtml);
+        return ph;
+      };
+
+      s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
+        const b = toEasternDigits(String(base || '').replace(/<[^>]+>/g, '').trim());
+        const e = toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim());
+        return stashAr('<span class="ar-pow"><span class="ar-base">' + b + '</span><sup class="ar-exp">' + e + '</sup></span>');
+      });
+      s = s.replace(/<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d) {
+        const numClean = toEasternDigits(String(n || '').replace(/<[^>]+>/g, '').trim());
+        const denClean = toEasternDigits(String(d || '').replace(/<[^>]+>/g, '').trim());
+        return stashAr('<span class="ar-frac"><span class="ar-frac-num">' + numClean + '</span><span class="ar-frac-den">' + denClean + '</span></span>');
+      });
+      s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, sub) {
+        const subClean = toEasternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim());
+        return stashAr('<sub class="ar-sub">' + subClean + '</sub>');
+      });
+
+      s = formatMathExponents(s, false);
+      s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
+        const b = toEasternDigits(String(base || '').replace(/<[^>]+>/g, '').trim());
+        const e = toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim());
+        return stashAr('<span class="ar-pow"><span class="ar-base">' + b + '</span><sup class="ar-exp">' + e + '</sup></span>');
+      });
+      s = s.replace(/<sup\b[^>]*>([\s\S]*?)<\/sup>/gi, function (_, exp) {
+        const e = toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim());
+        return stashAr('<sup class="ar-exp">' + e + '</sup>');
+      });
+      s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, sub) {
+        const subClean = toEasternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim());
+        return stashAr('<sub class="ar-sub">' + subClean + '</sub>');
+      });
+      s = s.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/g, function (sups) {
+        const expEastern = Array.from(sups).map(function (c) { return UNICODE_SUP_TO_EASTERN_MAP[c] || c; }).join('');
+        return stashAr('<sup class="ar-exp">' + expEastern + '</sup>');
+      });
+      s = s.replace(/([₀₁₂₃₄₅₆₇₈₉]+)/g, function (subs) {
+        const subEastern = Array.from(subs).map(function (c) { return UNICODE_SUB_TO_EASTERN_MAP[c] || c; }).join('');
+        return stashAr('<sub class="ar-sub">' + subEastern + '</sub>');
+      });
+
+      s = escapeHtml(toEasternDigits(s));
+
+      for (let i = arSaved.length - 1; i >= 0; i--) {
+        const ph = '___ARPOW' + numToAlpha(i) + '___';
+        s = s.split(ph).join(arSaved[i]);
+      }
+
+      // تحويل الكسور المشرقية (١/٢ ، ٤/١٢ ، ٥/٧) إلى كسور رأسية عربية مطابقة للكتاب المدرسي
+      s = formatArabicVerticalFractions(s);
+      return s;
+    }
+
+    // المرحلة الثانوية (sec === true): توحيد أي وسوم ابتدائية/متوسطة منقولة قبل التحويل إلى إنجليزية/KaTeX
+    s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
+      return formatSecondaryExponent(String(base || '').replace(/<[^>]+>/g, ''), String(exp || '').replace(/<[^>]+>/g, ''));
+    });
+    s = s.replace(/<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d) {
+      return '(' + String(n || '').replace(/<[^>]+>/g, '').trim() + ')/(' + String(d || '').replace(/<[^>]+>/g, '').trim() + ')';
+    });
+    s = s.replace(/<sub\s+class=["']ar-sub["'][^>]*>([\s\S]*?)<\/sub>/gi, '<sub class="sec-sub">$1</sub>');
 
     const ktxBlocks = [];
     const stashKtx = function (renderedHtml) {
@@ -1341,138 +1546,98 @@
       return stashKtx(matHtml);
     });
 
-    if (sec) {
-      // المرحلة الثانوية: أرقام إنجليزية (0-9) حصراً + تحويل الأسس والمؤشرات السفلية والكسور والجذور بأمان تام
-      s = toWesternDigits(s);
-      // توحيد وسوم الأس المفردة <span class="sec-pow">2</span> إلى أسس حقيقية <sup class="sec-exp">2</sup>
-      s = s.replace(/<span\s+class=["']sec-pow["'][^>]*>([^<]+)<\/span>/gi, '<sup class="sec-exp">$1</sup>');
-      // تصيير الكسور الرأسية (-8/3) والجذور بالخط العلوي (√49, ∛, ⁴√) عبر KaTeX وحفظها قبل تحليل الوسوم
-      s = renderSecRadicalsAndFractions(s, stashKtx);
-      const secTags = [];
-      const stashTag = function (fullTag) {
-        const ph = '___SECTAG' + numToAlpha(secTags.length) + '___';
-        secTags.push(fullTag);
-        return ph;
-      };
+    // المرحلة الثانوية: أرقام إنجليزية (0-9) حصراً + تحويل الأسس والمؤشرات السفلية والكسور والجذور بأمان تام
+    s = toWesternDigits(s);
+    // توحيد وسوم الأس المفردة <span class="sec-pow">2</span> إلى أسس حقيقية <sup class="sec-exp">2</sup>
+    s = s.replace(/<span\s+class=["']sec-pow["'][^>]*>([^<]+)<\/span>/gi, '<sup class="sec-exp">$1</sup>');
+    // تصيير الكسور الرأسية (-8/3) والجذور بالخط العلوي (√49, ∛, ⁴√) عبر KaTeX وحفظها قبل تحليل الوسوم
+    s = renderSecRadicalsAndFractions(s, stashKtx);
+    const secTags = [];
+    const stashTag = function (fullTag) {
+      const ph = '___SECTAG' + numToAlpha(secTags.length) + '___';
+      secTags.push(fullTag);
+      return ph;
+    };
 
-      // استخراج وسوم <span> المتوازنة (مع دعم التداخل) وتحويل الأسس والمؤشرات داخلها
-      let rebuilt = '';
-      let cursor = 0;
-      const openSpanPat = /<span\b([^>]*)>/gi;
-      let om;
-      while ((om = openSpanPat.exec(s)) !== null) {
-        if (om.index < cursor) continue;
-        if (om.index > cursor) {
-          rebuilt += s.substring(cursor, om.index);
-        }
-        let depth = 1;
-        const innerStart = openSpanPat.lastIndex;
-        const tagScanner = /<\/?span\b[^>]*>/gi;
-        tagScanner.lastIndex = innerStart;
-        let tm;
-        let closeStart = -1;
-        let closeEnd = innerStart;
-        while ((tm = tagScanner.exec(s)) !== null) {
-          if (tm[0].charAt(1) === '/') {
-            depth--;
-            if (depth === 0) {
-              closeStart = tm.index;
-              closeEnd = tagScanner.lastIndex;
-              break;
-            }
-          } else {
-            depth++;
+    // استخراج وسوم <span> المتوازنة (مع دعم التداخل) وتحويل الأسس والمؤشرات داخلها
+    let rebuilt = '';
+    let cursor = 0;
+    const openSpanPat = /<span\b([^>]*)>/gi;
+    let om;
+    while ((om = openSpanPat.exec(s)) !== null) {
+      if (om.index < cursor) continue;
+      if (om.index > cursor) {
+        rebuilt += s.substring(cursor, om.index);
+      }
+      let depth = 1;
+      const innerStart = openSpanPat.lastIndex;
+      const tagScanner = /<\/?span\b[^>]*>/gi;
+      tagScanner.lastIndex = innerStart;
+      let tm;
+      let closeStart = -1;
+      let closeEnd = innerStart;
+      while ((tm = tagScanner.exec(s)) !== null) {
+        if (tm[0].charAt(1) === '/') {
+          depth--;
+          if (depth === 0) {
+            closeStart = tm.index;
+            closeEnd = tagScanner.lastIndex;
+            break;
           }
-        }
-        if (closeStart !== -1) {
-          const attrs = om[1] || '';
-          const inner = s.substring(innerStart, closeStart);
-          if (/sec-math|ltr-math/.test(attrs)) {
-            rebuilt += stashTag('<span class="sec-math ltr-math" dir="ltr">' + convertSecInnerMath(inner) + '</span>');
-          } else {
-            rebuilt += stashTag(s.substring(om.index, closeEnd));
-          }
-          cursor = closeEnd;
-          openSpanPat.lastIndex = cursor;
         } else {
-          rebuilt += s.substring(om.index);
-          cursor = s.length;
-          break;
+          depth++;
         }
       }
-      if (cursor < s.length) {
-        rebuilt += s.substring(cursor);
-      }
-
-      // معالجة النصوص خارج الوسوم فقط مع حماية كاملة لعناصر KaTeX المخزنة
-      const segs = rebuilt.split(/(___SECTAG[A-Z]+___|___KTXPH[A-Z]+___)/);
-      s = segs.map(function (seg) {
-        if (!seg || /^___(?:SECTAG|KTXPH)[A-Z]+___$/.test(seg)) return seg;
-        let chunk = convertSecInnerMath(seg);
-        // حفظ sec-pow / sec-sub الناتجة عن التحويل حتى لا تمسها تعبيرات المقارنة التالية
-        const innerTags = [];
-        chunk = chunk.replace(/<span\s+class=["']sec-pow["'][^>]*>\s*<span\s+class=["']sec-base["'][^>]*>[\s\S]*?<\/span>\s*<sup\s+class=["']sec-exp["'][^>]*>[\s\S]*?<\/sup>\s*<\/span>|<sub\b[^>]*>[\s\S]*?<\/sub>/gi, function (t) {
-          const ph = '___CHKTAG' + numToAlpha(innerTags.length) + '___';
-          innerTags.push(t);
-          return ph;
-        });
-        chunk = chunk.replace(/(?<![\w\>])([A-Za-z][a-zA-Z0-9_\'\^\*\+\-\/\s\=∠≅△°~><]{2,}[A-Za-z0-9°])(?![\w\<])/g, function (match) {
-          if (match.indexOf('___') !== -1) return match;
-          if (/[=\+\-∠≅△°~><^]/.test(match) && !/[أ-ي]/.test(match)) {
-            return '<span class="sec-math ltr-math" dir="ltr">' + match + '</span>';
-          }
-          return match;
-        });
-        for (let i = innerTags.length - 1; i >= 0; i--) {
-          const ph = '___CHKTAG' + numToAlpha(i) + '___';
-          chunk = chunk.split(ph).join(innerTags[i]);
+      if (closeStart !== -1) {
+        const attrs = om[1] || '';
+        const inner = s.substring(innerStart, closeStart);
+        if (/sec-math|ltr-math/.test(attrs)) {
+          rebuilt += stashTag('<span class="sec-math ltr-math" dir="ltr">' + convertSecInnerMath(inner) + '</span>');
+        } else {
+          rebuilt += stashTag(s.substring(om.index, closeEnd));
         }
-        return chunk;
-      }).join('');
-
-      for (let i = secTags.length - 1; i >= 0; i--) {
-        const ph = '___SECTAG' + numToAlpha(i) + '___';
-        s = s.split(ph).join(secTags[i]);
+        cursor = closeEnd;
+        openSpanPat.lastIndex = cursor;
+      } else {
+        rebuilt += s.substring(om.index);
+        cursor = s.length;
+        break;
       }
-
-      for (let i = ktxBlocks.length - 1; i >= 0; i--) {
-        const ph = '___KTXPH' + numToAlpha(i) + '___';
-        s = s.split(ph).join(ktxBlocks[i]);
-      }
-
-      return s;
+    }
+    if (cursor < s.length) {
+      rebuilt += s.substring(cursor);
     }
 
-    // المرحلة الابتدائية والمتوسطة: الأرقام العربية المشرقية والأسس على يسار الأساس
-    const powers = [];
-    s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
-      const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
-      powers.push({
-        base: toEasternDigits(String(base || '').replace(/<[^>]+>/g, '').trim()),
-        exp: toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim())
+    // معالجة النصوص خارج الوسوم فقط مع حماية كاملة لعناصر KaTeX المخزنة
+    const segs = rebuilt.split(/(___SECTAG[A-Z]+___|___KTXPH[A-Z]+___)/);
+    s = segs.map(function (seg) {
+      if (!seg || /^___(?:SECTAG|KTXPH)[A-Z]+___$/.test(seg)) return seg;
+      let chunk = convertSecInnerMath(seg);
+      // حفظ sec-pow / sec-sub الناتجة عن التحويل حتى لا تمسها تعبيرات المقارنة التالية
+      const innerTags = [];
+      chunk = chunk.replace(/<span\s+class=["']sec-pow["'][^>]*>\s*<span\s+class=["']sec-base["'][^>]*>[\s\S]*?<\/span>\s*<sup\s+class=["']sec-exp["'][^>]*>[\s\S]*?<\/sup>\s*<\/span>|<sub\b[^>]*>[\s\S]*?<\/sub>/gi, function (t) {
+        const ph = '___CHKTAG' + numToAlpha(innerTags.length) + '___';
+        innerTags.push(t);
+        return ph;
       });
-      return ph;
-    });
-
-    s = formatMathExponents(s);
-    s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
-      const ph = '___ARPOW' + numToAlpha(powers.length) + '___';
-      powers.push({
-        base: toEasternDigits(String(base || '').replace(/<[^>]+>/g, '').trim()),
-        exp: toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim())
+      chunk = chunk.replace(/(?<![\w\>])([A-Za-z][a-zA-Z0-9_\'\^\*\+\-\/\s\=∠≅△°~><]{2,}[A-Za-z0-9°])(?![\w\<])/g, function (match) {
+        if (match.indexOf('___') !== -1) return match;
+        if (/[=\+\-∠≅△°~><^]/.test(match) && !/[أ-ي]/.test(match)) {
+          return '<span class="sec-math ltr-math" dir="ltr">' + match + '</span>';
+        }
+        return match;
       });
-      return ph;
-    });
+      for (let i = innerTags.length - 1; i >= 0; i--) {
+        const ph = '___CHKTAG' + numToAlpha(i) + '___';
+        chunk = chunk.split(ph).join(innerTags[i]);
+      }
+      return chunk;
+    }).join('');
 
-    s = escapeHtml(toEasternDigits(s));
-
-    powers.forEach(function (p, i) {
-      const ph = '___ARPOW' + numToAlpha(i) + '___';
-      s = s.split(ph).join('<span class="ar-pow"><span class="ar-base">' + p.base + '</span><sup class="ar-exp">' + p.exp + '</sup></span>');
-    });
-
-    // تحويل الكسور المشرقية (١/٢ ، ٤/١٢ ، ٥/٧) إلى كسور رأسية عربية مطابقة للكتاب المدرسي
-    s = formatArabicVerticalFractions(s);
+    for (let i = secTags.length - 1; i >= 0; i--) {
+      const ph = '___SECTAG' + numToAlpha(i) + '___';
+      s = s.split(ph).join(secTags[i]);
+    }
 
     for (let i = ktxBlocks.length - 1; i >= 0; i--) {
       const ph = '___KTXPH' + numToAlpha(i) + '___';
@@ -1488,8 +1653,9 @@
    */
   function stripMathToPlain(input, opts) {
     if (input === null || input === undefined) return '';
-    let s = convertLatexBlocksToPlain(String(input));
-    const sec = (opts === true) || isSecondaryStage(opts) || s.indexOf('class="sec-math"') !== -1 || s.indexOf('class="ltr-math"') !== -1 || s.indexOf('class="sec-pow"') !== -1;
+    const rawStr = String(input);
+    const sec = resolveIsSecondary(opts, rawStr);
+    let s = convertLatexBlocksToPlain(rawStr);
 
     // تحويل بيئات المصفوفات والمحددات في LaTeX إلى صيغة نصية مقروءة ونظيفة
     s = s.replace(/\\begin\{(vmatrix|matrix)\}([\s\S]*?)\\end\{\1\}/g, function (_, env, body) {
@@ -1540,14 +1706,23 @@
       });
       return toWesternDigits(s.replace(/<[^>]+>/g, '').trim());
     }
+    s = s.replace(/<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d) {
+      return toEasternDigits(String(n || '').replace(/<[^>]+>/g, '').trim()) + '/' + toEasternDigits(String(d || '').replace(/<[^>]+>/g, '').trim());
+    });
     s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, sub) {
       const subClean = toEasternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim());
-      return toSubscriptText(subClean);
+      return '_' + subClean;
     });
-    s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
+    s = s.replace(/<span\s+class=["'][^"']*(?:ar-pow|sec-pow)[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*(?:ar-base|sec-base)[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["'][^"']*(?:ar-exp|sec-exp)[^"']*["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
       const b = toEasternDigits(String(base || '').replace(/<[^>]+>/g, '').trim());
       const e = toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim());
-      return b + toSuperscriptText(e);
+      return b + '^' + e;
+    });
+    s = s.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/g, function (sups) {
+      return '^' + Array.from(sups).map(function (c) { return UNICODE_SUP_TO_EASTERN_MAP[c] || c; }).join('');
+    });
+    s = s.replace(/([₀₁₂₃₄₅₆₇₈₉]+)/g, function (subs) {
+      return '_' + Array.from(subs).map(function (c) { return UNICODE_SUB_TO_EASTERN_MAP[c] || c; }).join('');
     });
     return toEasternDigits(s.replace(/<[^>]+>/g, '').trim());
   }
@@ -1559,7 +1734,7 @@
   function stripMathToInputText(input, opts) {
     if (input === null || input === undefined) return '';
     let s = String(input);
-    const sec = (opts === true) || isSecondaryStage(opts) || s.indexOf('class="sec-math"') !== -1 || s.indexOf('class="ltr-math"') !== -1 || s.indexOf('class="sec-pow"') !== -1;
+    const sec = resolveIsSecondary(opts, s);
     if (sec) {
       s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, sub) {
         return '_' + toWesternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim());
@@ -1571,7 +1746,10 @@
       });
       return toWesternDigits(s.replace(/<[^>]+>/g, '').trim());
     }
-    s = s.replace(/<span\s+class=["']ar-pow["'][^>]*>\s*<span\s+class=["']ar-base["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["']ar-exp["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
+    s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, sub) {
+      return '_' + toEasternDigits(String(sub || '').replace(/<[^>]+>/g, '').trim());
+    });
+    s = s.replace(/<span\s+class=["'][^"']*(?:ar-pow|sec-pow)[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*(?:ar-base|sec-base)[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["'][^"']*(?:ar-exp|sec-exp)[^"']*["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>/gi, function (_, base, exp) {
       const b = toEasternDigits(String(base || '').replace(/<[^>]+>/g, '').trim());
       const e = toEasternDigits(String(exp || '').replace(/<[^>]+>/g, '').trim());
       return b + '^' + e;
@@ -1865,8 +2043,8 @@
     const list = Array.isArray(questions) ? questions : [questions];
     const imageMap = opts.imageMap || null;
 
-    if (!opts.isSecondary && list.some(isSecondaryStage)) {
-      opts.isSecondary = true;
+    if (typeof opts.isSecondary !== 'boolean') {
+      opts.isSecondary = list.some(isSecondaryStage);
     }
     const isSec = !!opts.isSecondary;
 
@@ -1972,7 +2150,8 @@
   function buildWordClipboardPlain(questions, options) {
     const opts = Object.assign({ includeAnswers: false, numbered: true }, options || {});
     const list = Array.isArray(questions) ? questions : [questions];
-    const isSec = !!(opts.isSecondary || list.some(isSecondaryStage));
+    const isSec = typeof opts.isSecondary === 'boolean' ? opts.isSecondary : list.some(isSecondaryStage);
+    opts.isSecondary = isSec;
     const letters = isSec ? SECONDARY_CHOICE_LETTERS : CHOICE_LETTERS;
 
     return list.map(function (q, idx) {
@@ -2083,7 +2262,7 @@
     }
     optsObj.imageMap = imageMap;
 
-    const isSec = !!(optsObj.isSecondary || list.some(isSecondaryStage));
+    const isSec = typeof optsObj.isSecondary === 'boolean' ? optsObj.isSecondary : list.some(isSecondaryStage);
     optsObj.isSecondary = isSec;
 
     const html = buildWordClipboardHTML(list, optsObj);
@@ -2168,6 +2347,8 @@
     WORD_CHOICE_LETTERS: WORD_CHOICE_LETTERS,
     SECONDARY_CHOICE_LETTERS: SECONDARY_CHOICE_LETTERS,
     isSecondaryStage: isSecondaryStage,
+    isPrimaryOrMiddleStage: isPrimaryOrMiddleStage,
+    resolveIsSecondary: resolveIsSecondary,
     RLM: RLM,
     LRM: LRM,
     toEasternDigits: toEasternDigits,

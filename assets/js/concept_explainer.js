@@ -1381,21 +1381,38 @@
 
     return buildSolvedEntry(lesson, query, null, {
       title: 'تحديد نوع القطع المخروطي باستعمال المميز',
-      summary: 'لتصنيف معادلة القطع المخروطي من الدرجة الثانية نحسب المميز $B^2 - 4AC$ بعد تعيين المعاملات $A, B, C$.',
-      steps: [
-        'استخرج معامل $x^2$ ($A$)، ومعامل $xy$ ($B$)، ومعامل $y^2$ ($C$).',
-        'احسب قيمة المميز $\\Delta = B^2 - 4AC$ وقارنها بالصفر.'
-      ],
+      summary: isSec
+        ? 'لتصنيف معادلة القطع المخروطي من الدرجة الثانية نحسب المميز $B^2 - 4AC$ بعد تعيين المعاملات $A, B, C$.'
+        : 'لتصنيف معادلة القطع المخروطي من الدرجة الثانية نحسب المميز ب^٢ - ٤أجـ بعد تعيين المعاملات أ، ب، جـ.',
+      steps: isSec
+        ? [
+            'استخرج معامل $x^2$ ($A$)، ومعامل $xy$ ($B$)، ومعامل $y^2$ ($C$).',
+            'احسب قيمة المميز $\\Delta = B^2 - 4AC$ وقارنها بالصفر.'
+          ]
+        : [
+            'استخرج معامل س^٢ (أ)، ومعامل س ص (ب)، ومعامل ص^٢ (جـ).',
+            'احسب قيمة المميز ب^٢ - ٤أجـ وقارنها بالصفر.'
+          ],
       problem: query,
-      exSteps: [
-        'نحدد المعاملات: $A = ' + formatExactNumber(A, isSec, true) + ',\\; B = ' + formatExactNumber(B, isSec, true) + ',\\; C = ' + formatExactNumber(C, isSec, true) + '$',
-        'نحسب المميز: $B^2 - 4AC = (' + formatExactNumber(B, isSec, true) + ')^2 - 4(' + formatExactNumber(A, isSec, true) + ')(' + formatExactNumber(C, isSec, true) + ') = ' + formatExactNumber(disc, isSec, true) + '$',
-        Math.abs(disc) < 1e-9
-          ? 'بما أن المميز يساوي $0$ فالمعادلة تمثل **قطعاً مكافئاً**.'
-          : (disc > 0
-              ? 'بما أن المميز أكبر من $0$ فالمعادلة تمثل **قطعاً زائداً**.'
-              : ('بما أن المميز أصغر من $0$ ' + (kind === 'دائرة' ? 'مع $B=0$ و $A=C$ فالمعادلة تمثل **دائرة**.' : 'ولا تتحقق شروط الدائرة فالمعادلة تمثل **قطعاً ناقصاً**.')))
-      ],
+      exSteps: isSec
+        ? [
+            'نحدد المعاملات: $A = ' + formatExactNumber(A, true, true) + ',\\; B = ' + formatExactNumber(B, true, true) + ',\\; C = ' + formatExactNumber(C, true, true) + '$',
+            'نحسب المميز: $B^2 - 4AC = (' + formatExactNumber(B, true, true) + ')^2 - 4(' + formatExactNumber(A, true, true) + ')(' + formatExactNumber(C, true, true) + ') = ' + formatExactNumber(disc, true, true) + '$',
+            Math.abs(disc) < 1e-9
+              ? 'بما أن المميز يساوي $0$ فالمعادلة تمثل **قطعاً مكافئاً**.'
+              : (disc > 0
+                  ? 'بما أن المميز أكبر من $0$ فالمعادلة تمثل **قطعاً زائداً**.'
+                  : ('بما أن المميز أصغر من $0$ ' + (kind === 'دائرة' ? 'مع $B=0$ و $A=C$ فالمعادلة تمثل **دائرة**.' : 'ولا تتحقق شروط الدائرة فالمعادلة تمثل **قطعاً ناقصاً**.')))
+          ]
+        : [
+            'نحدد المعاملات: أ = ' + formatExactNumber(A, false, false) + '، ب = ' + formatExactNumber(B, false, false) + '، جـ = ' + formatExactNumber(C, false, false),
+            'نحسب المميز: ب^٢ - ٤أجـ = (' + formatExactNumber(B, false, false) + ')^٢ - ٤(' + formatExactNumber(A, false, false) + ')(' + formatExactNumber(C, false, false) + ') = ' + formatExactNumber(disc, false, false),
+            Math.abs(disc) < 1e-9
+              ? 'بما أن المميز يساوي ٠ فالمعادلة تمثل قطعاً مكافئاً.'
+              : (disc > 0
+                  ? 'بما أن المميز أكبر من ٠ فالمعادلة تمثل قطعاً زائداً.'
+                  : ('بما أن المميز أصغر من ٠ ' + (kind === 'دائرة' ? 'مع ب = ٠ و أ = جـ فالمعادلة تمثل دائرة.' : 'ولا تتحقق شروط الدائرة فالمعادلة تمثل قطعاً ناقصاً.')))
+          ],
       finalAnswer: 'نوع القطع المخروطي: ' + kind
     });
   }
@@ -1555,7 +1572,7 @@
 
     return {
       id: lesson.id + '-local-' + Date.now(),
-      title: query ? ('شرح جزئية: ' + query) : (bestSub ? bestSub.title : lesson.title),
+      title: query ? ('شرح جزئية: ' + fmtPlainNum(query, isSec)) : (bestSub ? bestSub.title : lesson.title),
       badge: '⚡ شرح فوري من قاعدة بيانات المنهج المعتمد (' + (level || 'متوسط منهجي') + ')',
       source: 'local-smart',
       isSimilarOnly: !!query,
@@ -1683,9 +1700,11 @@
         }).join('') + '</ol>'
       : '';
 
+    const capText = ex.cap ? fmtPlainNum(ex.cap, isSec) : '';
     const figHtml = ex.fig
-      ? '<div class="ce-ex-fig"><img src="' + escHtml(ex.fig) + '" alt="شكل توضيحي للمثال" loading="lazy" ' +
-        'onclick="window.Platform && window.Platform.openImageLightbox && window.Platform.openImageLightbox(this.getAttribute(\'src\'), \'\')" /></div>'
+      ? '<div class="ce-ex-fig"><img src="' + escHtml(ex.fig) + '" alt="' + escHtml(capText || 'شكل توضيحي للمثال') + '" loading="lazy" data-caption="' + escHtml(capText) + '" ' +
+        'onclick="window.Platform && window.Platform.openImageLightbox && window.Platform.openImageLightbox(this.getAttribute(\'src\'), this.getAttribute(\'data-caption\'), ' + isSec + ')" />' +
+        (capText ? '<div class="q-figure-caption">' + escHtml(capText) + '</div>' : '') + '</div>'
       : '';
 
     const mistakeHtml = sub.commonMistake
@@ -1806,7 +1825,7 @@
       const isAct = active && active.id === sub.id && !st.customResult;
       return '<button type="button" class="ce-chip ' + (isAct ? 'active' : '') +
         '" onclick="window.ConceptExplainer.selectSubtopic(\'' + escHtml(lesson.id) + '\', \'' + escHtml(sub.id) + '\')">' +
-        escHtml(sub.title) + '</button>';
+        escHtml(fmtPlainNum(sub.title, isSec)) + '</button>';
     }).join('');
 
     const placeholderText = isSec
@@ -1962,11 +1981,27 @@
     const cacheKey = getCacheKey(lessonId, query, level);
     const cached = getCachedExplanation(cacheKey);
     if (cached && cached.source === 'ai') {
-      st.customResult = cached;
+      const normCached = Object.assign({}, cached, {
+        title: fmtPlainNum(cached.title || query, isSec),
+        summary: fmtPlainNum(cached.summary || '', isSec),
+        steps: (cached.steps || []).map(function (s) { return fmtPlainNum(s, isSec); }),
+        workedExample: normalizeExampleObj({
+          problem: fmtPlainNum(cached.workedExample && cached.workedExample.problem, isSec),
+          steps: ((cached.workedExample && cached.workedExample.steps) || []).map(function (s) { return fmtPlainNum(s, isSec); }),
+          finalAnswer: fmtPlainNum(cached.workedExample && cached.workedExample.finalAnswer, isSec),
+          isExactUserSolution: !!(cached.workedExample && cached.workedExample.isExactUserSolution)
+        }, isSec),
+        commonMistake: fmtPlainNum(cached.commonMistake || '', isSec),
+        quickCheck: {
+          question: fmtPlainNum(cached.quickCheck && cached.quickCheck.question, isSec),
+          answer: fmtPlainNum(cached.quickCheck && cached.quickCheck.answer, isSec)
+        }
+      });
+      st.customResult = normCached;
       st.altExOffset = 0;
       st.revealCheck = false;
       rerenderInDom(lessonId);
-      return cached;
+      return normCached;
     }
 
     // Priority 1: Exact built-in mathematical problem solver (0ms, 100% deterministic accuracy)
@@ -2165,7 +2200,7 @@
     const cardHtml = renderActiveCardHtml(lesson);
     win.document.write(
       '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">' +
-      '<title>' + escHtml(lesson.title || 'شرح جزئية') + '</title>' +
+      '<title>' + escHtml(fmtPlainNum(lesson.title || 'شرح جزئية', isSec)) + '</title>' +
       '<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">' +
       '<link rel="stylesheet" href="assets/css/platform.css">' +
       '<style>body{background:#fff;padding:18px;font-family:\'Cairo\',\'Tajawal\',sans-serif;} .ce-card-actions,.ce-admin-hint,.ce-mini-btn{display:none!important;}</style>' +

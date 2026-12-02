@@ -139,8 +139,9 @@
   function resizeImageFile(file, maxDim, cb) {
     if (!file || typeof FileReader === 'undefined') return;
     const utils = getUtils();
+    const isSec = isSecondaryBook();
     if (file.size > 8 * 1024 * 1024) {
-      if (utils) utils.showToast('حجم الصورة كبير جداً (الحد الأقصى ٨ ميجابايت).', 'warning');
+      if (utils) utils.showToast('حجم الصورة كبير جداً (الحد الأقصى ' + (isSec ? '8' : '٨') + ' ميجابايت).', 'warning', isSec);
       return;
     }
     const reader = new FileReader();
@@ -175,6 +176,35 @@
     reader.readAsDataURL(file);
   }
 
+  function normalizeHeaderForStage(headerObj, bookId, examType) {
+    if (!headerObj || typeof headerObj !== 'object') return headerObj;
+    const utils = getUtils();
+    const isSec = isSecondaryBook(bookId);
+    const isFinal = examType === 'final';
+    const defaultInst = isSec
+      ? 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام الإنجليزية المعتمدة في المرحلة الثانوية (0-9)، وتأكد من مراجعة إجاباتك قبل التسليم.'
+      : 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام العربية المشرقية، وتأكد من مراجعة إجاباتك قبل التسليم.';
+    if (utils) {
+      Object.keys(headerObj).forEach(function (k) {
+        if (typeof headerObj[k] === 'string' && k !== 'customLogoDataUrl') {
+          headerObj[k] = isSec ? utils.toWesternDigits(headerObj[k]) : utils.toEasternDigits(headerObj[k]);
+        }
+      });
+    }
+    if (isSec) {
+      if (!headerObj.instructions || headerObj.instructions.indexOf('المشرقية') !== -1) {
+        headerObj.instructions = defaultInst;
+      }
+      if (!headerObj.duration) headerObj.duration = isFinal ? 'ساعتان' : '45 دقيقة';
+    } else {
+      if (!headerObj.instructions || headerObj.instructions.indexOf('الإنجليزية') !== -1 || headerObj.instructions.indexOf('الثانوية') !== -1) {
+        headerObj.instructions = defaultInst;
+      }
+      if (!headerObj.duration) headerObj.duration = isFinal ? 'ساعتان' : '٤٥ دقيقة';
+    }
+    return headerObj;
+  }
+
   function makeDefaultHeader(bookId, examType) {
     const preset = getPreset(bookId);
     const isFinal = examType === 'final';
@@ -200,20 +230,7 @@
       customLogoDataUrl: ''
     };
     const merged = Object.assign(base, loadSavedProfile());
-    if (isSec) {
-      const utils = getUtils();
-      if (utils && utils.toWesternDigits) {
-        Object.keys(merged).forEach(function (k) {
-          if (typeof merged[k] === 'string' && k !== 'customLogoDataUrl') {
-            merged[k] = utils.toWesternDigits(merged[k]);
-          }
-        });
-      }
-      if (!merged.instructions || merged.instructions.indexOf('المشرقية') !== -1) {
-        merged.instructions = base.instructions;
-      }
-    }
-    return merged;
+    return normalizeHeaderForStage(merged, bookId, examType);
   }
 
   const initialBookId = (function () {
@@ -355,26 +372,18 @@
         const baseHeader = makeDefaultHeader(bid, mode);
         const savedProf = loadSavedProfile();
         if (parsed.header) {
-          state.header = Object.assign({}, baseHeader, parsed.header, savedProf);
-          if (isSecondaryBook(bid)) {
-            const utils = getUtils();
-            if (utils && utils.toWesternDigits) {
-              Object.keys(state.header).forEach(function (k) {
-                if (typeof state.header[k] === 'string' && k !== 'customLogoDataUrl') {
-                  state.header[k] = utils.toWesternDigits(state.header[k]);
-                }
-              });
-            }
-            if (!state.header.instructions || state.header.instructions.indexOf('المشرقية') !== -1) {
-              state.header.instructions = baseHeader.instructions;
-            }
-          }
+          state.header = normalizeHeaderForStage(Object.assign({}, baseHeader, parsed.header, savedProf), bid, mode);
         } else {
           state.header = baseHeader;
         }
         if (parsed.options) state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, parsed.options);
         if (parsed.autoGen) state.autoGen = Object.assign({}, state.autoGen, parsed.autoGen);
-        if (Array.isArray(parsed.questions)) state.questions = parsed.questions;
+        if (Array.isArray(parsed.questions)) {
+          const bidIsSec = isSecondaryBook(bid);
+          state.questions = parsed.questions.filter(function (q) {
+            return isSecondaryBook(inferQuestionBookId(q)) === bidIsSec;
+          });
+        }
       }
     } catch (e) {
       // ignore storage errors
@@ -409,13 +418,31 @@
     saveDraft();
     render();
     const utils = getUtils();
-    if (utils) utils.showToast('تم التحويل إلى اختبارات ' + getPreset(bookId).label, 'info');
+    if (utils) utils.showToast('تم التحويل إلى اختبارات ' + getPreset(bookId).label, 'info', isSecondaryBook(bookId));
+  }
+
+  function resolveBadgeIsSecondary() {
+    const utils = getUtils();
+    if (global.Platform && typeof global.Platform.getState === 'function') {
+      const pState = global.Platform.getState();
+      if (pState) {
+        if (pState.activeView === 'exam-builder') return isSecondaryBook();
+        if (pState.activeView === 'question-bank' && global.QuestionBank && typeof global.QuestionBank.getCurrentBookId === 'function') {
+          return isSecondaryBook(global.QuestionBank.getCurrentBookId());
+        }
+        if (pState.activeView === 'cockpit' && pState.currentLessonId && utils && typeof utils.isSecondaryStage === 'function') {
+          return utils.isSecondaryStage(pState.currentLessonId);
+        }
+        return false;
+      }
+    }
+    return isSecondaryBook();
   }
 
   function updateBadge() {
     if (typeof document === 'undefined') return;
     const utils = getUtils();
-    const isSec = isSecondaryBook();
+    const isSec = resolveBadgeIsSecondary();
     const text = isSec
       ? (utils ? utils.toWesternDigits(state.questions.length) : String(state.questions.length))
       : (utils ? utils.toEasternDigits(state.questions.length) : String(state.questions.length));
@@ -463,9 +490,16 @@
       }
     }
 
-    if (targetBook && BOOK_PRESETS[targetBook] && targetBook !== state.bookId && state.questions.length === 0) {
-      saveDraft();
-      loadDraft(targetBook);
+    if (targetBook && BOOK_PRESETS[targetBook] && targetBook !== state.bookId) {
+      const hadQuestions = state.questions.length > 0;
+      const crossStage = isSecondaryBook(targetBook) !== isSecondaryBook(state.bookId);
+      if (!hadQuestions || crossStage) {
+        saveDraft();
+        loadDraft(targetBook);
+        if (hadQuestions && crossStage && !silent && utils) {
+          utils.showToast('تم عزل السؤال تلقائياً في مسودة اختبارات ' + getPreset(targetBook).label + ' حفاظاً على عزل نظام الأرقام بين المراحل.', 'info', isSec);
+        }
+      }
     }
     if (q.uid && hasQuestion(q.uid)) {
       if (!silent) utils.showToast('هذا السؤال مضاف بالفعل في قائمة الاختبار.', 'info', isSec);
@@ -626,7 +660,7 @@
     const approved = isUserApproved();
     const chapters = state.autoGen.chapters || [];
     if (!chapters.length) {
-      utils.showToast('يرجى تحديد فصل واحد على الأقل للتوليد التلقائي.', 'warning');
+      utils.showToast('يرجى تحديد فصل واحد على الأقل للتوليد التلقائي.', 'warning', isSecondaryBook());
       return;
     }
 
@@ -699,7 +733,7 @@
       saveDraft();
       render();
       const utils = getUtils();
-      if (utils) utils.showToast('✓ تم تحديث شعار المدرسة وحفظه تلقائياً.', 'success');
+      if (utils) utils.showToast('✓ تم تحديث شعار المدرسة وحفظه تلقائياً.', 'success', isSecondaryBook());
     });
   }
 
@@ -708,7 +742,7 @@
     saveDraft();
     render();
     const utils = getUtils();
-    if (utils) utils.showToast('تمت استعادة الشعار الافتراضي للمنصة.', 'info');
+    if (utils) utils.showToast('تمت استعادة الشعار الافتراضي للمنصة.', 'info', isSecondaryBook());
   }
 
   function uploadEditQuestionImage(idx, input) {
@@ -720,7 +754,7 @@
       saveDraft();
       render();
       const utils = getUtils();
-      if (utils) utils.showToast('✓ تم إرفاق الصورة بالسؤال.', 'success');
+      if (utils) utils.showToast('✓ تم إرفاق الصورة بالسؤال.', 'success', isSecondaryBook());
     });
   }
 
@@ -745,7 +779,7 @@
           '<button type="button" class="qb-act-btn" style="color:#dc2626;" onclick="window.ExamBuilder.clearCustomQuestionImage()">✖️ إزالة الصورة</button>';
       }
       const utils = getUtils();
-      if (utils) utils.showToast('✓ تم تجهيز الصورة للسؤال المخصص.', 'success');
+      if (utils) utils.showToast('✓ تم تجهيز الصورة للسؤال المخصص.', 'success', isSecondaryBook());
     });
   }
 
@@ -811,7 +845,7 @@
     state.questions.splice(idx + 1, 0, dup);
     saveDraft();
     render();
-    getUtils().showToast('✓ تم تكرار السؤال.', 'success');
+    getUtils().showToast('✓ تم تكرار السؤال.', 'success', isSecondaryBook());
   }
 
   function deleteQuestionAt(idx) {
@@ -832,7 +866,7 @@
     const utils = getUtils();
     const q = state.questions[idx];
     if (!q) return;
-    const qIsSec = isSecondaryBook(inferQuestionBookId(q));
+    const qIsSec = isSecondaryBook();
     const normDigits = function (s) { return qIsSec ? utils.toWesternDigits(s) : utils.toEasternDigits(s); };
 
     const textEl = document.getElementById('eb-edit-text-' + idx);
@@ -948,7 +982,7 @@
       state.editingIndex = -1;
       saveDraft();
       render();
-      getUtils().showToast('تم تفريغ قائمة الاختبار.', 'info');
+      getUtils().showToast('تم تفريغ قائمة الاختبار.', 'info', isSecondaryBook());
     }
   }
 
@@ -1303,7 +1337,7 @@
     const utils = getUtils();
     const isEditing = state.editingIndex === idx;
     const typeLabel = q.type === 'mcq' ? 'اختيار من متعدد' : (q.type === 'tf' ? 'صواب وخطأ' : 'مسألة مقالية');
-    const qIsSec = isSecondaryBook(inferQuestionBookId(q));
+    const qIsSec = isSecondaryBook();
     const qDNum = function (v) {
       const s = v === null || v === undefined ? '' : String(v);
       return qIsSec ? utils.toWesternDigits(s) : utils.toEasternDigits(s);
@@ -1494,6 +1528,7 @@
   global.ExamBuilder = {
     render: render,
     setBook: setBook,
+    getCurrentBookId: function () { return state.bookId; },
     updateBadge: updateBadge,
     hasQuestion: hasQuestion,
     addQuestion: addQuestion,

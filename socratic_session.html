@@ -665,6 +665,59 @@
       vertical-align: sub;
       line-height: 0;
     }
+    .ar-pow {
+      display: inline-flex;
+      flex-direction: row;
+      direction: rtl;
+      align-items: flex-start;
+      unicode-bidi: isolate;
+      vertical-align: baseline;
+      margin: 0 2px;
+      line-height: 1;
+    }
+    .ar-base {
+      display: inline-block;
+      font-family: inherit;
+      font-size: 1em;
+      line-height: 1.15;
+    }
+    .ar-exp {
+      display: inline-block;
+      font-size: 0.65em;
+      font-weight: 700;
+      line-height: 1;
+      transform: translateY(-0.45em);
+      margin-right: 2px;
+      margin-left: 1px;
+    }
+    .ar-sub {
+      font-size: 0.72em;
+      vertical-align: sub;
+      line-height: 0;
+      font-family: inherit;
+    }
+    .ar-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      font-size: 0.88em;
+      line-height: 1.05;
+      direction: rtl;
+      unicode-bidi: isolate;
+    }
+    .ar-frac-num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 4px 1px;
+      text-align: center;
+      display: block;
+    }
+    .ar-frac-den {
+      padding: 1px 4px 0;
+      text-align: center;
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -900,14 +953,14 @@
   </div>
 
   <!-- Required Scripts -->
-  <script src="assets/js/arabic_utils.js?v=20261129_v15"></script>
-  <script src="assets/js/grade6_book_data.js?v=20261129_v15"></script>
-  <script src="assets/js/grade1m_book_data.js?v=20261129_v15"></script>
-  <script src="assets/js/grade3m_book_data.js?v=20261129_v15"></script>
-  <script src="assets/js/grade1s_book_data.js?v=20261129_v15"></script>
-  <script src="assets/js/grade2s_book_data.js?v=20261129_v15"></script>
-  <script src="assets/js/grade3s_book_data.js?v=20261129_v15"></script>
-  <script src="assets/js/curriculum_tree.js?v=20261129_v15"></script>
+  <script src="assets/js/arabic_utils.js?v=20261202_v16"></script>
+  <script src="assets/js/grade6_book_data.js?v=20261202_v16"></script>
+  <script src="assets/js/grade1m_book_data.js?v=20261202_v16"></script>
+  <script src="assets/js/grade3m_book_data.js?v=20261202_v16"></script>
+  <script src="assets/js/grade1s_book_data.js?v=20261202_v16"></script>
+  <script src="assets/js/grade2s_book_data.js?v=20261202_v16"></script>
+  <script src="assets/js/grade3s_book_data.js?v=20261202_v16"></script>
+  <script src="assets/js/curriculum_tree.js?v=20261202_v16"></script>
 
   <script>
     (function () {
@@ -981,7 +1034,7 @@
       function initSession() {
         if (!lesson) return;
         const s = lesson.socratic || {};
-        const isSec = lessonId.startsWith('g1s') || lessonId.startsWith('g2s') || lessonId.startsWith('g3s') || (lesson && (lesson.gradeId === 'g1s' || lesson.gradeId === 'g2s' || lesson.gradeId === 'g3s' || lesson.stageId === 'secondary' || (utils.isSecondaryStage && utils.isSecondaryStage(lesson))));
+        const isSec = utils.resolveIsSecondary ? utils.resolveIsSecondary(lesson || lessonId) : (lessonId.startsWith('g1s') || lessonId.startsWith('g2s') || lessonId.startsWith('g3s') || (lesson && (lesson.gradeId === 'g1s' || lesson.gradeId === 'g2s' || lesson.gradeId === 'g3s' || lesson.stageId === 'secondary' || (utils.isSecondaryStage && utils.isSecondaryStage(lesson)))));
         const fmtD = function (v) {
           const str = v === null || v === undefined ? '' : String(v);
           return isSec ? (utils.toWesternDigits ? utils.toWesternDigits(str) : str) : utils.toEasternDigits(str);
@@ -1040,7 +1093,7 @@
         `).join('');
 
         // Stage 5: Certificate Metadata
-        document.getElementById('cert-meta-lesson').innerText = `${fmtD(lesson.number)} - ${fmtD(lesson.title)}`;
+        document.getElementById('cert-meta-lesson').innerText = isAssessment ? fmtD(lesson.title) : `${fmtD(lesson.number)} - ${fmtD(lesson.title)}`;
         document.getElementById('cert-meta-chapter').innerText = chapterName || '-';
 
         const today = new Date();

@@ -14,7 +14,11 @@
   // Helper: Convert English digits to Eastern Arabic digits if needed
   function toEasternArabicNumerals(str) {
     if (str === null || str === undefined) return '';
-    const s = String(str);
+    if (global.ArabicUtils && typeof global.ArabicUtils.toEasternDigits === 'function') {
+      return global.ArabicUtils.toEasternDigits(str);
+    }
+    let s = String(str);
+    s = s.replace(/(?<=[0-9٠-٩])\.(?=[0-9٠-٩])/g, '٫');
     return s.replace(/[0-9]/g, function (w) {
       return String.fromCharCode(0x0660 + parseInt(w, 10));
     });
@@ -22,27 +26,43 @@
 
   function toWesternNumerals(str) {
     if (str === null || str === undefined) return '';
-    return String(str).replace(/[٠-٩]/g, function (w) {
-      return String(w.charCodeAt(0) - 0x0660);
-    });
+    if (global.ArabicUtils && typeof global.ArabicUtils.toWesternDigits === 'function') {
+      return global.ArabicUtils.toWesternDigits(str);
+    }
+    return String(str)
+      .replace(/٫/g, '.')
+      .replace(/[٠-٩]/g, function (w) {
+        return String(w.charCodeAt(0) - 0x0660);
+      });
   }
 
   // Format clean math expression (No carets ^, clean superscripts, LTR math for secondary)
   function formatMathDisplay(text, isArabicNumerals) {
     if (text === null || text === undefined || text === '') return '';
-    let res = String(text);
-    if (!isArabicNumerals) {
-      if (global.ArabicUtils && typeof global.ArabicUtils.renderMathHtml === 'function') {
-        return global.ArabicUtils.renderMathHtml(res, true);
-      }
-      res = toWesternNumerals(res);
-      res = res.replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^(\d+)/g, '($1)');
-      return escapeHtml(res);
+    const res = String(text);
+    if (global.ArabicUtils && typeof global.ArabicUtils.renderMathHtml === 'function') {
+      return global.ArabicUtils.renderMathHtml(res, !isArabicNumerals);
     }
-    res = toEasternArabicNumerals(res);
-    // Clean any accidental carets
-    res = res.replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^(\d+)/g, '($1)');
-    return res;
+    if (!isArabicNumerals) {
+      let w = toWesternNumerals(res);
+      w = w.replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^(\d+)/g, '^($1)');
+      return escapeHtml(w);
+    }
+    let ar = res.replace(/\^([0-9٠-٩]+)/g, function (_, exp) {
+      return '^' + toEasternArabicNumerals(exp);
+    });
+    ar = toEasternArabicNumerals(ar);
+    const pows = [];
+    ar = ar.replace(/([^\s^]+)\s*\^\s*([٠-٩]+)/g, function (_, b, e) {
+      const ph = '___ARPOW_' + pows.length + '___';
+      pows.push('<span class="ar-pow"><span class="ar-base">' + escapeHtml(b) + '</span><sup class="ar-exp">' + escapeHtml(e) + '</sup></span>');
+      return ph;
+    });
+    ar = escapeHtml(ar);
+    pows.forEach(function (tag, idx) {
+      ar = ar.split('___ARPOW_' + idx + '___').join(tag);
+    });
+    return ar;
   }
 
   function escapeHtml(str) {
@@ -820,7 +840,7 @@
       font-family: 'Cambria Math', 'Times New Roman', serif;
       font-size: 1em;
     }
-    .sec-pow .sec-exp, .ar-pow .ar-exp {
+    .sec-pow .sec-exp {
       font-family: 'Cambria Math', 'Times New Roman', serif;
       font-size: 0.72em;
       font-weight: 700;
@@ -833,6 +853,35 @@
       font-family: 'Cambria Math', 'Times New Roman', serif;
       font-size: 0.72em;
       font-style: normal;
+      vertical-align: sub;
+      line-height: 0;
+    }
+    .ar-pow {
+      display: inline-flex;
+      flex-direction: row;
+      direction: rtl;
+      align-items: flex-start;
+      unicode-bidi: isolate;
+      vertical-align: baseline;
+      margin: 0 2px;
+      line-height: 1;
+    }
+    .ar-base {
+      display: inline-block;
+      font-size: 1em;
+      line-height: 1.15;
+    }
+    .ar-exp {
+      display: inline-block;
+      font-size: 0.65em;
+      font-weight: 800;
+      line-height: 1;
+      transform: translateY(-0.45em);
+      margin-right: 2px;
+      margin-left: 1px;
+    }
+    .ar-sub {
+      font-size: 0.72em;
       vertical-align: sub;
       line-height: 0;
     }
@@ -916,7 +965,7 @@
           <div style="font-size:0.86rem; color:var(--text-muted);">
             <strong>المصطلحات المحورية:</strong>
             ${(prep && prep.station1 && prep.station1.key_concepts && prep.station1.key_concepts.length)
-              ? prep.station1.key_concepts.join(' • ')
+              ? prep.station1.key_concepts.map(c => formatMathDisplay(c, isArabicNum)).join(' • ')
               : 'المصطلحات المعتمدة في كتاب الطالب'
             }
           </div>
@@ -1112,7 +1161,7 @@
                   <button type="button" class="solution-toggle-btn" onclick="toggleEssaySolution(${eIdx})">
                     <span>👁️ إظهار نموذج الحل والتفسير الرياضي</span>
                   </button>
-                  <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">درجة السؤال: ${numFmt(es.marks || 2)} درجات</span>
+                  <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">درجة السؤال: ${escapeHtml((global.ArabicUtils && typeof global.ArabicUtils.formatMark === 'function') ? global.ArabicUtils.formatMark(es.marks || 2, !isArabicNum) : (numFmt(es.marks || 2) + ' درجات'))}</span>
                 </div>
 
                 <div class="socratic-feedback-reveal" id="essay-sol-${eIdx}">
@@ -1215,8 +1264,12 @@
     const IS_ARABIC_NUM = ${isArabicNum};
 
     function numToAr(n) {
-      if (!IS_ARABIC_NUM) return String(n).replace(/[\\u0660-\\u0669]/g, w => String(w.charCodeAt(0) - 0x0660));
-      return String(n).replace(/[0-9]/g, w => String.fromCharCode(0x0660 + parseInt(w, 10)));
+      if (!IS_ARABIC_NUM) {
+        return String(n).replace(/٫/g, '.').replace(/[\\u0660-\\u0669]/g, w => String(w.charCodeAt(0) - 0x0660));
+      }
+      return String(n)
+        .replace(/(?<=[0-9\\u0660-\\u0669])\\.(?=[0-9\\u0660-\\u0669])/g, '٫')
+        .replace(/[0-9]/g, w => String.fromCharCode(0x0660 + parseInt(w, 10)));
     }
 
     function handleQuizAnswer(qIdx, optIdx) {
@@ -1364,8 +1417,10 @@
 
     const isArabicNum = isArabicStageLesson(lesson);
     const numFmt = (n) => isArabicNum ? toEasternArabicNumerals(n) : toWesternNumerals(n);
+    const isAssessment = !!(lesson.isAssessment || lesson.lessonType === 'mid-chapter-test' || lesson.lessonType === 'chapter-test' || /-(mid|test)$/.test(String(lesson.id || '')));
     const lessonTitle = numFmt(lesson.title || 'الدرس');
     const lessonNumber = numFmt(lesson.number || '1');
+    const modalSubTitle = isAssessment ? lessonTitle : `الدرس ${lessonNumber}: ${lessonTitle}`;
 
     const htmlContent = buildStandaloneLessonHtml(lesson);
     const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
@@ -1381,7 +1436,7 @@
             <span class="modal-icon-badge">🌐</span>
             <div>
               <h3 style="font-size:1.15rem; font-weight:800; color:#ffffff; margin:0;">مولد الصفحات التفاعلية المستقلة (HTML)</h3>
-              <p style="font-size:0.8rem; color:#93c5fd; margin-top:2px;">الدرس ${lessonNumber}: ${escapeHtml(lessonTitle)} • صفحة قائمة بذاتها تعمل دون إنترنت</p>
+              <p style="font-size:0.8rem; color:#93c5fd; margin-top:2px;">${escapeHtml(modalSubTitle)} • صفحة قائمة بذاتها تعمل دون إنترنت</p>
             </div>
           </div>
           <button type="button" class="modal-close-x" onclick="document.getElementById('interactive-html-modal').remove()">✕</button>

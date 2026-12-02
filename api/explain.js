@@ -228,21 +228,49 @@ module.exports = async function handler(req, res) {
           continue;
         }
 
+        function enforceStageNumerals(str, secMode) {
+          let s = String(str || '').trim();
+          if (!s) return '';
+          if (secMode) {
+            return s
+              .replace(/٫/g, '.')
+              .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660));
+          }
+          // Elementary / Middle: strip accidental LaTeX $ wrappers and enforce Eastern Arabic numerals
+          s = s
+            .replace(/\$\$([\s\S]+?)\$\$/g, '$1')
+            .replace(/\\\[([\s\S]+?)\\\]/g, '$1')
+            .replace(/\\\(([\s\S]+?)\\\)/g, '$1')
+            .replace(/(^|[^\\])\$([^$]+?)\$/g, '$1$2')
+            .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1/$2)')
+            .replace(/\\sqrt\{([^{}]+)\}/g, 'جذر($1)')
+            .replace(/\\times\b/g, '×')
+            .replace(/\\cdot\b/g, '×')
+            .replace(/\\div\b/g, '÷')
+            .replace(/\\pm\b/g, '±')
+            .replace(/\\le\b/g, '≤')
+            .replace(/\\ge\b/g, '≥')
+            .replace(/\\ne\b/g, '≠')
+            .replace(/\\approx\b/g, '≈');
+          s = s.replace(/(?<=[0-9\u0660-\u0669])\.(?=[0-9\u0660-\u0669])/g, '٫');
+          return s.replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d)));
+        }
+
         const normalized = {
-          title: String(parsed.title || topic).trim(),
-          summary: String(parsed.summary || '').trim(),
-          steps: Array.isArray(parsed.steps) ? parsed.steps.map(s => String(s || '').trim()).filter(Boolean) : [],
+          title: enforceStageNumerals(parsed.title || topic, isSecondary),
+          summary: enforceStageNumerals(parsed.summary || '', isSecondary),
+          steps: Array.isArray(parsed.steps) ? parsed.steps.map(s => enforceStageNumerals(s, isSecondary)).filter(Boolean) : [],
           workedExample: {
-            problem: String((parsed.workedExample && parsed.workedExample.problem) || '').trim(),
+            problem: enforceStageNumerals((parsed.workedExample && parsed.workedExample.problem) || '', isSecondary),
             steps: Array.isArray(parsed.workedExample && parsed.workedExample.steps)
-              ? parsed.workedExample.steps.map(s => String(s || '').trim()).filter(Boolean)
+              ? parsed.workedExample.steps.map(s => enforceStageNumerals(s, isSecondary)).filter(Boolean)
               : [],
-            finalAnswer: String((parsed.workedExample && parsed.workedExample.finalAnswer) || '').trim()
+            finalAnswer: enforceStageNumerals((parsed.workedExample && parsed.workedExample.finalAnswer) || '', isSecondary)
           },
-          commonMistake: String(parsed.commonMistake || '').trim(),
+          commonMistake: enforceStageNumerals(parsed.commonMistake || '', isSecondary),
           quickCheck: {
-            question: String((parsed.quickCheck && parsed.quickCheck.question) || '').trim(),
-            answer: String((parsed.quickCheck && parsed.quickCheck.answer) || '').trim()
+            question: enforceStageNumerals((parsed.quickCheck && parsed.quickCheck.question) || '', isSecondary),
+            answer: enforceStageNumerals((parsed.quickCheck && parsed.quickCheck.answer) || '', isSecondary)
           }
         };
 

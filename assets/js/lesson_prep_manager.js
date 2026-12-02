@@ -43,7 +43,7 @@
   function fmt(s, mode) {
     if (s === undefined || s === null) return '';
     const utils = getUtils();
-    const isSec = mode === 'secondary' || (typeof s === 'string' && (s.indexOf('sec-math') !== -1 || s.indexOf('ltr-math') !== -1 || s.indexOf('sec-pow') !== -1));
+    const isSec = mode === 'secondary';
     if (isSec) {
       if (utils.renderMathHtml) return utils.renderMathHtml(s, true);
       return utils.toWesternDigits ? utils.toWesternDigits(s) : String(s);
@@ -295,7 +295,15 @@
   function buildFullPreparation(lesson, opts) {
     const mode = isSecLesson(lesson) ? 'secondary' : true;
     const isSec = mode === 'secondary';
-    const isG6 = !lesson.id || !lesson.id.startsWith('g1m');
+    const lid = String((lesson && lesson.id) || '').toLowerCase();
+    const gid = String((lesson && lesson.gradeId) || '').toLowerCase();
+    const defaultGrade = lid.startsWith('g3s') || gid === 'g3s' ? 'الصف الثالث الثانوي'
+      : (lid.startsWith('g2s') || gid === 'g2s' ? 'الصف الثاني الثانوي'
+      : (isSec ? 'الصف الأول الثانوي'
+      : (lid.startsWith('g3m') || gid === 'g3m' ? 'الصف الثالث المتوسط'
+      : (lid.startsWith('g1m') || gid === 'g1m' ? 'الصف الأول المتوسط' : 'الصف السادس الابتدائي'))));
+    const defaultStage = isSec ? 'المرحلة الثانوية'
+      : ((lid.startsWith('g1m') || lid.startsWith('g2m') || lid.startsWith('g3m') || gid === 'g1m' || gid === 'g2m' || gid === 'g3m') ? 'المرحلة المتوسطة' : 'المرحلة الابتدائية');
     const n = function (v) { return dNum(v, mode); };
     const options = Object.assign({
       duration: 45,
@@ -314,8 +322,8 @@
     const timeClosure = duration - (timeHook + timeStrategies + timeTeach + timeAssess);
 
     const title = lesson.title || 'الدرس';
-    const grade = lesson.grade || (isSec ? 'الصف الأول الثانوي' : (isG6 ? 'الصف السادس الابتدائي' : 'الصف الأول المتوسط'));
-    const stage = lesson.stage || (isSec ? 'المرحلة الثانوية' : (isG6 ? 'المرحلة الابتدائية' : 'المرحلة المتوسطة'));
+    const grade = lesson.grade || defaultGrade;
+    const stage = lesson.stage || defaultStage;
     const term = lesson.term || 'الفصل الدراسي الأول';
     const chapter = lesson.chapter || 'الفصل الدراسي';
     const pages = lesson.pages || 'الكتاب المدرسي';
@@ -496,15 +504,15 @@
                   <div class="prep-header-author">إعداد خبير الرياضيات: <strong>أ. محمد عبدالله جمعة</strong></div>
                 </td>
                 <td style="width:28%; text-align:left;" dir="ltr">
-                  <div><strong>الصف:</strong> ${esc(m.grade)}</div>
-                  <div><strong>الفصل:</strong> ${esc(m.term)}</div>
+                  <div><strong>الصف:</strong> ${esc(dNum(m.grade, isG6))}</div>
+                  <div><strong>الفصل:</strong> ${esc(dNum(m.term, isG6))}</div>
                   <div><strong>مدة الحصة:</strong> ${fmt(m.durationMinutes, isG6)} دقيقة</div>
                 </td>
               </tr>
             </table>
 
             <div class="prep-lesson-banner-strip">
-              <div class="banner-col"><strong>عنوان الدرس:</strong> ${esc(m.lessonTitle)}</div>
+              <div class="banner-col"><strong>عنوان الدرس:</strong> ${esc(dNum(m.lessonTitle, isG6))}</div>
               <div class="banner-col"><strong>الفصل:</strong> ${fmt(m.chapter, isG6)}</div>
               <div class="banner-col"><strong>صفحات الكتاب:</strong> ${fmt(m.pages, isG6)}</div>
               <div class="banner-col"><strong>التوزيع الزمني:</strong> ${dNum('٥ + ١٠ + ١٥ + ١٠ + ٥', isG6)} = <strong>${fmt(m.durationMinutes, isG6)} دقيقة</strong></div>
@@ -898,7 +906,7 @@
 
       const utils = getUtils();
       if (utils.showToast) {
-        utils.showToast('✓ تم توليد التحضير الميداني بنجاح وفق المعايير المختارة!', 'success');
+        utils.showToast('✓ تم توليد التحضير الميداني بنجاح وفق المعايير المختارة!', 'success', isSecLesson(lesson));
       }
 
       if (global.Platform && global.Platform.renderCurrentView) {
@@ -966,8 +974,8 @@
                 <div style="font-weight:bold; margin-top:4px;">إعداد خبير الرياضيات: أ. محمد عبدالله جمعة</div>
               </td>
               <td style="width:30%; text-align:left;" dir="ltr">
-                <div><strong>الصف:</strong> ${esc(m.grade)}</div>
-                <div><strong>الفصل:</strong> ${esc(m.term)}</div>
+                <div><strong>الصف:</strong> ${esc(dNum(m.grade, isG6))}</div>
+                <div><strong>الفصل:</strong> ${esc(dNum(m.term, isG6))}</div>
                 <div><strong>مدة الحصة:</strong> ${fmt(m.durationMinutes, isG6)} دقيقة</div>
               </td>
             </tr>
@@ -975,7 +983,7 @@
 
           <table>
             <tr class="sub-header-cell">
-              <td><strong>عنوان الدرس:</strong> ${esc(m.lessonTitle)}</td>
+              <td><strong>عنوان الدرس:</strong> ${esc(dNum(m.lessonTitle, isG6))}</td>
               <td><strong>الباب / الفصل:</strong> ${fmt(m.chapter, isG6)}</td>
               <td><strong>صفحات الكتاب:</strong> ${fmt(m.pages, isG6)}</td>
             </tr>
@@ -1123,16 +1131,16 @@
         navigator.clipboard.write([item]).then(() => {
           const utils = getUtils();
           if (utils.showToast) {
-            utils.showToast('✓ تم نسخ التحضير الميداني بالكامل كجدول رسمي منسق وجاهز للصق في Word!', 'success');
+            utils.showToast('✓ تم نسخ التحضير الميداني بالكامل كجدول رسمي منسق وجاهز للصق في Word!', 'success', isG6 === 'secondary');
           }
-        }).catch(() => fallbackClipboardCopy(htmlContent));
+        }).catch(() => fallbackClipboardCopy(htmlContent, isG6 === 'secondary'));
       } else {
-        fallbackClipboardCopy(htmlContent);
+        fallbackClipboardCopy(htmlContent, isG6 === 'secondary');
       }
     }
   };
 
-  function fallbackClipboardCopy(html) {
+  function fallbackClipboardCopy(html, isSec) {
     const ta = document.createElement('div');
     ta.innerHTML = html;
     ta.style.position = 'fixed';
@@ -1148,7 +1156,7 @@
 
     const utils = getUtils();
     if (utils.showToast) {
-      utils.showToast('✓ تم نسخ التحضير الميداني كجدول رسمي جاهز للصق في Word!', 'success');
+      utils.showToast('✓ تم نسخ التحضير الميداني كجدول رسمي جاهز للصق في Word!', 'success', !!isSec);
     }
   }
 

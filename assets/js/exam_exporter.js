@@ -84,7 +84,11 @@
     const questions = examData.questions || [];
     const options = examData.options || {};
 
-    const isSec = !!(examData.isSecondary || (utils && utils.isSecondaryStage && utils.isSecondaryStage(header)) || (questions[0] && (questions[0].gradeId === 'g1s' || questions[0].gradeId === 'g2s' || questions[0].gradeId === 'g3s')));
+    const isSec = typeof examData.isSecondary === 'boolean'
+      ? examData.isSecondary
+      : (examData.bookId
+        ? !!(utils && utils.isSecondaryStage && utils.isSecondaryStage(examData.bookId))
+        : !!((utils && utils.isSecondaryStage && utils.isSecondaryStage(header)) || (questions[0] && utils && utils.isSecondaryStage && utils.isSecondaryStage(questions[0]))));
     const dNum = function (v) {
       const s = v === null || v === undefined ? '' : String(v);
       return isSec ? (utils && utils.toWesternDigits ? utils.toWesternDigits(s) : s) : (utils ? utils.toEasternDigits(s) : s);
@@ -602,21 +606,19 @@
     const utils = getUtils();
     const o = Object.assign({ sizePt: 14, bold: false, color: '0F172A', sup: false, isSecondary: false, ltr: false }, opts || {});
     let textStr = String(text || '');
-    // Convert $...$ LaTeX blocks (3S calculus/logs/trig/conics) cleanly to Unicode math wrapped in LTR spans before DOCX XML run building
+    // Convert $...$ LaTeX blocks (3S calculus/logs/trig/conics) cleanly to Unicode math before DOCX XML run building
     if (utils && utils.latexToReadableUnicode && (textStr.indexOf('$') !== -1 || textStr.indexOf('\\(') !== -1 || textStr.indexOf('\\[') !== -1)) {
+      const fmtWordTex = function (tex) {
+        const u = utils.latexToReadableUnicode(tex);
+        return o.isSecondary
+          ? ('<span class="sec-math ltr-math" dir="ltr">' + u + '</span>')
+          : utils.toEasternDigits(u);
+      };
       textStr = textStr
-        .replace(/\$\$([\s\S]+?)\$\$/g, function (_, tex) {
-          return '<span class="sec-math ltr-math" dir="ltr">' + utils.latexToReadableUnicode(tex) + '</span>';
-        })
-        .replace(/\\\[([\s\S]+?)\\\]/g, function (_, tex) {
-          return '<span class="sec-math ltr-math" dir="ltr">' + utils.latexToReadableUnicode(tex) + '</span>';
-        })
-        .replace(/\\\(([\s\S]+?)\\\)/g, function (_, tex) {
-          return '<span class="sec-math ltr-math" dir="ltr">' + utils.latexToReadableUnicode(tex) + '</span>';
-        })
-        .replace(/(^|[^\\])\$([^\$]+?)\$/g, function (_, pre, tex) {
-          return pre + '<span class="sec-math ltr-math" dir="ltr">' + utils.latexToReadableUnicode(tex) + '</span>';
-        });
+        .replace(/\$\$([\s\S]+?)\$\$/g, function (_, tex) { return fmtWordTex(tex); })
+        .replace(/\\\[([\s\S]+?)\\\]/g, function (_, tex) { return fmtWordTex(tex); })
+        .replace(/\\\(([\s\S]+?)\\\)/g, function (_, tex) { return fmtWordTex(tex); })
+        .replace(/(^|[^\\])\$([^\$]+?)\$/g, function (_, pre, tex) { return pre + fmtWordTex(tex); });
     }
     // Normalize LaTeX / legacy / bracket matrices cleanly before Word XML run serialization
     // so formatMathExponents never injects KaTeX HTML/MathML into DOCX XML runs
@@ -976,7 +978,11 @@
     const header = examData.header || {};
     const questions = examData.questions || [];
     const options = examData.options || {};
-    const isSec = !!(examData.isSecondary || (utils && utils.isSecondaryStage && utils.isSecondaryStage(header)) || (questions[0] && (questions[0].gradeId === 'g1s' || questions[0].gradeId === 'g2s' || questions[0].gradeId === 'g3s')));
+    const isSec = typeof examData.isSecondary === 'boolean'
+      ? examData.isSecondary
+      : (examData.bookId
+        ? !!(utils && utils.isSecondaryStage && utils.isSecondaryStage(examData.bookId))
+        : !!((utils && utils.isSecondaryStage && utils.isSecondaryStage(header)) || (questions[0] && utils && utils.isSecondaryStage && utils.isSecondaryStage(questions[0]))));
     const choiceLetters = (isSec && utils && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : WORD_CHOICE_LETTERS;
     const totalMarks = computeTotalMarks(questions);
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
@@ -1184,7 +1190,7 @@
           const tfHdr =
             '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
             wCell(
-              wPara(wRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
+              wPara(secRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
               tfWidths[0] + tfWidths[1] + tfWidths[2],
               { gridSpan: 3, fill: 'F2F2F2' }
             ) +
@@ -1476,15 +1482,18 @@
 
   async function exportDocx(examData) {
     const utils = getUtils();
+    const isSec = typeof examData.isSecondary === 'boolean'
+      ? examData.isSecondary
+      : (examData.bookId ? !!(utils && utils.isSecondaryStage && utils.isSecondaryStage(examData.bookId)) : false);
     if (!examData.questions || !examData.questions.length) {
-      utils.showToast('يرجى إضافة سؤال واحد على الأقل قبل التصدير.', 'warning');
+      utils.showToast('يرجى إضافة سؤال واحد على الأقل قبل التصدير.', 'warning', isSec);
       return;
     }
     const baseName = defaultExportBaseName(examData);
 
     if (await isServerAvailable()) {
       try {
-        utils.showToast('جاري توليد ملف Word (.docx) بالصياغة المدرسية الرسمية...', 'info');
+        utils.showToast('جاري توليد ملف Word (.docx) بالصياغة المدرسية الرسمية...', 'info', isSec);
         const res = await fetch('/api/export/docx', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1493,7 +1502,7 @@
         if (res.ok) {
           const blob = await res.blob();
           triggerDownload(blob, baseName + '.docx');
-          utils.showToast('✓ تم تنزيل ملف Word (.docx) جاهز للتعديل!', 'success');
+          utils.showToast('✓ تم تنزيل ملف Word (.docx) جاهز للتعديل!', 'success', isSec);
           return;
         }
       } catch (e) {
@@ -1507,20 +1516,23 @@
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     });
     triggerDownload(blob, baseName + '.docx');
-    utils.showToast('✓ تم إنشاء وتنزيل ملف Word (.docx) محلياً!', 'success');
+    utils.showToast('✓ تم إنشاء وتنزيل ملف Word (.docx) محلياً!', 'success', isSec);
   }
 
   async function exportPdf(examData) {
     const utils = getUtils();
+    const isSec = typeof examData.isSecondary === 'boolean'
+      ? examData.isSecondary
+      : (examData.bookId ? !!(utils && utils.isSecondaryStage && utils.isSecondaryStage(examData.bookId)) : false);
     if (!examData.questions || !examData.questions.length) {
-      utils.showToast('يرجى إضافة سؤال واحد على الأقل قبل التصدير.', 'warning');
+      utils.showToast('يرجى إضافة سؤال واحد على الأقل قبل التصدير.', 'warning', isSec);
       return;
     }
     const baseName = defaultExportBaseName(examData);
 
     if (await isServerAvailable()) {
       try {
-        utils.showToast('جاري توليد ملف PDF للطباعة بجودة A4...', 'info');
+        utils.showToast('جاري توليد ملف PDF للطباعة بجودة A4...', 'info', isSec);
         const res = await fetch('/api/export/pdf', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1529,7 +1541,7 @@
         if (res.ok) {
           const blob = await res.blob();
           triggerDownload(blob, baseName + '.pdf');
-          utils.showToast('✓ تم تنزيل ملف PDF جاهز للطباعة!', 'success');
+          utils.showToast('✓ تم تنزيل ملف PDF جاهز للطباعة!', 'success', isSec);
           return;
         }
       } catch (e) {
@@ -1546,9 +1558,9 @@
       win.document.close();
       win.focus();
       setTimeout(function () { win.print(); }, 450);
-      utils.showToast('تم فتح نافذة الطباعة؛ اختر «حفظ بتنسيق PDF».', 'info');
+      utils.showToast('تم فتح نافذة الطباعة؛ اختر «حفظ بتنسيق PDF».', 'info', isSec);
     } else {
-      utils.showToast('يرجى السماح بالنوافذ المنبثقة أو تشغيل الخادم للتصدير المباشر.', 'warning');
+      utils.showToast('يرجى السماح بالنوافذ المنبثقة أو تشغيل الخادم للتصدير المباشر.', 'warning', isSec);
     }
   }
 

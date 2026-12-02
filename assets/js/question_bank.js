@@ -469,7 +469,7 @@
                   '<strong>الإجابة الصحيحة:</strong> ' + (q.is_true ? 'صواب (✓)' : 'خطأ (✗)') +
                   (q.explanation ? '<br><strong>التفسير:</strong> ' + utils.renderMathHtml(q.explanation, isSec) : '');
               } else {
-                bodyHtml = '<div class="qb-essay-hint">✍️ مسألة تطبيقية مفتوحة (' + (isSec ? (q.lines || 3) : utils.toEasternDigits(q.lines || 3)) + ' أسطر للإجابة)</div>';
+                bodyHtml = '<div class="qb-essay-hint">✍️ مسألة تطبيقية مفتوحة (' + dNum(q.lines || 3) + ' أسطر للإجابة)</div>';
                 answerDetailHtml = '<strong>الحل النموذجي:</strong> ' + utils.renderMathHtml(q.ans || '', isSec);
               }
 
@@ -599,6 +599,9 @@
     state.page = 1;
     state.selectedUids.clear();
     saveBankState();
+    if (global.ExamBuilder && typeof global.ExamBuilder.updateBadge === 'function') {
+      global.ExamBuilder.updateBadge();
+    }
     render();
   }
 
@@ -691,12 +694,12 @@
 
   function copySelectedToWord() {
     const selected = getSelectedQuestionObjects();
+    const isSec = isSecondaryBook();
     if (!selected.length) {
-      getUtils().showToast('يرجى تحديد سؤال واحد على الأقل للنسخ إلى Word.', 'warning');
+      getUtils().showToast('يرجى تحديد سؤال واحد على الأقل للنسخ إلى Word.', 'warning', isSec);
       return;
     }
     const approved = isUserApproved();
-    const isSec = isSecondaryBook();
     if (!approved) {
       const counts = { mcq: 0, tf: 0, essay: 0 };
       const safeList = [];
@@ -732,7 +735,7 @@
     if (!q || !global.ExamBuilder) return;
     if (global.ExamBuilder.hasQuestion(uid)) {
       global.ExamBuilder.removeQuestion(uid);
-      getUtils().showToast('تمت إزالة السؤال من منشئ الاختبارات.', 'info');
+      getUtils().showToast('تمت إزالة السؤال من منشئ الاختبارات.', 'info', isSecondaryBook());
     } else {
       global.ExamBuilder.addQuestion(q);
     }
@@ -742,7 +745,7 @@
   function addSelectedToExam() {
     const selected = getSelectedQuestionObjects();
     if (!selected.length) {
-      getUtils().showToast('يرجى تحديد سؤال واحد على الأقل لإضافته للاختبار.', 'warning');
+      getUtils().showToast('يرجى تحديد سؤال واحد على الأقل لإضافته للاختبار.', 'warning', isSecondaryBook());
       return;
     }
     if (global.ExamBuilder) {

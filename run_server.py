@@ -33,6 +33,7 @@ _TRANS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 _EASTERN_TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
 CHOICE_LETTERS = ["أ", "ب", "ج", "د"]
 WORD_CHOICE_LETTERS = ["أ", "ب", "جـ", "د"]
+SECONDARY_CHOICE_LETTERS = ["A", "B", "C", "D"]
 
 
 def to_eastern(val):
@@ -41,6 +42,50 @@ def to_eastern(val):
     text = str(val)
     text = re.sub(r"(?<=[0-9٠-٩])\.(?=[0-9٠-٩])", "٫", text)
     return text.translate(_TRANS)
+
+
+def to_western(val):
+    if val is None:
+        return ""
+    return str(val).translate(_EASTERN_TO_ASCII)
+
+
+def format_stage_digits(val, is_sec=False):
+    return to_western(val) if is_sec else to_eastern(val)
+
+
+def is_secondary_payload(payload):
+    if not isinstance(payload, dict):
+        return False
+    if isinstance(payload.get("isSecondary"), bool):
+        return payload["isSecondary"]
+    opts = payload.get("options") or {}
+    if isinstance(opts.get("isSecondary"), bool):
+        return opts["isSecondary"]
+
+    book_id = str(payload.get("bookId") or "").strip().lower()
+    if book_id in ("g1s", "g2s", "g3s"):
+        return True
+    if book_id in ("g6", "g1m", "g2m", "g3m"):
+        return False
+
+    header = payload.get("header") or {}
+    stage_grade = f"{header.get('stage', '')} {header.get('grade', '')}"
+    if "ثانوي" in stage_grade:
+        return True
+    if any(k in stage_grade for k in ("متوسط", "ابتدائي", "السادس")):
+        return False
+
+    questions = payload.get("questions") or []
+    for q in questions:
+        if not isinstance(q, dict):
+            continue
+        qb = str(q.get("bookId") or q.get("gradeId") or "").strip().lower()
+        if qb in ("g1s", "g2s", "g3s") or q.get("stageId") == "secondary":
+            return True
+        if qb in ("g6", "g1m", "g2m", "g3m"):
+            return False
+    return False
 
 
 def to_number(val, default=1.0):
@@ -55,21 +100,21 @@ def to_number(val, default=1.0):
         return float(default)
 
 
-def format_num_clean(val):
+def format_num_clean(val, is_sec=False):
     num = round(to_number(val, 0.0), 2)
     if abs(num - round(num)) < 1e-6:
-        return to_eastern(str(int(round(num))))
+        return format_stage_digits(str(int(round(num))), is_sec=is_sec)
     s = f"{num:.2f}".rstrip("0").rstrip(".")
-    return to_eastern(s)
+    return format_stage_digits(s, is_sec=is_sec)
 
 
-def format_mark_phrase(val):
+def format_mark_phrase(val, is_sec=False):
     num = round(to_number(val, 1.0), 2)
     if abs(num - 1.0) < 1e-6:
-        return "١ درجة"
+        return "1 درجة" if is_sec else "١ درجة"
     if abs(num - 2.0) < 1e-6:
         return "درجتان"
-    num_str = format_num_clean(num)
+    num_str = format_num_clean(num, is_sec=is_sec)
     if 3 <= num <= 10 and abs(num - round(num)) < 1e-6:
         return f"{num_str} درجات"
     return f"{num_str} درجة"
@@ -189,27 +234,120 @@ def get_image_data_uri(rel_or_data_url):
     return f"data:{mime};base64,{base64.b64encode(raw_bytes).decode('ascii')}"
 
 
-def _esc_html(s):
-    if not s:
+def _esc_plain(s, is_sec=False):
+    if s is None or s == "":
         return ""
-    text = str(s)
-    powers = []
-    def _save_pow(m):
-        ph = f"___ARPOW_{len(powers)}___"
-        powers.append((to_eastern(m.group(1)), to_eastern(m.group(2))))
-        return ph
-    text = re.sub(r'<span class="ar-pow"><span class="ar-base">([\s\S]*?)</span><sup class="ar-exp">([\s\S]*?)</sup></span>', _save_pow, text)
-    text = to_eastern(text)
-    text = (
+    text = format_stage_digits(str(s), is_sec=is_sec)
+    return (
         text.replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
         .replace('"', "&quot;")
         .replace("'", "&#39;")
     )
-    for i, (base, exp) in enumerate(powers):
-        ph = f"___ARPOW_{i}___"
-        text = text.replace(ph, f'<span class="ar-pow"><span class="ar-base">{base}</span><sup class="ar-exp">{exp}</sup></span>')
+
+
+def _esc_html(s, is_sec=False):
+    if not s:
+        return ""
+    text = str(s)
+    saved = []
+
+    def _idx_token(idx):
+        # Use letters only so numeral translation never mutates placeholders
+        chars = []
+        n = idx
+        for _ in range(4):
+            chars.append(chr(65 + (n % 26)))
+            n //= 26
+        return "".join(reversed(chars))
+
+    def _keep(rendered):
+        tok = _idx_token(len(saved))
+        ph = f"___STAGEMARKER_{tok}___"
+        saved.append((ph, rendered))
+        return ph
+
+    # 1) Fractional spans
+    text = re.sub(
+        r'<span class="ar-frac"><span class="ar-frac-num">([\s\S]*?)</span><span class="ar-frac-den">([\s\S]*?)</span></span>',
+        lambda m: _keep(
+            f'<span class="sec-math" dir="ltr">({_esc_plain(m.group(1), True)})/({_esc_plain(m.group(2), True)})</span>'
+            if is_sec
+            else f'<span class="ar-frac"><span class="ar-frac-num">{_esc_plain(m.group(1), False)}</span><span class="ar-frac-den">{_esc_plain(m.group(2), False)}</span></span>'
+        ),
+        text,
+    )
+
+    # 2) Arabic powers
+    text = re.sub(
+        r'<span class="ar-pow"><span class="ar-base">([\s\S]*?)</span><sup class="ar-exp">([\s\S]*?)</sup></span>',
+        lambda m: _keep(
+            f'<span class="sec-pow">{_esc_plain(m.group(1), True)}<sup>{_esc_plain(m.group(2), True)}</sup></span>'
+            if is_sec
+            else f'<span class="ar-pow"><span class="ar-base">{_esc_plain(m.group(1), False)}</span><sup class="ar-exp">{_esc_plain(m.group(2), False)}</sup></span>'
+        ),
+        text,
+    )
+
+    # 3) Secondary powers
+    text = re.sub(
+        r'<span class="sec-pow"[^>]*>([\s\S]*?)<sup[^>]*>([\s\S]*?)</sup></span>',
+        lambda m: _keep(
+            f'<span class="sec-pow">{_esc_plain(m.group(1), True)}<sup>{_esc_plain(m.group(2), True)}</sup></span>'
+            if is_sec
+            else f'<span class="ar-pow"><span class="ar-base">{_esc_plain(m.group(1), False)}</span><sup class="ar-exp">{_esc_plain(m.group(2), False)}</sup></span>'
+        ),
+        text,
+    )
+
+    # 4) Subscripts
+    text = re.sub(
+        r'<span class="(ar-sub|sec-sub)"[^>]*>([\s\S]*?)</span>',
+        lambda m: _keep(
+            f'<span class="sec-sub">{_esc_plain(m.group(2), True)}</span>'
+            if is_sec
+            else f'<span class="ar-sub">{_esc_plain(m.group(2), False)}</span>'
+        ),
+        text,
+    )
+
+    # 5) Standalone <sup> / <sub>
+    text = re.sub(
+        r'<sup[^>]*>([\s\S]*?)</sup>',
+        lambda m: _keep(f'<sup>{_esc_plain(m.group(1), is_sec)}</sup>'),
+        text,
+    )
+    text = re.sub(
+        r'<sub[^>]*>([\s\S]*?)</sub>',
+        lambda m: _keep(f'<sub>{_esc_plain(m.group(1), is_sec)}</sub>'),
+        text,
+    )
+
+    # 6) Secondary LTR math wrappers (preserve on secondary, unwrap on elementary/middle)
+    def _restore_inner(raw_inner):
+        esc_in = _esc_plain(raw_inner, is_sec=is_sec)
+        for ph, val in saved:
+            esc_in = esc_in.replace(ph, val)
+        return esc_in
+
+    text = re.sub(
+        r'<span class="(sec-math|ltr-math)"[^>]*>([\s\S]*?)</span>',
+        lambda m: _keep(
+            f'<span class="{m.group(1)}" dir="ltr">{_restore_inner(m.group(2))}</span>'
+            if is_sec
+            else _restore_inner(m.group(2))
+        ),
+        text,
+    )
+
+    text = _esc_plain(text, is_sec=is_sec)
+    for _ in range(3):
+        prev = text
+        for ph, val in saved:
+            text = text.replace(ph, val)
+        if text == prev:
+            break
     return text
 
 
@@ -266,6 +404,8 @@ def build_docx_bytes(payload):
     include_logo = bool(header.get("includeLogo", True))
     include_answer_key = bool(options.get("includeAnswerKey", True))
     group_by_type = bool(options.get("groupByType", True))
+    is_sec = is_secondary_payload(payload)
+    choices = SECONDARY_CHOICE_LETTERS if is_sec else WORD_CHOICE_LETTERS
 
     doc = Document()
 
@@ -325,8 +465,8 @@ def build_docx_bytes(payload):
         if ppr.find(qn("w:bidi")) is None:
             ppr.append(OxmlElement("w:bidi"))
 
-    def _create_single_run(p, text_str, size_val, bold_val, is_sup=False, color_val=None, font_val="Traditional Arabic"):
-        clean = to_eastern(text_str)
+    def _create_single_run(p, text_str, size_val, bold_val, is_sup=False, is_sub=False, color_val=None, font_val="Traditional Arabic", is_ltr=False):
+        clean = format_stage_digits(text_str, is_sec=is_sec)
         run = p.add_run(clean)
         run.bold = bold_val
         run.font.name = font_val
@@ -335,6 +475,8 @@ def build_docx_bytes(payload):
             run.font.color.rgb = color_val
         if is_sup:
             run.font.superscript = True
+        elif is_sub:
+            run.font.subscript = True
         rpr = run._r.get_or_add_rPr()
         rfonts = rpr.find(qn("w:rFonts"))
         if rfonts is None:
@@ -343,7 +485,7 @@ def build_docx_bytes(payload):
         rfonts.set(qn("w:ascii"), font_val)
         rfonts.set(qn("w:hAnsi"), font_val)
         rfonts.set(qn("w:cs"), font_val)
-        if rpr.find(qn("w:rtl")) is None:
+        if not is_ltr and rpr.find(qn("w:rtl")) is None:
             rpr.append(OxmlElement("w:rtl"))
         sz_val = str(int(round(size_val * 2)))
         for tag in ("w:sz", "w:szCs"):
@@ -352,41 +494,88 @@ def build_docx_bytes(payload):
                 el = OxmlElement(tag)
                 rpr.append(el)
             el.set(qn("w:val"), sz_val)
-        if is_sup:
+        if is_sup or is_sub:
             vert = rpr.find(qn("w:vertAlign"))
             if vert is None:
                 vert = OxmlElement("w:vertAlign")
                 rpr.append(vert)
-            vert.set(qn("w:val"), "superscript")
+            vert.set(qn("w:val"), "superscript" if is_sup else "subscript")
         if bold_val:
             for tag in ("w:b", "w:bCs"):
                 if rpr.find(qn(tag)) is None:
                     rpr.append(OxmlElement(tag))
         return run
 
-    def add_ar_run(p, text, size=13, bold=False, color=None, font_name="Traditional Arabic"):
+    def add_ar_run(p, text, size=13, bold=False, color=None, font_name="Traditional Arabic", is_ltr=False):
         if not text:
             return None
         text_str = str(text)
-        if '<span class="ar-pow">' not in text_str:
-            return _create_single_run(p, text_str, size, bold, False, color, font_name)
+        # Convert .ar-frac spans into parenthesized fraction text before parsing scripts
+        text_str = re.sub(
+            r'<span class="ar-frac"><span class="ar-frac-num">([\s\S]*?)</span><span class="ar-frac-den">([\s\S]*?)</span></span>',
+            lambda fm: f'({fm.group(1)})/({fm.group(2)})',
+            text_str,
+        )
 
-        pat = re.compile(r'<span class="ar-pow"><span class="ar-base">([\s\S]*?)</span><sup class="ar-exp">([\s\S]*?)</sup></span>')
+        # If secondary LTR math wrapper is present, split and emit math inner spans in LTR Times New Roman
+        math_wrap_pat = re.compile(r'<span class="(sec-math|ltr-math)"[^>]*>([\s\S]*?)</span>')
+        if math_wrap_pat.search(text_str):
+            last_end = 0
+            last_run = None
+            for wm in math_wrap_pat.finditer(text_str):
+                if wm.start() > last_end:
+                    seg = text_str[last_end:wm.start()]
+                    if seg:
+                        last_run = add_ar_run(p, seg, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr)
+                inner_math = wm.group(2)
+                if is_sec:
+                    last_run = add_ar_run(p, inner_math, size=max(10.5, size - 1), bold=bold, color=color, font_name="Times New Roman", is_ltr=True)
+                else:
+                    last_run = add_ar_run(p, inner_math, size=size, bold=bold, color=color, font_name=font_name, is_ltr=False)
+                last_end = wm.end()
+            if last_end < len(text_str):
+                seg = text_str[last_end:]
+                if seg:
+                    last_run = add_ar_run(p, seg, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr)
+            return last_run
+
+        script_pat = re.compile(
+            r'<span class="ar-pow"><span class="ar-base">([\s\S]*?)</span><sup class="ar-exp">([\s\S]*?)</sup></span>'
+            r'|<span class="sec-pow"[^>]*>([\s\S]*?)<sup[^>]*>([\s\S]*?)</sup></span>'
+            r'|<span class="(ar-sub|sec-sub)"[^>]*>([\s\S]*?)</span>'
+            r'|<sup[^>]*>([\s\S]*?)</sup>'
+            r'|<sub[^>]*>([\s\S]*?)</sub>'
+        )
+        if not script_pat.search(text_str):
+            cleaned_plain = re.sub(r'<[^>]+>', '', text_str)
+            if not cleaned_plain:
+                return None
+            return _create_single_run(p, cleaned_plain, size, bold, False, False, color, font_name, is_ltr=is_ltr)
+
         last_end = 0
         last_run = None
-        for m in pat.finditer(text_str):
+        for m in script_pat.finditer(text_str):
             if m.start() > last_end:
-                seg = text_str[last_end:m.start()]
+                seg = re.sub(r'<[^>]+>', '', text_str[last_end:m.start()])
                 if seg:
-                    last_run = _create_single_run(p, seg, size, bold, False, color, font_name)
-            base_part, exp_part = m.group(1), m.group(2)
-            _create_single_run(p, base_part, size, bold, False, color, font_name)
-            last_run = _create_single_run(p, exp_part, max(6.5, round(size * 0.62)), bold, True, color, font_name)
+                    last_run = _create_single_run(p, seg, size, bold, False, False, color, font_name, is_ltr=is_ltr)
+            if m.group(1) is not None:
+                _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(1)), size, bold, False, False, color, font_name, is_ltr=is_ltr)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(2)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr)
+            elif m.group(3) is not None:
+                _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(3)), size, bold, False, False, color, font_name, is_ltr=is_ltr)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(4)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr)
+            elif m.group(6) is not None:
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(6)), max(6.5, round(size * 0.62)), bold, False, True, color, font_name, is_ltr=is_ltr)
+            elif m.group(7) is not None:
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(7)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr)
+            elif m.group(8) is not None:
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(8)), max(6.5, round(size * 0.62)), bold, False, True, color, font_name, is_ltr=is_ltr)
             last_end = m.end()
         if last_end < len(text_str):
-            seg = text_str[last_end:]
+            seg = re.sub(r'<[^>]+>', '', text_str[last_end:])
             if seg:
-                last_run = _create_single_run(p, seg, size, bold, False, color, font_name)
+                last_run = _create_single_run(p, seg, size, bold, False, False, color, font_name, is_ltr=is_ltr)
         return last_run
 
     def set_table_rtl(tbl, borders=True, border_color="000000", col_widths_cm=None, outer_sz="6", inner_sz="4"):
@@ -533,7 +722,7 @@ def build_docx_bytes(payload):
             tr_pr.append(OxmlElement("w:cantSplit"))
 
     total_marks = sum(to_number(q.get("marks", 1), 1.0) for q in questions)
-    total_marks_str = format_num_clean(total_marks)
+    total_marks_str = format_num_clean(total_marks, is_sec=is_sec)
 
     BLACK = RGBColor(0x00, 0x00, 0x00)
     NAVY = RGBColor(0x1E, 0x3A, 0x8A)
@@ -594,7 +783,9 @@ def build_docx_bytes(payload):
     add_ar_run(p_m_sub1, f"المادة: {header.get('subject', 'الرياضيات')}  |  الصف: {header.get('grade', '')}  |  الفصل: {header.get('term', 'الأول')}", size=11, bold=True, color=DARK)
     p_m_sub2 = c_mid.add_paragraph()
     set_p_rtl(p_m_sub2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.08)
-    add_ar_run(p_m_sub2, f"العام الدراسي: {header.get('year', '١٤٤٨ هـ')}  |  الزمن: {header.get('duration', '٤٥ دقيقة')}", size=11, bold=False, color=MUTED)
+    default_year = "1448 هـ" if is_sec else "١٤٤٨ هـ"
+    default_duration = "45 دقيقة" if is_sec else "٤٥ دقيقة"
+    add_ar_run(p_m_sub2, f"العام الدراسي: {header.get('year') or default_year}  |  الزمن: {header.get('duration') or default_duration}", size=11, bold=False, color=MUTED)
 
     # Left cell (index 2 in RTL bidiVisual): Custom or Default School Logo
     c_left = hdr_tbl.rows[0].cells[2]
@@ -669,7 +860,7 @@ def build_docx_bytes(payload):
     for sec_obj in sections:
         sec_items = sec_obj["items"]
         sec_marks = sum(to_number(q.get("marks", 1), 1.0) for q in sec_items)
-        sec_marks_str = format_num_clean(sec_marks)
+        sec_marks_str = format_num_clean(sec_marks, is_sec=is_sec)
 
         # Section title + 2-row right-to-left Score Box on left
         sec_hdr_widths = [15.0, 3.5]
@@ -736,7 +927,7 @@ def build_docx_bytes(payload):
                     set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
                     p_num = r0.cells[0].paragraphs[0]
                     set_p_rtl(p_num, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                    add_ar_run(p_num, to_eastern(str(global_q_num)), size=12.5, bold=True, color=BLACK)
+                    add_ar_run(p_num, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
                     # Merge cols 1..8 horizontally on prompt row and shade #F2F2F2
                     prompt_cell = r0.cells[1].merge(r0.cells[8])
@@ -763,7 +954,7 @@ def build_docx_bytes(payload):
                         set_cell_margins(c_val, top=45, bottom=45, left=60, right=60)
                         p_l = c_let.paragraphs[0]
                         set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                        add_ar_run(p_l, WORD_CHOICE_LETTERS[o_i], size=12, bold=True, color=BLACK)
+                        add_ar_run(p_l, choices[o_i], size=12, bold=True, color=BLACK)
                         p_v = c_val.paragraphs[0]
                         set_p_rtl(p_v, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
                         add_ar_run(p_v, opt_val, size=12, bold=False, color=DARK)
@@ -797,7 +988,7 @@ def build_docx_bytes(payload):
                         set_cell_margins(c, top=50, bottom=50, left=70, right=70)
                     p0 = row.cells[0].paragraphs[0]
                     set_p_rtl(p0, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    add_ar_run(p0, to_eastern(str(global_q_num)), size=12.5, bold=True, color=BLACK)
+                    add_ar_run(p0, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
                     p1 = row.cells[1].paragraphs[0]
                     set_p_rtl(p1, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
@@ -831,7 +1022,7 @@ def build_docx_bytes(payload):
                     set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
                     p_en = r0.cells[0].paragraphs[0]
                     set_p_rtl(p_en, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                    add_ar_run(p_en, to_eastern(str(global_q_num)), size=12.5, bold=True, color=BLACK)
+                    add_ar_run(p_en, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
                     c_ep = r0.cells[1]
                     set_cell_shading(c_ep, "F2F2F2")
@@ -918,7 +1109,7 @@ def build_docx_bytes(payload):
                 type_lbl = "اختيار من متعدد"
                 corr = int(q.get("correct", 0))
                 opts = q.get("options") or []
-                letter = WORD_CHOICE_LETTERS[corr] if 0 <= corr < len(WORD_CHOICE_LETTERS) else "أ"
+                letter = choices[corr] if 0 <= corr < len(choices) else choices[0]
                 ans_txt = f"{letter}) {opts[corr] if 0 <= corr < len(opts) else ''}"
                 if q.get("explanation"):
                     ans_txt += f" — {q['explanation']}"
@@ -931,7 +1122,7 @@ def build_docx_bytes(payload):
                 type_lbl = "مسألة مقالية"
                 ans_txt = q.get("ans") or ""
 
-            vals = [to_eastern(str(idx_q)), type_lbl, ans_txt, format_num_clean(q.get("marks", 1))]
+            vals = [format_stage_digits(str(idx_q), is_sec), type_lbl, ans_txt, format_num_clean(q.get("marks", 1), is_sec=is_sec)]
             for c_i, v_txt in enumerate(vals):
                 c = row.cells[c_i]
                 set_cell_width_dxa(c, ak_widths[c_i])
@@ -999,9 +1190,11 @@ def build_exam_html(payload):
     include_logo = bool(header.get("includeLogo", True))
     include_answer_key = bool(options.get("includeAnswerKey", True))
     group_by_type = bool(options.get("groupByType", True))
+    is_sec = is_secondary_payload(payload)
+    choices = SECONDARY_CHOICE_LETTERS if is_sec else WORD_CHOICE_LETTERS
 
     total_marks = sum(to_number(q.get("marks", 1), 1.0) for q in questions)
-    total_marks_str = format_num_clean(total_marks)
+    total_marks_str = format_num_clean(total_marks, is_sec=is_sec)
 
     custom_logo = (header.get("customLogoDataUrl") or "").strip()
     school_logo_uri = ""
@@ -1030,7 +1223,7 @@ def build_exam_html(payload):
         uri = get_image_data_uri(src)
         if not uri:
             return ""
-        cap = _esc_html((q_obj or {}).get("imageCaption") or "")
+        cap = _esc_html((q_obj or {}).get("imageCaption") or "", is_sec=is_sec)
         cap_html = f'<div class="q-fig-cap">{cap}</div>' if cap else ""
         cls_attr = f"q-fig {extra_cls}".strip()
         return (
@@ -1045,10 +1238,10 @@ def build_exam_html(payload):
         sec_marks = sum(to_number(q.get("marks", 1), 1.0) for q in items)
         sec_head = (
             f'<div class="sec-hdr-bar">'
-            f'<div class="sec-title-cell">{_esc_html(sec_obj["title"])}</div>'
+            f'<div class="sec-title-cell">{_esc_html(sec_obj["title"], is_sec=is_sec)}</div>'
             f'<table class="score-box-tbl" dir="rtl">'
             f'<tr><td class="score-box-top">الدرجة</td></tr>'
-            f'<tr><td class="score-box-val"><span class="score-blank"></span> / {_esc_html(format_num_clean(sec_marks))}</td></tr>'
+            f'<tr><td class="score-box-val"><span class="score-blank"></span> / {_esc_html(format_num_clean(sec_marks, is_sec=is_sec), is_sec=is_sec)}</td></tr>'
             f'</table>'
             f'</div>'
         )
@@ -1061,20 +1254,20 @@ def build_exam_html(payload):
                 tbodies = []
                 for q in ritems:
                     global_q += 1
-                    q_text = _esc_html(q.get("q") or q.get("statement") or "")
+                    q_text = _esc_html(q.get("q") or q.get("statement") or "", is_sec=is_sec)
                     fig_html = render_pdf_fig_html(q)
                     opts = (q.get("options") or [])[:4]
                     while len(opts) < 4:
                         opts.append("")
                     opt_tds = "".join(
-                        f'<td class="mcq-let">{WORD_CHOICE_LETTERS[i]}</td>'
-                        f'<td class="mcq-opt">{_esc_html(opt)}</td>'
+                        f'<td class="mcq-let">{choices[i]}</td>'
+                        f'<td class="mcq-opt">{_esc_html(opt, is_sec=is_sec)}</td>'
                         for i, opt in enumerate(opts)
                     )
                     tbodies.append(
                         f'<tbody class="q-pair">'
                         f'<tr>'
-                        f'<td rowspan="2" class="q-num-cell">{_esc_html(str(global_q))}</td>'
+                        f'<td rowspan="2" class="q-num-cell">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
                         f'<td colspan="8" class="q-prompt-cell">{q_text}{fig_html}</td>'
                         f'</tr>'
                         f'<tr>{opt_tds}</tr>'
@@ -1086,10 +1279,10 @@ def build_exam_html(payload):
                 for q in ritems:
                     global_q += 1
                     fig_html = render_pdf_fig_html(q, "q-fig-tf")
-                    stmt = _esc_html(q.get("statement") or q.get("q") or "")
+                    stmt = _esc_html(q.get("statement") or q.get("q") or "", is_sec=is_sec)
                     rows_html.append(
                         f'<tr>'
-                        f'<td class="tf-num">{_esc_html(str(global_q))}</td>'
+                        f'<td class="tf-num">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
                         f'<td class="tf-stmt">{stmt}{fig_html}</td>'
                         f'<td class="tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
                         f'</tr>'
@@ -1104,7 +1297,7 @@ def build_exam_html(payload):
                 tbodies = []
                 for q in ritems:
                     global_q += 1
-                    q_text = _esc_html(q.get("q") or q.get("statement") or "")
+                    q_text = _esc_html(q.get("q") or q.get("statement") or "", is_sec=is_sec)
                     fig_html = render_pdf_fig_html(q)
                     lc = max(2, min(6, int(round(to_number(q.get("lines", 3), 3)))))
                     lines_html = "".join(
@@ -1114,7 +1307,7 @@ def build_exam_html(payload):
                     tbodies.append(
                         f'<tbody class="q-pair">'
                         f'<tr>'
-                        f'<td rowspan="2" class="es-num">{_esc_html(str(global_q))}</td>'
+                        f'<td rowspan="2" class="es-num">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
                         f'<td class="es-prompt">{q_text}{fig_html}</td>'
                         f'</tr>'
                         f'<tr>'
@@ -1138,7 +1331,7 @@ def build_exam_html(payload):
                 t_lbl = "اختيار من متعدد"
                 corr = int(q.get("correct", 0))
                 opts = q.get("options") or []
-                letter = WORD_CHOICE_LETTERS[corr] if 0 <= corr < len(WORD_CHOICE_LETTERS) else "أ"
+                letter = choices[corr] if 0 <= corr < len(choices) else choices[0]
                 ans_txt = f"{letter}) {opts[corr] if 0 <= corr < len(opts) else ''}"
                 if q.get("explanation"):
                     ans_txt += f" — {q['explanation']}"
@@ -1152,27 +1345,27 @@ def build_exam_html(payload):
                 ans_txt = q.get("ans") or ""
             ak_rows.append(
                 f'<tr>'
-                f'<td class="c-num">{_esc_html(str(idx_q))}</td>'
-                f'<td>{_esc_html(t_lbl)}</td>'
-                f'<td class="ak-ans">{_esc_html(ans_txt)}</td>'
-                f'<td class="c-num">{_esc_html(format_num_clean(q.get("marks", 1)))}</td>'
+                f'<td class="c-num">{_esc_html(str(idx_q), is_sec=is_sec)}</td>'
+                f'<td>{_esc_html(t_lbl, is_sec=is_sec)}</td>'
+                f'<td class="ak-ans">{_esc_html(ans_txt, is_sec=is_sec)}</td>'
+                f'<td class="c-num">{_esc_html(format_num_clean(q.get("marks", 1), is_sec=is_sec), is_sec=is_sec)}</td>'
                 f'</tr>'
             )
         answer_key_html = (
             f'<div class="page-break"></div>'
-            f'<div class="ak-header">نموذج الإجابة وتوزيع الدرجات — {_esc_html(header.get("examTitle", "اختبار الرياضيات"))}</div>'
+            f'<div class="ak-header">نموذج الإجابة وتوزيع الدرجات — {_esc_html(header.get("examTitle", "اختبار الرياضيات"), is_sec=is_sec)}</div>'
             f'<table class="ak-tbl" dir="rtl">'
             f'<thead><tr><th class="c-num">س</th><th>النوع</th><th>الإجابة النموذجية والشرح</th><th class="c-num">الدرجة</th></tr></thead>'
             f'<tbody>{"".join(ak_rows)}</tbody>'
             f'</table>'
-            f'<div class="ak-total">المجموع الكلي للدرجات: {_esc_html(total_marks_str)} درجة</div>'
+            f'<div class="ak-total">المجموع الكلي للدرجات: {_esc_html(total_marks_str, is_sec=is_sec)} درجة</div>'
         )
 
     instructions = (header.get("instructions") or "").strip()
-    inst_html = f'<div class="inst-box"><strong>تعليمات:</strong> {_esc_html(instructions)}</div>' if instructions else ""
+    inst_html = f'<div class="inst-box"><strong>تعليمات:</strong> {_esc_html(instructions, is_sec=is_sec)}</div>' if instructions else ""
 
     right_lines_html = "".join(
-        f'<div>{_esc_html(val)}</div>'
+        f'<div>{_esc_html(val, is_sec=is_sec)}</div>'
         for val in [
             header.get("ministry") or "المملكة العربية السعودية",
             header.get("district") or "الإدارة العامة للتعليم بمحافظة جدة",
@@ -1183,14 +1376,16 @@ def build_exam_html(payload):
         if (val or "").strip()
     )
 
-    teacher_name = _esc_html(header.get("teacher") or "أ. محمد عبدالله جمعة")
-    principal_name = _esc_html(header.get("principal") or "")
+    teacher_name = _esc_html(header.get("teacher") or "أ. محمد عبدالله جمعة", is_sec=is_sec)
+    principal_name = _esc_html(header.get("principal") or "", is_sec=is_sec)
+    default_year_html = "1448 هـ" if is_sec else "١٤٤٨ هـ"
+    default_duration_html = "45 دقيقة" if is_sec else "٤٥ دقيقة"
 
     return f"""<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<title>{_esc_html(header.get("examTitle", "اختبار الرياضيات"))}</title>
+<title>{_esc_html(header.get("examTitle", "اختبار الرياضيات"), is_sec=is_sec)}</title>
 <style>
   @page {{ size: A4 portrait; margin: 8mm; }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -1333,6 +1528,14 @@ def build_exam_html(payload):
     margin-right: 2px !important;
     margin-left: 1px !important;
   }}
+  .ar-sub {{ font-size: 0.7em; vertical-align: sub; line-height: 0; font-family: inherit; }}
+  .ar-frac {{ display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.88em; line-height: 1.05; direction: rtl; unicode-bidi: isolate; }}
+  .ar-frac-num {{ border-bottom: 1.5px solid currentColor; padding: 0 4px 1px; text-align: center; display: block; }}
+  .ar-frac-den {{ padding: 1px 4px 0; text-align: center; display: block; }}
+  .sec-math, .ltr-math {{ direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: 'Cambria Math', 'Times New Roman', serif; }}
+  .sec-pow {{ direction: ltr; unicode-bidi: isolate; display: inline-flex; align-items: baseline; font-family: 'Cambria Math', 'Times New Roman', serif; }}
+  .sec-pow sup {{ font-size: 0.72em; line-height: 1; vertical-align: super; margin-left: 1px; }}
+  .sec-sub {{ font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 0.72em; vertical-align: sub; line-height: 0; }}
 </style>
 </head>
 <body>
@@ -1349,9 +1552,9 @@ def build_exam_html(payload):
               <td class="hdr-right">{right_lines_html}</td>
               <td class="hdr-mid">
                 {moe_logo_html}
-                <div class="hdr-title">{_esc_html(header.get("examTitle", "اختبار مادة الرياضيات"))}</div>
-                <div class="hdr-sub">المادة: {_esc_html(header.get("subject", "الرياضيات"))} &nbsp;|&nbsp; الصف: {_esc_html(header.get("grade", ""))} &nbsp;|&nbsp; الفصل: {_esc_html(header.get("term", "الأول"))}</div>
-                <div class="hdr-sub">العام الدراسي: {_esc_html(header.get("year", "١٤٤٨ هـ"))} &nbsp;|&nbsp; الزمن: {_esc_html(header.get("duration", "٤٥ دقيقة"))}</div>
+                <div class="hdr-title">{_esc_html(header.get("examTitle", "اختبار مادة الرياضيات"), is_sec=is_sec)}</div>
+                <div class="hdr-sub">المادة: {_esc_html(header.get("subject", "الرياضيات"), is_sec=is_sec)} &nbsp;|&nbsp; الصف: {_esc_html(header.get("grade", ""), is_sec=is_sec)} &nbsp;|&nbsp; الفصل: {_esc_html(header.get("term", "الأول"), is_sec=is_sec)}</div>
+                <div class="hdr-sub">العام الدراسي: {_esc_html(header.get("year") or default_year_html, is_sec=is_sec)} &nbsp;|&nbsp; الزمن: {_esc_html(header.get("duration") or default_duration_html, is_sec=is_sec)}</div>
               </td>
               <td class="hdr-left">{school_logo_html}</td>
             </tr>
@@ -1365,8 +1568,8 @@ def build_exam_html(payload):
             </tr>
             <tr>
               <td class="stu-lbl">الصف</td>
-              <td class="stu-fill">{_esc_html(header.get("grade", ""))} &nbsp;/&nbsp; ( &nbsp;&nbsp;&nbsp;&nbsp; )</td>
-              <td class="score-box-val"><span class="score-blank"></span> / {_esc_html(total_marks_str)}</td>
+              <td class="stu-fill">{_esc_html(header.get("grade", ""), is_sec=is_sec)} &nbsp;/&nbsp; ( &nbsp;&nbsp;&nbsp;&nbsp; )</td>
+              <td class="score-box-val"><span class="score-blank"></span> / {_esc_html(total_marks_str, is_sec=is_sec)}</td>
             </tr>
           </table>
 
@@ -1508,7 +1711,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
         try:
             grade_str = (payload.get("header") or {}).get("grade", "")
-            prefix = "exam_grade1m" if "متوسط" in str(grade_str) else "exam_grade6"
+            prefix = (
+                "exam_secondary"
+                if is_secondary_payload(payload)
+                else ("exam_grade1m" if "متوسط" in str(grade_str) else "exam_grade6")
+            )
             if parsed.path == "/api/export/docx":
                 data = build_docx_bytes(payload)
                 ctype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

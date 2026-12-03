@@ -3198,6 +3198,96 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   gap: 12px;
   flex-wrap: wrap;
 }
+.eb-match-editor-box {
+  background: var(--bg-page);
+  border: 1.5px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 4px;
+}
+.eb-match-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.eb-match-rule-pill {
+  font-size: 0.8rem;
+  color: #1e40af;
+  background: #dbeafe;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.eb-match-edit-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+}
+.eb-match-edit-tbl th,
+.eb-match-edit-tbl td {
+  border: 1px solid var(--border-light);
+  padding: 6px 8px;
+  font-size: 0.84rem;
+  vertical-align: middle;
+}
+.eb-match-edit-tbl th {
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 800;
+  text-align: center;
+}
+.eb-match-edit-tbl input[type="text"],
+.eb-match-edit-tbl select {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+.eb-match-num-cell {
+  text-align: center;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+.eb-match-empty-cell {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  background: rgba(148, 163, 184, 0.08);
+}
+.eb-q-match-preview {
+  margin-top: 6px;
+  overflow-x: auto;
+}
+.eb-mp-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  background: var(--bg-page);
+}
+.eb-mp-tbl th,
+.eb-mp-tbl td {
+  border: 1px solid var(--border-light);
+  padding: 4px 8px;
+  vertical-align: middle;
+}
+.eb-mp-tbl th {
+  background: #f1f5f9;
+  color: #1e3a8a;
+  font-weight: 800;
+  text-align: center;
+}
+.eb-mp-num { width: 38px; text-align: center; font-weight: 800; }
+.eb-mp-right { width: 40%; text-align: right; }
+.eb-mp-mid { width: 78px; text-align: center; font-weight: 700; white-space: nowrap; }
+.eb-mp-left { width: 42%; text-align: right; }
 
 /* Live A4 Paper Preview */
 .eb-preview-shell {
@@ -3688,7 +3778,8 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 
 .a4-doc-mcq-tbl,
 .a4-doc-tf-tbl,
-.a4-doc-es-tbl {
+.a4-doc-es-tbl,
+.a4-doc-match-tbl {
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 8px;
@@ -3698,11 +3789,48 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .a4-doc-mcq-tbl td,
 .a4-doc-tf-tbl td,
 .a4-doc-tf-tbl th,
-.a4-doc-es-tbl td {
+.a4-doc-es-tbl td,
+.a4-doc-match-tbl td,
+.a4-doc-match-tbl th {
   border: 1px solid #000000;
   padding: 4px 6px;
   font-size: 12px;
   vertical-align: middle;
+}
+
+.a4-doc-match-tbl th {
+  background: #f2f2f2;
+  font-weight: 800;
+  text-align: center;
+}
+
+.a4-doc-match-tbl th.a4-doc-m-prompt {
+  text-align: right;
+}
+
+.a4-doc-m-num {
+  width: 6%;
+  text-align: center;
+  font-weight: 800;
+}
+
+.a4-doc-m-right {
+  width: 39%;
+  text-align: right;
+  font-weight: 600;
+}
+
+.a4-doc-m-mid {
+  width: 13%;
+  text-align: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.a4-doc-m-left {
+  width: 42%;
+  text-align: right;
+  font-weight: 600;
 }
 
 .a4-doc-num {

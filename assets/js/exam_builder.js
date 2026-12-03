@@ -13,7 +13,7 @@
   const ACTIVE_BOOK_STORAGE_KEY = 'raed_exam_active_book_v2';
   const PROFILE_STORAGE_KEY = 'raed_exam_profile_v1';
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
-  const PROFILE_KEYS = ['ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'includeLogo'];
+  const PROFILE_KEYS = ['ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'includeLogo', 'includeTeacher', 'includePrincipal'];
 
   const BOOK_PRESETS = {
     g3s: {
@@ -227,6 +227,8 @@
         ? 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام الإنجليزية المعتمدة في المرحلة الثانوية (0-9)، وتأكد من مراجعة إجاباتك قبل التسليم.'
         : 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام العربية المشرقية، وتأكد من مراجعة إجاباتك قبل التسليم.',
       includeLogo: true,
+      includeTeacher: true,
+      includePrincipal: true,
       customLogoDataUrl: ''
     };
     const merged = Object.assign(base, loadSavedProfile());
@@ -262,13 +264,21 @@
       chapters: getPreset(initialBookId).periodChapters.slice(),
       mcqCount: 10,
       tfCount: 5,
-      essayCount: 3
+      essayCount: 3,
+      matchingCount: 0,
+      matchingRows: 4
     },
     questions: [],
     editingIndex: -1,
     showPreview: false,
     showCustomModal: false,
     customType: 'mcq',
+    customMatchingRows: 4,
+    customMatchingRight: ['', '', '', ''],
+    customMatchingLeft: ['', '', '', '', ''],
+    customMatchingMatches: [0, 1, 2, 3],
+    customMatchingPrompt: '',
+    customMatchingAutoShuffle: true,
     customDraftImage: '',
     customDraftCaption: '',
     dragIndex: -1,
@@ -326,6 +336,7 @@
   function getQuestionTypeName(type) {
     if (type === 'mcq') return 'الاختيار من متعدد';
     if (type === 'tf') return 'الصواب والخطأ';
+    if (type === 'matching') return 'المزاوجة';
     if (type === 'essay') return 'المسائل والمقالي';
     return 'الأسئلة';
   }
@@ -349,7 +360,9 @@
       chapters: (mode === 'final' ? preset.finalChapters : preset.periodChapters).slice(),
       mcqCount: mcq,
       tfCount: tf,
-      essayCount: essay
+      essayCount: essay,
+      matchingCount: 0,
+      matchingRows: 4
     };
   }
 
@@ -452,14 +465,55 @@
     if (navBadge) navBadge.textContent = text;
   }
 
+  function normalizeMatchingQuestion(q) {
+    const rightArr = Array.isArray(q.rightItems) ? q.rightItems.slice() : [];
+    const rCount = Math.max(2, Math.min(10, rightArr.length || Number(q.rowCount) || 4));
+    while (rightArr.length < rCount) rightArr.push('');
+    if (rightArr.length > rCount) rightArr.length = rCount;
+
+    const leftArr = Array.isArray(q.leftItems) ? q.leftItems.slice() : [];
+    const lCount = rCount + 1;
+    while (leftArr.length < lCount) leftArr.push('');
+    if (leftArr.length > lCount) leftArr.length = lCount;
+
+    const used = new Set();
+    const matches = [];
+    const rawMatches = Array.isArray(q.matches) ? q.matches : [];
+    for (let i = 0; i < rCount; i++) {
+      let m = Number(rawMatches[i]);
+      if (!Number.isInteger(m) || m < 0 || m >= lCount || used.has(m)) {
+        m = 0;
+        while (m < lCount && used.has(m)) m++;
+      }
+      used.add(m);
+      matches.push(m);
+    }
+    q.rowCount = rCount;
+    q.rightItems = rightArr;
+    q.leftItems = leftArr;
+    q.matches = matches;
+    return q;
+  }
+
   function cloneQuestionForExam(q) {
     const copy = JSON.parse(JSON.stringify(q));
     if (!copy.uid) copy.uid = 'custom-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    if (!copy.type) copy.type = copy.options ? 'mcq' : (typeof copy.is_true === 'boolean' ? 'tf' : 'essay');
-    if (!copy.typeLabel) {
-      copy.typeLabel = copy.type === 'mcq' ? 'اختيار من متعدد' : (copy.type === 'tf' ? 'صواب وخطأ' : 'مسألة مقالية');
+    if (!copy.type) {
+      copy.type = (Array.isArray(copy.rightItems) && Array.isArray(copy.leftItems))
+        ? 'matching'
+        : (copy.options ? 'mcq' : (typeof copy.is_true === 'boolean' ? 'tf' : 'essay'));
     }
-    if (copy.marks === undefined) copy.marks = copy.type === 'essay' ? 2 : 1;
+    if (!copy.typeLabel) {
+      copy.typeLabel = copy.type === 'mcq'
+        ? 'اختيار من متعدد'
+        : (copy.type === 'tf' ? 'صواب وخطأ' : (copy.type === 'matching' ? 'مزاوجة' : 'مسألة مقالية'));
+    }
+    if (copy.type === 'matching') {
+      normalizeMatchingQuestion(copy);
+    }
+    if (copy.marks === undefined) {
+      copy.marks = copy.type === 'matching' ? copy.rightItems.length : (copy.type === 'essay' ? 2 : 1);
+    }
     if (!copy.q && copy.statement) copy.q = copy.statement;
     if (copy.image === undefined || !copy.image) copy.image = copy.fig || '';
     if (copy.imageCaption === undefined) copy.imageCaption = '';
@@ -602,7 +656,15 @@
     const utils = getUtils();
     const approved = isUserApproved();
     const isSec = isSecondaryBook();
-    let num = Math.max(0, Math.min(50, Math.round(utils.toWesternNumber(val, 0))));
+    if (key === 'matchingRows') {
+      const rows = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(val, 4))));
+      state.autoGen.matchingRows = rows;
+      saveDraft();
+      render();
+      return;
+    }
+    const maxAllowed = key === 'matchingCount' ? 10 : 50;
+    let num = Math.max(0, Math.min(maxAllowed, Math.round(utils.toWesternNumber(val, 0))));
     if (!approved && num > 5) {
       num = 5;
       utils.showToast('🔒 لغير الأعضاء المعتمدين: الحد الأقصى هو ' + (isSec ? '5' : '٥') + ' أسئلة من كل نوع. يرجى تسجيل الدخول واعتماد الحساب للتوليد غير المحدود.', 'warning', isSec);
@@ -655,6 +717,125 @@
     return picked;
   }
 
+  function shuffleLeftItemsAndMatches(leftArr, matchesArr) {
+    const lCount = leftArr.length;
+    const perm = [];
+    for (let i = 0; i < lCount; i++) perm.push(i);
+    for (let i = perm.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = perm[i];
+      perm[i] = perm[j];
+      perm[j] = tmp;
+    }
+    const oldToNew = {};
+    const newLeft = perm.map(function (oldIdx, newIdx) {
+      oldToNew[oldIdx] = newIdx;
+      return leftArr[oldIdx];
+    });
+    const newMatches = matchesArr.map(function (oldIdx) {
+      return oldToNew[oldIdx] !== undefined ? oldToNew[oldIdx] : 0;
+    });
+    return { leftItems: newLeft, matches: newMatches };
+  }
+
+  function buildAutoMatchingQuestions(mcqPool, count, rowCount, chapters, usedMcqUids) {
+    if (count <= 0 || !mcqPool.length) return [];
+    const targetRows = Math.max(2, Math.min(10, Number(rowCount) || 4));
+    const utils = getUtils();
+    // تفضيل الأسئلة التي لا تحتوي على صور وبخيارات نصية متميزة
+    const sortedCandidates = mcqPool.slice().sort(function (a, b) {
+      const aUsed = usedMcqUids && usedMcqUids.has(a.uid) ? 1 : 0;
+      const bUsed = usedMcqUids && usedMcqUids.has(b.uid) ? 1 : 0;
+      if (aUsed !== bUsed) return aUsed - bUsed;
+      const aImg = (a.image || a.fig) ? 1 : 0;
+      const bImg = (b.image || b.fig) ? 1 : 0;
+      return aImg - bImg;
+    });
+    const validPool = sortedCandidates.filter(function (q) {
+      return (q.q || q.statement) && Array.isArray(q.options) && typeof q.correct === 'number' && q.options[q.correct];
+    });
+    if (validPool.length < 2) return [];
+
+    const out = [];
+    let cursor = 0;
+    for (let m = 0; m < count; m++) {
+      const pickedPairs = [];
+      const seenAnswers = new Set();
+      let attempts = 0;
+      while (pickedPairs.length < targetRows && attempts < validPool.length * 2) {
+        const cand = validPool[cursor % validPool.length];
+        cursor++;
+        attempts++;
+        const ansText = String(cand.options[cand.correct] || '').trim();
+        const ansNorm = utils && utils.normalizeSearchText ? utils.normalizeSearchText(ansText) : ansText;
+        if (!ansText || seenAnswers.has(ansNorm)) continue;
+        if (pickedPairs.some(function (p) { return p.uid === cand.uid; })) continue;
+        seenAnswers.add(ansNorm);
+        pickedPairs.push(cand);
+      }
+      if (pickedPairs.length < 2) break;
+
+      // البحث عن فقرة زائدة (مشتت) مختلفة عن جميع الإجابات المختارة
+      let distractor = '';
+      for (let pIdx = 0; pIdx < pickedPairs.length && !distractor; pIdx++) {
+        const opts = pickedPairs[pIdx].options || [];
+        for (let o = 0; o < opts.length; o++) {
+          if (o === pickedPairs[pIdx].correct) continue;
+          const dTxt = String(opts[o] || '').trim();
+          const dNorm = utils && utils.normalizeSearchText ? utils.normalizeSearchText(dTxt) : dTxt;
+          if (dTxt && !seenAnswers.has(dNorm)) {
+            distractor = dTxt;
+            seenAnswers.add(dNorm);
+            break;
+          }
+        }
+      }
+      if (!distractor) {
+        for (let vIdx = 0; vIdx < validPool.length && !distractor; vIdx++) {
+          const opts = validPool[vIdx].options || [];
+          for (let o = 0; o < opts.length; o++) {
+            const dTxt = String(opts[o] || '').trim();
+            const dNorm = utils && utils.normalizeSearchText ? utils.normalizeSearchText(dTxt) : dTxt;
+            if (dTxt && !seenAnswers.has(dNorm)) {
+              distractor = dTxt;
+              seenAnswers.add(dNorm);
+              break;
+            }
+          }
+        }
+      }
+      if (!distractor) distractor = 'لا يوجد مما سبق';
+
+      const rItems = pickedPairs.map(function (p) { return p.q || p.statement || ''; });
+      const rawLeft = pickedPairs.map(function (p) { return String(p.options[p.correct] || ''); }).concat([distractor]);
+      const baseMatches = pickedPairs.map(function (_, i) { return i; });
+      const shuffled = shuffleLeftItemsAndMatches(rawLeft, baseMatches);
+
+      out.push(cloneQuestionForExam({
+        uid: 'match-auto-' + Date.now() + '-' + m,
+        gradeId: state.bookId,
+        type: 'matching',
+        typeLabel: 'مزاوجة',
+        chapterId: pickedPairs[0].chapterId || (chapters[0] || 'auto'),
+        chapterNumber: pickedPairs[0].chapterNumber || 'متنوع',
+        chapterTitle: pickedPairs[0].chapterTitle || 'مزاوجة تلقائية',
+        lessonId: pickedPairs[0].lessonId || 'auto',
+        lessonNumber: pickedPairs[0].lessonNumber || 'متنوع',
+        lessonTitle: 'توليد مزاوجة تلقائي',
+        difficulty: 'متوسط',
+        marks: rItems.length,
+        q: 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:',
+        rowCount: rItems.length,
+        rightItems: rItems,
+        leftItems: shuffled.leftItems,
+        matches: shuffled.matches,
+        image: '',
+        imageCaption: ''
+      }));
+    }
+    return out;
+  }
+
   function generateBalancedExam() {
     const utils = getUtils();
     const approved = isUserApproved();
@@ -672,6 +853,8 @@
     let targetMcq = state.autoGen.mcqCount;
     let targetTf = state.autoGen.tfCount;
     let targetEssay = state.autoGen.essayCount;
+    let targetMatching = Number(state.autoGen.matchingCount) || 0;
+    const targetMatchingRows = Math.max(2, Math.min(10, Number(state.autoGen.matchingRows) || 4));
 
     const isSec = isSecondaryBook();
     const d = function (v) { return isSec ? utils.toWesternDigits(v) : utils.toEasternDigits(v); };
@@ -681,19 +864,23 @@
       if (targetMcq > 5) { targetMcq = 5; clamped = true; }
       if (targetTf > 5) { targetTf = 5; clamped = true; }
       if (targetEssay > 5) { targetEssay = 5; clamped = true; }
+      if (targetMatching > 5) { targetMatching = 5; clamped = true; }
       if (clamped) {
         state.autoGen.mcqCount = targetMcq;
         state.autoGen.tfCount = targetTf;
         state.autoGen.essayCount = targetEssay;
+        state.autoGen.matchingCount = targetMatching;
         utils.showToast('🔒 تم ضبط الأعداد إلى ' + d(5) + ' أسئلة لكل نوع (الحد الأقصى لغير الأعضاء المعتمدين).', 'warning', isSec);
       }
     }
 
     const mcqs = pickBalancedQuestions(mcqPool, targetMcq, chapters);
     const tfs = pickBalancedQuestions(tfPool, targetTf, chapters);
+    const usedMcqUids = new Set(mcqs.map(function (q) { return q.uid; }));
+    const matchings = buildAutoMatchingQuestions(mcqPool, targetMatching, targetMatchingRows, chapters, usedMcqUids);
     const essays = pickBalancedQuestions(essayPool, targetEssay, chapters);
 
-    state.questions = mcqs.concat(tfs, essays);
+    state.questions = mcqs.concat(tfs, matchings, essays);
     state.editingIndex = -1;
     saveDraft();
     render();
@@ -713,8 +900,8 @@
   function updateHeaderField(key, val) {
     const utils = getUtils();
     const isSec = isSecondaryBook();
-    if (key === 'includeLogo') {
-      state.header.includeLogo = !!val;
+    if (key === 'includeLogo' || key === 'includeTeacher' || key === 'includePrincipal') {
+      state.header[key] = !!val;
     } else if (key === 'customLogoDataUrl') {
       state.header.customLogoDataUrl = val ? String(val) : '';
     } else {
@@ -856,6 +1043,108 @@
     render();
   }
 
+  function syncCustomMatchingDraftFromDom() {
+    if (typeof document === 'undefined') return;
+    const qEl = document.getElementById('eb-cust-q');
+    if (qEl) state.customMatchingPrompt = qEl.value;
+    const shEl = document.getElementById('eb-cust-match-shuffle');
+    if (shEl) state.customMatchingAutoShuffle = !!shEl.checked;
+    const rCount = state.customMatchingRows;
+    const lCount = rCount + 1;
+    for (let i = 0; i < rCount; i++) {
+      const rEl = document.getElementById('eb-cust-mr-' + i);
+      if (rEl) state.customMatchingRight[i] = rEl.value;
+      const mEl = document.getElementById('eb-cust-mm-' + i);
+      if (mEl) state.customMatchingMatches[i] = Number(mEl.value);
+    }
+    for (let j = 0; j < lCount; j++) {
+      const lEl = document.getElementById('eb-cust-ml-' + j);
+      if (lEl) state.customMatchingLeft[j] = lEl.value;
+    }
+  }
+
+  function setCustomMatchingRows(val) {
+    syncCustomMatchingDraftFromDom();
+    const utils = getUtils();
+    const n = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(val, 4))));
+    state.customMatchingRows = n;
+    while (state.customMatchingRight.length < n) state.customMatchingRight.push('');
+    if (state.customMatchingRight.length > n) state.customMatchingRight.length = n;
+    while (state.customMatchingLeft.length < n + 1) state.customMatchingLeft.push('');
+    if (state.customMatchingLeft.length > n + 1) state.customMatchingLeft.length = n + 1;
+    const used = new Set();
+    const nextMatches = [];
+    for (let i = 0; i < n; i++) {
+      let m = Number(state.customMatchingMatches[i]);
+      if (!Number.isInteger(m) || m < 0 || m >= n + 1 || used.has(m)) {
+        m = 0;
+        while (m < n + 1 && used.has(m)) m++;
+      }
+      used.add(m);
+      nextMatches.push(m);
+    }
+    state.customMatchingMatches = nextMatches;
+    render();
+  }
+
+  function shuffleCustomMatching() {
+    syncCustomMatchingDraftFromDom();
+    const shuffled = shuffleLeftItemsAndMatches(state.customMatchingLeft, state.customMatchingMatches);
+    state.customMatchingLeft = shuffled.leftItems;
+    state.customMatchingMatches = shuffled.matches;
+    state.customMatchingAutoShuffle = false;
+    render();
+    const utils = getUtils();
+    if (utils) utils.showToast('🔀 تم خلط ترتيب فقرات العمود الثاني وتحديث أرقام الإجابة تلقائياً.', 'info', isSecondaryBook());
+  }
+
+  function syncEditMatchingFromDom(idx) {
+    if (typeof document === 'undefined') return;
+    const q = state.questions[idx];
+    if (!q || q.type !== 'matching') return;
+    const textEl = document.getElementById('eb-edit-text-' + idx);
+    if (textEl) q.q = textEl.value;
+    const rCount = q.rightItems.length;
+    const lCount = q.leftItems.length;
+    for (let i = 0; i < rCount; i++) {
+      const rEl = document.getElementById('eb-edit-' + idx + '-mr-' + i);
+      if (rEl) q.rightItems[i] = rEl.value;
+      const mEl = document.getElementById('eb-edit-' + idx + '-mm-' + i);
+      if (mEl) q.matches[i] = Number(mEl.value);
+    }
+    for (let j = 0; j < lCount; j++) {
+      const lEl = document.getElementById('eb-edit-' + idx + '-ml-' + j);
+      if (lEl) q.leftItems[j] = lEl.value;
+    }
+  }
+
+  function setEditMatchingRows(idx, val) {
+    const q = state.questions[idx];
+    if (!q || q.type !== 'matching') return;
+    syncEditMatchingFromDom(idx);
+    const utils = getUtils();
+    const n = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(val, 4))));
+    while (q.rightItems.length < n) q.rightItems.push('');
+    if (q.rightItems.length > n) q.rightItems.length = n;
+    while (q.leftItems.length < n + 1) q.leftItems.push('');
+    if (q.leftItems.length > n + 1) q.leftItems.length = n + 1;
+    q.rowCount = n;
+    normalizeMatchingQuestion(q);
+    render();
+  }
+
+  function shuffleEditMatching(idx) {
+    const q = state.questions[idx];
+    if (!q || q.type !== 'matching') return;
+    syncEditMatchingFromDom(idx);
+    const shuffled = shuffleLeftItemsAndMatches(q.leftItems, q.matches);
+    q.leftItems = shuffled.leftItems;
+    q.matches = shuffled.matches;
+    render();
+    const utils = getUtils();
+    if (utils) utils.showToast('🔀 تم خلط ترتيب العمود الثاني وتحديث نموذج الإجابة.', 'info', isSecondaryBook());
+  }
+
   function toggleEdit(idx) {
     state.editingIndex = (state.editingIndex === idx) ? -1 : idx;
     render();
@@ -891,6 +1180,15 @@
       const tfRadio = document.querySelector('input[name="eb-edit-tf-' + idx + '"]:checked');
       if (tfRadio) q.is_true = (tfRadio.value === 'true');
       q.explanation = utils.formatMathExponents(normDigits((expEl && expEl.value) || ''), qIsSec);
+    } else if (q.type === 'matching') {
+      syncEditMatchingFromDom(idx);
+      q.rightItems = q.rightItems.map(function (item) {
+        return utils.formatMathExponents(normDigits(String(item || '').trim()), qIsSec);
+      });
+      q.leftItems = q.leftItems.map(function (item) {
+        return utils.formatMathExponents(normDigits(String(item || '').trim()), qIsSec);
+      });
+      normalizeMatchingQuestion(q);
     } else {
       const ansEl = document.getElementById('eb-edit-ans-' + idx);
       const linesEl = document.getElementById('eb-edit-lines-' + idx);
@@ -904,17 +1202,36 @@
     utils.showToast('✓ تم حفظ تعديلات السؤال بنجاح!', 'success', qIsSec);
   }
 
-  function toggleCustomModal(open) {
+  function resetCustomMatchingDraft() {
+    state.customMatchingRows = 4;
+    state.customMatchingRight = ['', '', '', ''];
+    state.customMatchingLeft = ['', '', '', '', ''];
+    state.customMatchingMatches = [0, 1, 2, 3];
+    state.customMatchingPrompt = 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:';
+    state.customMatchingAutoShuffle = true;
+  }
+
+  function toggleCustomModal(open, initialType) {
     state.showCustomModal = !!open;
+    if (open && initialType) {
+      state.customType = initialType;
+      if (initialType === 'matching' && !state.customMatchingPrompt) {
+        resetCustomMatchingDraft();
+      }
+    }
     if (!open) {
       state.customDraftImage = '';
       state.customDraftCaption = '';
+      resetCustomMatchingDraft();
     }
     render();
   }
 
   function setCustomType(t) {
     state.customType = t;
+    if (t === 'matching' && !state.customMatchingPrompt) {
+      resetCustomMatchingDraft();
+    }
     render();
   }
 
@@ -926,7 +1243,8 @@
     const choiceLetters = (isSec && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : utils.CHOICE_LETTERS;
     const t = state.customType;
     const text = utils.formatMathExponents(normDigits(document.getElementById('eb-cust-q').value.trim()), isSec);
-    const marks = Math.max(0.5, Math.min(20, utils.toWesternNumber(document.getElementById('eb-cust-marks').value, t === 'essay' ? 2 : 1)));
+    const defaultMark = t === 'matching' ? state.customMatchingRows : (t === 'essay' ? 2 : 1);
+    const marks = Math.max(0.5, Math.min(20, utils.toWesternNumber(document.getElementById('eb-cust-marks').value, defaultMark)));
     const capEl = document.getElementById('eb-cust-img-cap');
     const customCap = capEl ? normDigits(capEl.value.trim()) : '';
     if (!text) return;
@@ -935,7 +1253,7 @@
       uid: 'custom-' + Date.now(),
       gradeId: state.bookId,
       type: t,
-      typeLabel: t === 'mcq' ? 'اختيار من متعدد' : (t === 'tf' ? 'صواب وخطأ' : 'مسألة مقالية'),
+      typeLabel: t === 'mcq' ? 'اختيار من متعدد' : (t === 'tf' ? 'صواب وخطأ' : (t === 'matching' ? 'مزاوجة' : 'مسألة مقالية')),
       chapterId: 'custom',
       chapterNumber: 'مخصص',
       chapterTitle: 'سؤال مضاف يدوياً',
@@ -961,6 +1279,26 @@
       const r = document.querySelector('input[name="eb-cust-tf"]:checked');
       newQ.is_true = r ? (r.value === 'true') : true;
       newQ.explanation = utils.formatMathExponents(normDigits(document.getElementById('eb-cust-exp').value.trim()), isSec);
+    } else if (t === 'matching') {
+      syncCustomMatchingDraftFromDom();
+      const rItems = state.customMatchingRight.map(function (item) {
+        return utils.formatMathExponents(normDigits(String(item || '').trim()), isSec);
+      });
+      const lItems = state.customMatchingLeft.map(function (item) {
+        return utils.formatMathExponents(normDigits(String(item || '').trim()), isSec);
+      });
+      let matches = state.customMatchingMatches.slice();
+      let finalLeft = lItems;
+      if (state.customMatchingAutoShuffle) {
+        const shuffled = shuffleLeftItemsAndMatches(lItems, matches);
+        finalLeft = shuffled.leftItems;
+        matches = shuffled.matches;
+      }
+      newQ.rowCount = rItems.length;
+      newQ.rightItems = rItems;
+      newQ.leftItems = finalLeft;
+      newQ.matches = matches;
+      normalizeMatchingQuestion(newQ);
     } else {
       newQ.ans = utils.formatMathExponents(normDigits(document.getElementById('eb-cust-ans').value.trim()), isSec);
       newQ.lines = Math.max(2, Math.min(6, Math.round(utils.toWesternNumber(document.getElementById('eb-cust-lines').value, 3))));
@@ -970,6 +1308,7 @@
     state.showCustomModal = false;
     state.customDraftImage = '';
     state.customDraftCaption = '';
+    resetCustomMatchingDraft();
     saveDraft();
     render();
     utils.showToast('✓ تمت إضافة السؤال المخصص إلى الاختبار!', 'success', isSec);
@@ -1064,7 +1403,8 @@
     const totalMarks = getTotalMarks();
     const mcqCount = state.questions.filter(function (q) { return q.type === 'mcq'; }).length;
     const tfCount = state.questions.filter(function (q) { return q.type === 'tf'; }).length;
-    const essayCount = state.questions.filter(function (q) { return q.type === 'essay'; }).length;
+    const matchCount = state.questions.filter(function (q) { return q.type === 'matching'; }).length;
+    const essayCount = state.questions.filter(function (q) { return q.type !== 'mcq' && q.type !== 'tf' && q.type !== 'matching'; }).length;
 
     const preset = getPreset(state.bookId);
 
@@ -1172,6 +1512,18 @@
                   onchange="window.ExamBuilder.setAutoCount('essayCount', this.value); this.value = ${isSec ? "window.ArabicUtils.toWesternDigits(Math.max(0, window.ArabicUtils.toWesternNumber(this.value, 0)))" : "window.ArabicUtils.toEasternDigits(Math.max(0, window.ArabicUtils.toWesternNumber(this.value, 0)))"}">
                 ${!isUserApproved() ? '<span class="eb-cap-hint">🔒 حد المعاينة: ' + dNum(5) + ' أسئلة</span>' : '<span class="eb-unlimited-hint">🌟 غير محدود</span>'}
               </div>
+              <div class="eb-count-box">
+                <label>سؤال مزاوجة (عدد الأسئلة):</label>
+                <input type="text" value="${dNum(state.autoGen.matchingCount || 0)}"
+                  onchange="window.ExamBuilder.setAutoCount('matchingCount', this.value); this.value = ${isSec ? "window.ArabicUtils.toWesternDigits(Math.max(0, window.ArabicUtils.toWesternNumber(this.value, 0)))" : "window.ArabicUtils.toEasternDigits(Math.max(0, window.ArabicUtils.toWesternNumber(this.value, 0)))"}">
+                <span class="eb-unlimited-hint">🔗 العمود الثاني يزيد بفقرة تلقائياً</span>
+              </div>
+              <div class="eb-count-box">
+                <label>عدد صفوف المزاوجة (الأيمن):</label>
+                <input type="number" min="2" max="10" value="${Number(state.autoGen.matchingRows) || 4}"
+                  onchange="window.ExamBuilder.setAutoCount('matchingRows', this.value)">
+                <span class="eb-unlimited-hint">العمود الأيسر: ${dNum((Number(state.autoGen.matchingRows) || 4) + 1)} صفوف (بدون ترقيم)</span>
+              </div>
               <button type="button" class="nav-btn primary eb-gen-btn" onclick="window.ExamBuilder.generateBalancedExam()">
                 ⚡ توليد الاختبار تلقائياً
               </button>
@@ -1265,12 +1617,20 @@
               <span>تضمين شعار المدرسة في الترويسة</span>
             </label>
             <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.header.includeTeacher !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeTeacher', this.checked)">
+              <span>إدراج اسم المعلم (معلم المادة) في الورقة</span>
+            </label>
+            <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.header.includePrincipal !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includePrincipal', this.checked)">
+              <span>إدراج اسم مدير المدرسة في الورقة</span>
+            </label>
+            <label class="qb-checkbox-toggle">
               <input type="checkbox" ${state.options.includeAnswerKey !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateOptionField('includeAnswerKey', this.checked)">
               <span>إرفاق نموذج الإجابة وتوزيع الدرجات في صفحة مستقلة</span>
             </label>
             <label class="qb-checkbox-toggle">
               <input type="checkbox" ${state.options.groupByType !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateOptionField('groupByType', this.checked)">
-              <span>تجميع الأسئلة تلقائياً حسب النوع (الأول/الثاني/الثالث)</span>
+              <span>تجميع الأسئلة تلقائياً حسب النوع</span>
             </label>
           </div>
         </div>
@@ -1279,7 +1639,7 @@
         <div class="eb-export-bar">
           <div class="eb-summary-pills">
             <span class="eb-sum-pill">إجمالي الأسئلة: <strong>${dNum(state.questions.length)}</strong></span>
-            <span class="eb-sum-pill">اختيارات: <strong>${dNum(mcqCount)}</strong> • صواب/خطأ: <strong>${dNum(tfCount)}</strong> • مقالي: <strong>${dNum(essayCount)}</strong></span>
+            <span class="eb-sum-pill">اختيارات: <strong>${dNum(mcqCount)}</strong> • صواب/خطأ: <strong>${dNum(tfCount)}</strong> • مزاوجة: <strong>${dNum(matchCount)}</strong> • مقالي: <strong>${dNum(essayCount)}</strong></span>
             <span class="eb-sum-pill total">الدرجة الكلية: <strong>${utils.escapeHtml(utils.formatMark(totalMarks, isSec))}</strong></span>
           </div>
           <div class="eb-export-actions">
@@ -1307,6 +1667,7 @@
             <h3>🛠️ تحرير وترتيب أسئلة الاختبار المختارة (${dNum(state.questions.length)})</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="nav-btn primary" onclick="window.ExamBuilder.toggleCustomModal(true)">✏️ إضافة سؤال مخصص جديد</button>
+              <button type="button" class="nav-btn" style="border-color:#2563eb;color:#1d4ed8;" onclick="window.ExamBuilder.toggleCustomModal(true, 'matching')">🔗 إضافة سؤال مزاوجة</button>
               <button type="button" class="nav-btn" onclick="window.Platform && window.Platform.switchView('question-bank')">🏦 استعراض بنك الأسئلة</button>
               <button type="button" class="nav-btn" style="color:#dc2626;" onclick="window.ExamBuilder.clearExam()">🗑️ تفريغ الاختبار</button>
             </div>
@@ -1333,10 +1694,135 @@
     state.container.innerHTML = html;
   }
 
+  function refreshMatchSelects(prefix, dNumFn) {
+    if (typeof document === 'undefined') return;
+    const lInputs = document.querySelectorAll('[id^="' + prefix + '-ml-"]');
+    const texts = [];
+    lInputs.forEach(function (inp) { texts.push(inp.value.trim()); });
+    const selects = document.querySelectorAll('[id^="' + prefix + '-mm-"]');
+    selects.forEach(function (sel) {
+      Array.prototype.forEach.call(sel.options, function (opt, j) {
+        const lbl = texts[j] ? texts[j].slice(0, 42) : ('صف ' + (j + 1));
+        opt.textContent = lbl;
+      });
+    });
+  }
+
+  function renderMatchingRowsEditor(opts) {
+    const utils = opts.utils;
+    const isSec = opts.isSec;
+    const dNum = opts.dNum;
+    const prefix = opts.prefix;
+    const rItems = opts.rightItems || [];
+    const lItems = opts.leftItems || [];
+    const matches = opts.matches || [];
+    const rCount = rItems.length;
+    const lCount = lItems.length;
+
+    const rowsHtml = [];
+    for (let r = 0; r < lCount; r++) {
+      const hasRight = r < rCount;
+      const rightVal = hasRight ? utils.stripMathToInputText(rItems[r] || '', isSec) : '';
+      const leftVal = utils.stripMathToInputText(lItems[r] || '', isSec);
+      const matchIdx = hasRight ? (Number(matches[r]) || 0) : -1;
+
+      const rightNumCell = hasRight
+        ? '<td class="eb-match-num-cell">' + dNum(r + 1) + '</td>'
+        : '<td class="eb-match-num-cell eb-match-empty-cell">—</td>';
+
+      const rightTextCell = hasRight
+        ? '<td><input id="' + prefix + '-mr-' + r + '" type="text" placeholder="فقرة العمود الأيمن ' + dNum(r + 1) + '..." value="' + utils.escapeHtml(rightVal) + '" required></td>'
+        : '<td class="eb-match-empty-cell"><span>(فارغ — العمود الثاني يزيد بفقرة عن الأول)</span></td>';
+
+      const matchSelectCell = hasRight
+        ? '<td><select id="' + prefix + '-mm-' + r + '" title="الفقرة المطابقة في العمود الثاني">' +
+          lItems.map(function (lv, j) {
+            const plain = utils.stripMathToInputText(lv || '', isSec).trim();
+            const label = plain ? plain.slice(0, 42) : ('فقرة ' + dNum(j + 1) + ' من العمود (ب)');
+            return '<option value="' + j + '" ' + (matchIdx === j ? 'selected' : '') + '>' + utils.escapeHtml(label) + '</option>';
+          }).join('') +
+          '</select></td>'
+        : '<td class="eb-match-empty-cell"><span>عمود أوسط لرقم الإجابة</span></td>';
+
+      const leftTextCell =
+        '<td><input id="' + prefix + '-ml-' + r + '" type="text" placeholder="' +
+        (r === lCount - 1 ? 'فقرة زائدة في العمود الثاني (بدون ترقيم)...' : 'فقرة العمود الثاني (بدون ترقيم في الورقة)...') +
+        '" value="' + utils.escapeHtml(leftVal) + '" oninput="window.ExamBuilder.refreshMatchSelects(\'' + prefix + '\')" required></td>';
+
+      rowsHtml.push('<tr>' + rightNumCell + rightTextCell + matchSelectCell + leftTextCell + '</tr>');
+    }
+
+    return `
+      <div class="eb-match-editor-box">
+        <div class="eb-match-toolbar">
+          <div class="eb-field" style="max-width:220px; margin:0;">
+            <label>عدد صفوف العمود الأيمن:</label>
+            <input id="${prefix}-match-rows" type="number" min="2" max="10" value="${rCount}" onchange="${opts.onRowsChange}">
+          </div>
+          <span class="eb-match-rule-pill">العمود الأيمن: <strong>${dNum(rCount)}</strong> (مرقّم فقط) • عمود أوسط لرقم الإجابة • العمود الأيسر: <strong>${dNum(lCount)}</strong> (صف زيادة، بدون ترقيم)</span>
+          <button type="button" class="qb-act-btn" onclick="${opts.onShuffle}">🔀 خلط ترتيب العمود الثاني</button>
+        </div>
+        ${opts.showAutoShuffle ? (
+          '<label class="qb-checkbox-toggle" style="margin-bottom:6px;">' +
+          '<input id="eb-cust-match-shuffle" type="checkbox" ' + (opts.autoShuffle ? 'checked' : '') + '>' +
+          '<span>خلط ترتيب فقرات العمود الثاني تلقائياً عند الإضافة</span>' +
+          '</label>'
+        ) : ''}
+        <div style="overflow-x:auto;">
+          <table class="eb-match-edit-tbl" dir="rtl">
+            <thead>
+              <tr>
+                <th style="width:52px;">م</th>
+                <th>العمود الأول / الأيمن (مرقّم)</th>
+                <th style="width:200px;">الإجابة الصحيحة (تطابق من العمود الثاني)</th>
+                <th>العمود الثاني / الأيسر (بدون ترقيم في الاختبار)</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml.join('')}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMatchingPreviewSnippet(q, qIsSec, qDNum, utils) {
+    const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
+    const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
+    const matches = Array.isArray(q.matches) ? q.matches : [];
+    const leftToRight = {};
+    matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
+
+    const rows = lItems.map(function (lTxt, idx) {
+      const hasR = idx < rItems.length;
+      const ansNum = leftToRight[idx];
+      return (
+        '<tr>' +
+        '<td class="eb-mp-num">' + (hasR ? qDNum(idx + 1) : '') + '</td>' +
+        '<td class="eb-mp-right">' + (hasR ? utils.renderMathHtml(rItems[idx], qIsSec) : '') + '</td>' +
+        '<td class="eb-mp-mid">(' + (ansNum ? '<strong style="color:#047857;">' + qDNum(ansNum) + '</strong>' : '&nbsp;&nbsp;') + ')</td>' +
+        '<td class="eb-mp-left">' + utils.renderMathHtml(lTxt, qIsSec) + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    return (
+      '<div class="eb-q-match-preview">' +
+      '<table class="eb-mp-tbl" dir="rtl">' +
+      '<thead><tr><th style="width:38px;">م</th><th>العمود (أ)</th><th style="width:78px;">رقم الإجابة</th><th>العمود (ب)</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+      '</table>' +
+      '</div>'
+    );
+  }
+
   function renderQuestionEditorCard(q, idx) {
     const utils = getUtils();
     const isEditing = state.editingIndex === idx;
-    const typeLabel = q.type === 'mcq' ? 'اختيار من متعدد' : (q.type === 'tf' ? 'صواب وخطأ' : 'مسألة مقالية');
+    const typeLabel = q.type === 'mcq'
+      ? 'اختيار من متعدد'
+      : (q.type === 'tf'
+        ? 'صواب وخطأ'
+        : (q.type === 'matching' ? ('مزاوجة (' + ((q.rightItems && q.rightItems.length) || 4) + '×' + ((q.leftItems && q.leftItems.length) || 5) + ')') : 'مسألة مقالية'));
     const qIsSec = isSecondaryBook();
     const qDNum = function (v) {
       const s = v === null || v === undefined ? '' : String(v);
@@ -1353,6 +1839,8 @@
       }).join('') + '</div>';
     } else if (q.type === 'tf') {
       previewSnippet = '<div class="eb-q-tf-preview">الإجابة الصحيحة: <strong>' + (q.is_true ? 'صواب (✓)' : 'خطأ (✗)') + '</strong></div>';
+    } else if (q.type === 'matching') {
+      previewSnippet = renderMatchingPreviewSnippet(q, qIsSec, qDNum, utils);
     } else {
       previewSnippet = '<div class="eb-q-essay-preview"><strong>الحل النموذجي:</strong> ' + utils.renderMathHtml(q.ans || '', qIsSec) + '</div>';
     }
@@ -1381,6 +1869,19 @@
           '<label class="eb-radio-lbl"><input type="radio" name="eb-edit-tf-' + idx + '" value="false" ' + (!q.is_true ? 'checked' : '') + '> <span>خطأ (✗)</span></label>' +
           '</div>' +
           '<div class="eb-field"><label>التفسير الرياضي:</label><input id="eb-edit-exp-' + idx + '" type="text" value="' + utils.escapeHtml(utils.stripMathToInputText(q.explanation || '', qIsSec)) + '"></div>';
+      } else if (q.type === 'matching') {
+        typeFields = renderMatchingRowsEditor({
+          utils: utils,
+          isSec: qIsSec,
+          dNum: qDNum,
+          prefix: 'eb-edit-' + idx,
+          rightItems: q.rightItems || [],
+          leftItems: q.leftItems || [],
+          matches: q.matches || [],
+          onRowsChange: 'window.ExamBuilder.setEditMatchingRows(' + idx + ', this.value)',
+          onShuffle: 'window.ExamBuilder.shuffleEditMatching(' + idx + ')',
+          showAutoShuffle: false
+        });
       } else {
         typeFields =
           '<div class="eb-field"><label>الحل النموذجي:</label><textarea id="eb-edit-ans-' + idx + '" rows="2">' + utils.escapeHtml(utils.stripMathToInputText(q.ans || '', qIsSec)) + '</textarea></div>' +
@@ -1460,8 +1961,19 @@
   function renderCustomQuestionForm() {
     const utils = getUtils();
     const isSec = isSecondaryBook();
+    const dNum = function (v) {
+      const s = v === null || v === undefined ? '' : String(v);
+      return isSec ? utils.toWesternDigits(s) : utils.toEasternDigits(s);
+    };
     const choiceLetters = (isSec && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : utils.CHOICE_LETTERS;
     const t = state.customType;
+    const defaultPrompt = t === 'matching'
+      ? (state.customMatchingPrompt || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:')
+      : '';
+    const defaultMarks = t === 'matching'
+      ? dNum(state.customMatchingRows)
+      : (t === 'essay' ? (isSec ? '2' : '٢') : (isSec ? '1' : '١'));
+
     return `
       <form class="eb-custom-form" onsubmit="window.ExamBuilder.saveCustomQuestion(event)">
         <div class="eb-card-header" style="margin-bottom:10px;">
@@ -1471,15 +1983,16 @@
         <div class="eb-custom-type-tabs">
           <button type="button" class="qb-act-btn ${t === 'mcq' ? 'active-type' : ''}" onclick="window.ExamBuilder.setCustomType('mcq')">اختيار من متعدد</button>
           <button type="button" class="qb-act-btn ${t === 'tf' ? 'active-type' : ''}" onclick="window.ExamBuilder.setCustomType('tf')">صواب وخطأ</button>
+          <button type="button" class="qb-act-btn ${t === 'matching' ? 'active-type' : ''}" onclick="window.ExamBuilder.setCustomType('matching')">🔗 مزاوجة (عمود أ / عمود ب)</button>
           <button type="button" class="qb-act-btn ${t === 'essay' ? 'active-type' : ''}" onclick="window.ExamBuilder.setCustomType('essay')">مسألة مقالية</button>
         </div>
         <div class="eb-field">
           <label>نص السؤال:</label>
-          <textarea id="eb-cust-q" rows="2" placeholder="اكتب نص السؤال هنا..." required></textarea>
+          <textarea id="eb-cust-q" rows="2" placeholder="اكتب نص السؤال هنا..." required>${utils.escapeHtml(defaultPrompt)}</textarea>
         </div>
         <div class="eb-field" style="max-width:180px;">
           <label>الدرجة:</label>
-          <input id="eb-cust-marks" type="text" value="${t === 'essay' ? (isSec ? '2' : '٢') : (isSec ? '1' : '١')}" required>
+          <input id="eb-cust-marks" type="text" value="${defaultMarks}" required>
         </div>
         ${t === 'mcq' ? (
           '<div class="eb-edit-opts-grid">' +
@@ -1499,6 +2012,20 @@
           '<label class="eb-radio-lbl"><input type="radio" name="eb-cust-tf" value="false"> <span>خطأ (✗)</span></label>' +
           '</div>' +
           '<div class="eb-field"><label>التفسير الرياضي (اختياري):</label><input id="eb-cust-exp" type="text" placeholder="التعليل..."></div>'
+        ) : t === 'matching' ? (
+          renderMatchingRowsEditor({
+            utils: utils,
+            isSec: isSec,
+            dNum: dNum,
+            prefix: 'eb-cust',
+            rightItems: state.customMatchingRight,
+            leftItems: state.customMatchingLeft,
+            matches: state.customMatchingMatches,
+            onRowsChange: 'window.ExamBuilder.setCustomMatchingRows(this.value)',
+            onShuffle: 'window.ExamBuilder.shuffleCustomMatching()',
+            showAutoShuffle: true,
+            autoShuffle: state.customMatchingAutoShuffle
+          })
         ) : (
           '<div class="eb-field"><label>الحل النموذجي:</label><textarea id="eb-cust-ans" rows="2" placeholder="خطوات الحل النموذجية..."></textarea></div>' +
           '<div class="eb-field" style="max-width:180px;"><label>عدد أسطر الكتابة:</label><input id="eb-cust-lines" type="text" value="' + (isSec ? '3' : '٣') + '"></div>'
@@ -1558,6 +2085,11 @@
     saveInlineEdit: saveInlineEdit,
     toggleCustomModal: toggleCustomModal,
     setCustomType: setCustomType,
+    setCustomMatchingRows: setCustomMatchingRows,
+    shuffleCustomMatching: shuffleCustomMatching,
+    setEditMatchingRows: setEditMatchingRows,
+    shuffleEditMatching: shuffleEditMatching,
+    refreshMatchSelects: refreshMatchSelects,
     saveCustomQuestion: saveCustomQuestion,
     clearExam: clearExam,
     togglePreview: togglePreview,

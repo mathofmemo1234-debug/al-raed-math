@@ -1890,6 +1890,17 @@
       const expText = q.explanation ? (' — ' + formatMathForWordHtml(q.explanation, opts)) : '';
       return '<strong>الإجابة النموذجية:</strong> ' + tfAns + expText;
     }
+    if (qType === 'matching' && Array.isArray(q.leftItems)) {
+      const matches = Array.isArray(q.matches) ? q.matches : [];
+      const leftToRight = {};
+      matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
+      const parts = q.leftItems.map(function (lTxt, lIdx) {
+        const rNum = leftToRight[lIdx];
+        const tag = rNum ? ('(' + (isSec ? String(rNum) : toEasternDigits(rNum)) + ')') : '(زائدة)';
+        return tag + ' ← ' + formatMathForWordHtml(lTxt, opts);
+      });
+      return '<strong>الإجابة النموذجية:</strong> ' + parts.join(' &nbsp;|&nbsp; ');
+    }
     if (q.ans) {
       return '<strong>الحل النموذجي:</strong> ' + formatMathForWordHtml(q.ans, opts);
     }
@@ -2005,6 +2016,43 @@
         headerRow + rows +
         '</table>'
       );
+    }
+
+    if (qType === 'matching') {
+      return items.map(function (q, i) {
+        const qNum = opts.numbered ? (isSec ? String(startNum + i) : toEasternDigits(startNum + i)) : (isSec ? '1' : '١');
+        const qText = formatMathForWordHtml(q.q || q.statement || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:', opts);
+        const figHtml = buildWordFigHtml(q, imageMap, isSec);
+        const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
+        const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
+        const rowCount = Math.max(rItems.length + 1, lItems.length);
+        const rowsHtml = [];
+        for (let r = 0; r < rowCount; r++) {
+          const hasR = r < rItems.length;
+          const hasL = r < lItems.length;
+          const rNum = hasR ? (isSec ? String(r + 1) : toEasternDigits(r + 1)) : '';
+          rowsHtml.push(
+            '<tr>' +
+            '<td style="width:6%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; ' + cellFont + '">' + rNum + '</td>' +
+            '<td style="width:39%; border:1px solid #000; text-align:right; vertical-align:middle; padding:4pt 6pt; ' + cellFont + '">' + (hasR ? formatMathForWordHtml(rItems[r], opts) : '') + '</td>' +
+            '<td style="width:13%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; white-space:nowrap; ' + cellFont + '">( &nbsp;&nbsp;&nbsp; )</td>' +
+            '<td style="width:42%; border:1px solid #000; text-align:right; vertical-align:middle; padding:4pt 6pt; ' + cellFont + '">' + (hasL ? formatMathForWordHtml(lItems[r], opts) : '') + '</td>' +
+            '</tr>'
+          );
+        }
+        return (
+          '<table dir="rtl" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; border:1px solid #000; margin-bottom:8pt; direction:rtl;">' +
+          '<tr><td colspan="4" style="border:1px solid #000; background:#F2F2F2; text-align:right; font-weight:bold; padding:5pt 8pt; ' + cellFont + '">' + qNum + ' - ' + qText + figHtml + '</td></tr>' +
+          '<tr>' +
+          '<td style="width:6%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">م</td>' +
+          '<td style="width:39%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">العمود (أ)</td>' +
+          '<td style="width:13%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">رقم الإجابة</td>' +
+          '<td style="width:42%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">العمود (ب)</td>' +
+          '</tr>' +
+          rowsHtml.join('') +
+          '</table>'
+        );
+      }).join('');
     }
 
     const rows = items.map(function (q, i) {
@@ -2124,15 +2172,21 @@
 
     if (opts.header) {
       const botRib = (imageMap && imageMap['assets/img/exam_bottom_ribbon.png']) || { dataUrl: toClipboardUrl('assets/img/exam_bottom_ribbon.png'), width: 640 };
-      const teacherName = isSec ? escapeHtml(opts.header.teacher || '') : escapeHtml(toEasternDigits(opts.header.teacher || ''));
+      const includeTeacher = opts.header.includeTeacher !== false;
+      const includePrincipal = opts.header.includePrincipal !== false;
+      const teacherRaw = opts.header.teacher !== undefined ? opts.header.teacher : '';
+      const teacherName = isSec ? escapeHtml(teacherRaw) : escapeHtml(toEasternDigits(teacherRaw));
       const principalName = isSec ? escapeHtml(opts.header.principal || '') : escapeHtml(toEasternDigits(opts.header.principal || ''));
+      const sigCells = [];
+      const colW = (includeTeacher && includePrincipal) ? '50%' : '100%';
+      if (includeTeacher) sigCells.push('<td style="width:' + colW + '; text-align:center; border:none; font-weight:bold; font-size:11.5pt;">معلم المادة<br/>' + teacherName + '</td>');
+      if (includePrincipal) sigCells.push('<td style="width:' + colW + '; text-align:center; border:none; font-weight:bold; font-size:11.5pt;">مدير المدرسة<br/>' + principalName + '</td>');
+      const sigTbl = sigCells.length
+        ? ('<table dir="rtl" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; border:none; margin-top:6pt;"><tr>' + sigCells.join('') + '</tr></table>')
+        : '';
       parts.push(
         '<div dir="rtl" style="text-align:center; font-weight:bold; font-size:12pt; margin-top:10pt;">انتهت الأسئلة — مع خالص الدعوات بالتوفيق والنجاح</div>' +
-        '<table dir="rtl" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; border:none; margin-top:6pt;">' +
-        '<tr>' +
-        '<td style="width:50%; text-align:center; border:none; font-weight:bold; font-size:11.5pt;">معلم المادة<br/>' + teacherName + '</td>' +
-        '<td style="width:50%; text-align:center; border:none; font-weight:bold; font-size:11.5pt;">مدير المدرسة<br/>' + principalName + '</td>' +
-        '</tr></table>' +
+        sigTbl +
         (botRib.dataUrl ? '<div style="text-align:center; margin-top:6pt;"><img src="' + escapeHtml(botRib.dataUrl) + '" width="640" style="width:100%; max-height:28px; object-fit:contain;" /></div>' : '')
       );
     }
@@ -2178,6 +2232,24 @@
         if (opts.includeAnswers) {
           const exp = q.explanation ? (' — ' + stripMathToPlain(q.explanation, isSec)) : '';
           lines.push(RLM + 'الإجابة النموذجية: ' + (q.is_true ? 'صواب' : 'خطأ') + exp);
+        }
+      } else if (qType === 'matching' && Array.isArray(q.leftItems)) {
+        const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
+        const lItems = q.leftItems;
+        const rowCount = Math.max(rItems.length + 1, lItems.length);
+        for (let r = 0; r < rowCount; r++) {
+          const rStr = r < rItems.length ? ((isSec ? String(r + 1) : toEasternDigits(r + 1)) + ') ' + stripMathToPlain(rItems[r], isSec)) : '';
+          const lStr = r < lItems.length ? stripMathToPlain(lItems[r], isSec) : '';
+          lines.push(RLM + (rStr ? rStr + '   |   (   )   |   ' : '—   |   (   )   |   ') + lStr);
+        }
+        if (opts.includeAnswers && Array.isArray(q.matches)) {
+          const leftToRight = {};
+          q.matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
+          const ansList = lItems.map(function (lTxt, lIdx) {
+            const rNum = leftToRight[lIdx];
+            return (rNum ? ('(' + (isSec ? String(rNum) : toEasternDigits(rNum)) + ')') : '(زائدة)') + ' ← ' + stripMathToPlain(lTxt, isSec);
+          }).join(' | ');
+          lines.push(RLM + 'الإجابة النموذجية: ' + ansList);
         }
       } else {
         const lineCount = Math.max(2, Math.min(6, toWesternNumber(q.lines, 3)));

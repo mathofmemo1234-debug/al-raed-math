@@ -351,17 +351,43 @@ def _esc_html(s, is_sec=False):
     return text
 
 
+def _is_matching_q(q):
+    return isinstance(q, dict) and (
+        q.get("type") == "matching"
+        or (isinstance(q.get("rightItems"), list) and isinstance(q.get("leftItems"), list))
+    )
+
+
+def _format_matching_answer_summary(q, is_sec=False):
+    l_items = q.get("leftItems") or []
+    matches = q.get("matches") or []
+    left_to_right = {}
+    for r_idx, l_idx in enumerate(matches):
+        try:
+            left_to_right[int(l_idx)] = r_idx + 1
+        except (TypeError, ValueError):
+            pass
+    parts = []
+    for l_idx, l_txt in enumerate(l_items):
+        r_num = left_to_right.get(l_idx)
+        tag = f"({format_stage_digits(str(r_num), is_sec)})" if r_num else "(زائدة)"
+        parts.append(f"{tag} ← {l_txt}")
+    return "  |  ".join(parts)
+
+
 def _group_questions(questions, group_by_type=True):
     if not group_by_type:
         return [{"title": "أسئلة الاختبار", "items": questions}]
     mcqs = [q for q in questions if q.get("type") == "mcq"]
     tfs = [q for q in questions if q.get("type") == "tf"]
-    essays = [q for q in questions if q.get("type") not in ("mcq", "tf")]
+    matchings = [q for q in questions if _is_matching_q(q)]
+    essays = [q for q in questions if q.get("type") not in ("mcq", "tf") and not _is_matching_q(q)]
     sections = []
-    ordinals = ["السؤال الأول", "السؤال الثاني", "السؤال الثالث"]
+    ordinals = ["السؤال الأول", "السؤال الثاني", "السؤال الثالث", "السؤال الرابع"]
     groups = [
         ("اختر الإجابة الصحيحة لكل فقرة مما يأتي:", mcqs),
         ("ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام العبارة الخاطئة:", tfs),
+        ("زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:", matchings),
         ("أجب عن المسائل الآتية موضحاً خطوات الحل:", essays),
     ]
     idx = 0
@@ -379,9 +405,12 @@ def _group_questions(questions, group_by_type=True):
 def _split_type_runs(items):
     runs = []
     for q in items:
-        qt = q.get("type")
-        if qt not in ("mcq", "tf", "essay"):
-            qt = "mcq" if q.get("options") else ("tf" if isinstance(q.get("is_true"), bool) else "essay")
+        if _is_matching_q(q):
+            qt = "matching"
+        else:
+            qt = q.get("type")
+            if qt not in ("mcq", "tf", "essay"):
+                qt = "mcq" if q.get("options") else ("tf" if isinstance(q.get("is_true"), bool) else "essay")
         if not runs or runs[-1]["type"] != qt:
             runs.append({"type": qt, "items": [q]})
         else:
@@ -999,6 +1028,64 @@ def build_docx_bytes(payload):
                     set_p_rtl(p2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
                     add_ar_run(p2, "(          )", size=12.5, bold=True, color=BLACK)
 
+            elif rtype == "matching":
+                # 4-column Matching Table: [1.1, 7.3, 2.4, 7.7] = 18.5 cm
+                m_widths = [1.1, 7.3, 2.4, 7.7]
+                for q in ritems:
+                    global_q_num += 1
+                    r_items = q.get("rightItems") or []
+                    l_items = q.get("leftItems") or []
+                    row_count = max(len(r_items) + 1, len(l_items))
+                    m_tbl = doc.add_table(rows=row_count + 2, cols=4)
+                    set_table_rtl(m_tbl, borders=True, border_color="000000", col_widths_cm=m_widths, outer_sz="6", inner_sz="4")
+
+                    r_prompt = m_tbl.rows[0]
+                    prevent_row_split(r_prompt)
+                    for ci, w in enumerate(m_widths):
+                        set_cell_width_dxa(r_prompt.cells[ci], w)
+                    merged_mp = r_prompt.cells[0].merge(r_prompt.cells[3])
+                    set_cell_width_dxa(merged_mp, sum(m_widths))
+                    set_cell_shading(merged_mp, "F2F2F2")
+                    set_cell_margins(merged_mp, top=55, bottom=55, left=80, right=80)
+                    p_mp = merged_mp.paragraphs[0]
+                    set_p_rtl(p_mp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
+                    prompt_txt = q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:"
+                    add_ar_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
+                    add_question_image_docx(merged_mp, q, max_width_cm=10.0, max_height_cm=4.2)
+
+                    r_hdr = m_tbl.rows[1]
+                    prevent_row_split(r_hdr)
+                    for ci, (w, lbl) in enumerate(zip(m_widths, ["م", "العمود (أ)", "رقم الإجابة", "العمود (ب)"])):
+                        c = r_hdr.cells[ci]
+                        set_cell_width_dxa(c, w)
+                        set_cell_shading(c, "F2F2F2")
+                        c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                        set_cell_margins(c, top=45, bottom=45, left=60, right=60)
+                        p_mh = c.paragraphs[0]
+                        set_p_rtl(p_mh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
+                        add_ar_run(p_mh, lbl, size=12, bold=True, color=BLACK)
+
+                    for r_i in range(row_count):
+                        row = m_tbl.rows[r_i + 2]
+                        prevent_row_split(row)
+                        has_r = r_i < len(r_items)
+                        has_l = r_i < len(l_items)
+                        vals = [
+                            format_stage_digits(str(r_i + 1), is_sec) if has_r else "",
+                            r_items[r_i] if has_r else "",
+                            "(          )",
+                            l_items[r_i] if has_l else "",
+                        ]
+                        for ci, w in enumerate(m_widths):
+                            c = row.cells[ci]
+                            set_cell_width_dxa(c, w)
+                            c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            set_cell_margins(c, top=48, bottom=48, left=65, right=65)
+                            p_c = c.paragraphs[0]
+                            align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2) else WD_ALIGN_PARAGRAPH.RIGHT
+                            set_p_rtl(p_c, align, space_before=0, space_after=0)
+                            add_ar_run(p_c, vals[ci], size=12, bold=(ci in (0, 2)), color=BLACK)
+
             else:
                 # 2-column .doc Essay Table: [1.4, 17.1] = 18.5 cm
                 es_widths = [1.4, 17.1]
@@ -1051,23 +1138,31 @@ def build_docx_bytes(payload):
     set_p_rtl(p_end, WD_ALIGN_PARAGRAPH.CENTER, space_before=6, space_after=4, keep_next=True)
     add_ar_run(p_end, "انتهت الأسئلة                   مع خالص الدعوات بالتوفيق والنجاح", size=13, bold=True, color=BLACK)
 
-    sig_widths = [9.25, 9.25]
-    sig_tbl = doc.add_table(rows=1, cols=2)
-    set_table_rtl(sig_tbl, borders=False, col_widths_cm=sig_widths)
-    prevent_row_split(sig_tbl.rows[0])
-    teacher_name = header.get("teacher") or "أ. محمد عبدالله جمعة"
+    include_teacher = bool(header.get("includeTeacher", True))
+    include_principal = bool(header.get("includePrincipal", True))
+    teacher_name = header.get("teacher") if header.get("teacher") is not None else "أ. محمد عبدالله جمعة"
     principal_name = header.get("principal") or ""
+    sig_pairs = []
+    if include_teacher:
+        sig_pairs.append(("معلم المادة", teacher_name))
+    if include_principal:
+        sig_pairs.append(("مدير المدرسة", principal_name))
 
-    for s_i, (role_lbl, person_name) in enumerate([("معلم المادة", teacher_name), ("مدير المدرسة", principal_name)]):
-        c_sig = sig_tbl.rows[0].cells[s_i]
-        set_cell_width_dxa(c_sig, sig_widths[s_i])
-        set_cell_margins(c_sig, top=30, bottom=40, left=60, right=60)
-        p_sig1 = c_sig.paragraphs[0]
-        set_p_rtl(p_sig1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1)
-        add_ar_run(p_sig1, role_lbl, size=12, bold=True, color=BLACK)
-        p_sig2 = c_sig.add_paragraph()
-        set_p_rtl(p_sig2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_sig2, person_name, size=12, bold=True, color=DARK)
+    if sig_pairs:
+        sig_widths = [9.25, 9.25] if len(sig_pairs) == 2 else [18.5]
+        sig_tbl = doc.add_table(rows=1, cols=len(sig_pairs))
+        set_table_rtl(sig_tbl, borders=False, col_widths_cm=sig_widths)
+        prevent_row_split(sig_tbl.rows[0])
+        for s_i, (role_lbl, person_name) in enumerate(sig_pairs):
+            c_sig = sig_tbl.rows[0].cells[s_i]
+            set_cell_width_dxa(c_sig, sig_widths[s_i])
+            set_cell_margins(c_sig, top=30, bottom=40, left=60, right=60)
+            p_sig1 = c_sig.paragraphs[0]
+            set_p_rtl(p_sig1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1)
+            add_ar_run(p_sig1, role_lbl, size=12, bold=True, color=BLACK)
+            p_sig2 = c_sig.add_paragraph()
+            set_p_rtl(p_sig2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+            add_ar_run(p_sig2, person_name, size=12, bold=True, color=DARK)
 
     if os.path.isfile(BOTTOM_RIBBON_PATH):
         with open(BOTTOM_RIBBON_PATH, "rb") as f:
@@ -1118,6 +1213,9 @@ def build_docx_bytes(payload):
                 ans_txt = "صواب (✓)" if q.get("is_true") else "خطأ (✗)"
                 if q.get("explanation"):
                     ans_txt += f" — {q['explanation']}"
+            elif _is_matching_q(q):
+                type_lbl = "مزاوجة"
+                ans_txt = _format_matching_answer_summary(q, is_sec=is_sec)
             else:
                 type_lbl = "مسألة مقالية"
                 ans_txt = q.get("ans") or ""
@@ -1293,6 +1391,38 @@ def build_exam_html(payload):
                     f'<tbody>{"".join(rows_html)}</tbody>'
                     f'</table>'
                 )
+            elif rtype == "matching":
+                for q in ritems:
+                    global_q += 1
+                    r_items = q.get("rightItems") or []
+                    l_items = q.get("leftItems") or []
+                    row_count = max(len(r_items) + 1, len(l_items))
+                    fig_html = render_pdf_fig_html(q, "q-fig-tf")
+                    prompt_html = _esc_html(q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:", is_sec=is_sec)
+                    rows_html = []
+                    for r_i in range(row_count):
+                        has_r = r_i < len(r_items)
+                        has_l = r_i < len(l_items)
+                        r_num = _esc_html(str(r_i + 1), is_sec=is_sec) if has_r else ""
+                        r_txt = _esc_html(r_items[r_i], is_sec=is_sec) if has_r else ""
+                        l_txt = _esc_html(l_items[r_i], is_sec=is_sec) if has_l else ""
+                        rows_html.append(
+                            f'<tr>'
+                            f'<td class="m-num">{r_num}</td>'
+                            f'<td class="m-right">{r_txt}</td>'
+                            f'<td class="m-mid">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
+                            f'<td class="m-left">{l_txt}</td>'
+                            f'</tr>'
+                        )
+                    run_tables.append(
+                        f'<table class="doc-match-tbl" dir="rtl">'
+                        f'<thead>'
+                        f'<tr><th colspan="4" class="m-prompt">{_esc_html(str(global_q), is_sec=is_sec)} - {prompt_html}{fig_html}</th></tr>'
+                        f'<tr><th class="m-num">م</th><th class="m-right">العمود (أ)</th><th class="m-mid">رقم الإجابة</th><th class="m-left">العمود (ب)</th></tr>'
+                        f'</thead>'
+                        f'<tbody>{"".join(rows_html)}</tbody>'
+                        f'</table>'
+                    )
             else:
                 tbodies = []
                 for q in ritems:
@@ -1340,6 +1470,9 @@ def build_exam_html(payload):
                 ans_txt = "صواب (✓)" if q.get("is_true") else "خطأ (✗)"
                 if q.get("explanation"):
                     ans_txt += f" — {q['explanation']}"
+            elif _is_matching_q(q):
+                t_lbl = "مزاوجة"
+                ans_txt = _format_matching_answer_summary(q, is_sec=is_sec)
             else:
                 t_lbl = "مسألة مقالية"
                 ans_txt = q.get("ans") or ""
@@ -1376,8 +1509,20 @@ def build_exam_html(payload):
         if (val or "").strip()
     )
 
-    teacher_name = _esc_html(header.get("teacher") or "أ. محمد عبدالله جمعة", is_sec=is_sec)
+    include_teacher = bool(header.get("includeTeacher", True))
+    include_principal = bool(header.get("includePrincipal", True))
+    raw_teacher = header.get("teacher") if header.get("teacher") is not None else "أ. محمد عبدالله جمعة"
+    teacher_name = _esc_html(raw_teacher, is_sec=is_sec)
     principal_name = _esc_html(header.get("principal") or "", is_sec=is_sec)
+    sig_cells_html = []
+    if include_teacher:
+        sig_cells_html.append(f"<td><div>معلم المادة</div><div>{teacher_name}</div></td>")
+    if include_principal:
+        sig_cells_html.append(f"<td><div>مدير المدرسة</div><div>{principal_name}</div></td>")
+    sig_table_html = (
+        f'<table class="sig-tbl" dir="rtl"><tr>{"".join(sig_cells_html)}</tr></table>'
+        if sig_cells_html else ""
+    )
     default_year_html = "1448 هـ" if is_sec else "١٤٤٨ هـ"
     default_duration_html = "45 دقيقة" if is_sec else "٤٥ دقيقة"
 
@@ -1448,19 +1593,26 @@ def build_exam_html(payload):
   .sec-title-cell {{ flex: 1; text-align: right; font-weight: 800; font-size: 13.5px; color: #000000; padding-left: 8px; }}
   .score-box-tbl {{ width: 19%; min-width: 110px; border-collapse: collapse; flex-shrink: 0; break-inside: avoid; page-break-inside: avoid; }}
 
-  .doc-mcq-tbl, .doc-tf-tbl, .doc-es-tbl {{
+  .doc-mcq-tbl, .doc-tf-tbl, .doc-es-tbl, .doc-match-tbl {{
     width: 100%;
     border-collapse: collapse;
     margin-bottom: 6px;
     border: 1.2px solid #000000;
   }}
   tbody.q-pair {{ break-inside: avoid; page-break-inside: avoid; }}
-  .doc-mcq-tbl td, .doc-tf-tbl td, .doc-tf-tbl th, .doc-es-tbl td {{
+  .doc-mcq-tbl td, .doc-tf-tbl td, .doc-tf-tbl th, .doc-es-tbl td, .doc-match-tbl td, .doc-match-tbl th {{
     border: 1px solid #000000;
     padding: 4px 6px;
     font-size: 12px;
     vertical-align: middle;
   }}
+  .doc-match-tbl {{ break-inside: avoid; page-break-inside: avoid; }}
+  .doc-match-tbl th {{ background: #F2F2F2; font-weight: 800; text-align: center; }}
+  .doc-match-tbl th.m-prompt {{ text-align: right; }}
+  .m-num {{ width: 6%; text-align: center; font-weight: 800; }}
+  .m-right {{ width: 39%; text-align: right; font-weight: 600; }}
+  .m-mid {{ width: 13%; text-align: center; font-weight: 700; white-space: nowrap; }}
+  .m-left {{ width: 42%; text-align: right; font-weight: 600; }}
   .q-num-cell, .es-num {{ width: 5.5%; text-align: center; font-weight: 800; background: #ffffff; }}
   .q-prompt-cell, .es-prompt {{ width: 94.5%; background: #F2F2F2; font-weight: 700; text-align: right; vertical-align: top; }}
   .mcq-let {{ width: 4.5%; text-align: center; font-weight: 800; background: #ffffff; }}
@@ -1578,12 +1730,7 @@ def build_exam_html(payload):
 
           <div class="closing-wrap">
             <div class="closing-blessing">انتهت الأسئلة &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; مع خالص الدعوات بالتوفيق والنجاح</div>
-            <table class="sig-tbl" dir="rtl">
-              <tr>
-                <td><div>معلم المادة</div><div>{teacher_name}</div></td>
-                <td><div>مدير المدرسة</div><div>{principal_name}</div></td>
-              </tr>
-            </table>
+            {sig_table_html}
             {bot_rib_html}
           </div>
 

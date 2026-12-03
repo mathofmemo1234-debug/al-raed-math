@@ -4063,6 +4063,23 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   text-align: center !important;
   min-width: 1em;
 }
+.ar-mixed {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  direction: rtl !important;
+  align-items: center !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+  unicode-bidi: isolate !important;
+  gap: 3px !important;
+  margin: 0 3px !important;
+}
+.ar-mixed-whole {
+  display: inline-block !important;
+  font-weight: 700 !important;
+  font-size: 1.08em !important;
+  line-height: 1 !important;
+}
 
 /* ==========================================================================
    المرحلة الثانوية: الأرقام الإنجليزية حصراً (0-9) وصيغ المعادلات LTR

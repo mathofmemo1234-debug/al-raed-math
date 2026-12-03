@@ -781,9 +781,16 @@
 
   function formatArabicVerticalFractions(html) {
     if (!html || html.indexOf('/') === -1) return html;
-    // تطبيق الكسور الرأسية على النصوص خارج وسوم HTML فقط لحماية الوسوم والخصائص
+    // تطبيق الكسور والأعداد الكسرية الرأسية على النصوص خارج وسوم HTML فقط لحماية الوسوم والخصائص
     return String(html).split(/(<[^>]+>|___[A-Z]+___)/).map(function (seg) {
       if (!seg || seg.charAt(0) === '<' || /^___[A-Z]+___$/.test(seg) || seg.indexOf('/') === -1) return seg;
+      // 0. الأعداد الكسرية العربية (مثل ٤ و ١/٢ أو ٤ ١/٢) ← الكسر يميناً والعدد الصحيح يساراً دون (و/ي) ودون كسر السطر
+      seg = seg.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
+        const before = str.slice(0, offset);
+        if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
+        if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+        return '<span class="ar-mixed" dir="rtl"><span class="ar-frac"><span class="ar-frac-num">' + n + '</span><span class="ar-frac-den">' + d + '</span></span><span class="ar-mixed-whole">' + whole + '</span></span>';
+      });
       // 1. كسور بأقواس مشرقية مثل (١ + ١) / (٢ + ٢) أو (٤٥÷١٥)/(٦٠÷١٥)
       seg = seg.replace(/\(([٠-٩□]+(?:\s*[+\-×÷]\s*[٠-٩□]+)+)\)\s*\/\s*\(([٠-٩□]+(?:\s*[+\-×÷]\s*[٠-٩□]+)+)\)/g,
         '<span class="ar-frac"><span class="ar-frac-num">$1</span><span class="ar-frac-den">$2</span></span>');
@@ -795,6 +802,16 @@
       });
       return seg;
     }).join('');
+  }
+
+  function formatArabicMixedNumbersPlain(text) {
+    if (!text || text.indexOf('/') === -1) return text;
+    return String(text).replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
+      const before = str.slice(0, offset);
+      if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
+      if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+      return n + '/' + d + '\u200F ' + whole;
+    });
   }
 
   function cleanTexCell(cell) {
@@ -1285,6 +1302,15 @@
       const ph = '___ARPOW' + numToAlpha(i) + '___';
       s = s.split(ph).join(htmlTag);
     });
+    s = s.split(/(<[^>]+>)/).map(function (seg) {
+      if (!seg || seg.charAt(0) === '<' || seg.indexOf('/') === -1) return seg;
+      return seg.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
+        const before = str.slice(0, offset);
+        if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
+        if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+        return '<span dir="rtl" style="direction:rtl; unicode-bidi:isolate; white-space:nowrap; font-weight:bold;">' + n + '/' + d + '\u200F ' + whole + '</span>';
+      });
+    }).join('');
     return restoreWordMats(s);
   }
 
@@ -1711,6 +1737,9 @@
       });
       return toWesternDigits(s.replace(/<[^>]+>/g, '').trim());
     }
+    s = s.replace(/<span\s+class=["']ar-mixed["'][^>]*>\s*<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>\s*<span\s+class=["']ar-mixed-whole["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d, w) {
+      return toEasternDigits(String(n || '').replace(/<[^>]+>/g, '').trim()) + '/' + toEasternDigits(String(d || '').replace(/<[^>]+>/g, '').trim()) + '\u200F ' + toEasternDigits(String(w || '').replace(/<[^>]+>/g, '').trim());
+    });
     s = s.replace(/<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d) {
       return toEasternDigits(String(n || '').replace(/<[^>]+>/g, '').trim()) + '/' + toEasternDigits(String(d || '').replace(/<[^>]+>/g, '').trim());
     });
@@ -1729,7 +1758,7 @@
     s = s.replace(/([₀₁₂₃₄₅₆₇₈₉]+)/g, function (subs) {
       return '_' + Array.from(subs).map(function (c) { return UNICODE_SUB_TO_EASTERN_MAP[c] || c; }).join('');
     });
-    return toEasternDigits(s.replace(/<[^>]+>/g, '').trim());
+    return formatArabicMixedNumbersPlain(toEasternDigits(s.replace(/<[^>]+>/g, '').trim()));
   }
 
   /**

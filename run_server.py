@@ -348,6 +348,33 @@ def _esc_html(s, is_sec=False):
             text = text.replace(ph, val)
         if text == prev:
             break
+    if not is_sec and "/" in text:
+        parts = re.split(r'(<[^>]+>)', text)
+        out_parts = []
+        for seg in parts:
+            if not seg or seg.startswith("<") or "/" not in seg:
+                out_parts.append(seg)
+                continue
+            def _repl_mixed_html(m):
+                before = seg[:m.start()]
+                if re.search(r'[٠-٩٫□]\s*/\s*$', before):
+                    return m.group(0)
+                w, n, d = m.group(1), m.group(2), m.group(3)
+                if re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', w) or re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', n) or re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', d):
+                    return m.group(0)
+                return f'<span class="ar-mixed" dir="rtl"><span class="ar-frac"><span class="ar-frac-num">{n}</span><span class="ar-frac-den">{d}</span></span><span class="ar-mixed-whole">{w}</span></span>'
+            seg = re.sub(
+                r'([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫/])',
+                _repl_mixed_html,
+                seg,
+            )
+            seg = re.sub(
+                r'(?<![٠-٩٫/])([٠-٩]+(?:٫[٠-٩]+)?|□)\s*/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫/])',
+                lambda fm: fm.group(0) if (re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', fm.group(1)) or re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', fm.group(2))) else f'<span class="ar-frac"><span class="ar-frac-num">{fm.group(1)}</span><span class="ar-frac-den">{fm.group(2)}</span></span>',
+                seg,
+            )
+            out_parts.append(seg)
+        text = "".join(out_parts)
     return text
 
 
@@ -583,12 +610,32 @@ def build_docx_bytes(payload):
         if not text:
             return None
         text_str = str(text)
-        # Convert .ar-frac spans into parenthesized fraction text before parsing scripts
+        # Convert .ar-mixed and .ar-frac spans into clean text before parsing scripts
+        text_str = re.sub(
+            r'<span class="ar-mixed"[^>]*>\s*<span class="ar-frac"[^>]*><span class="ar-frac-num">([\s\S]*?)</span><span class="ar-frac-den">([\s\S]*?)</span></span>\s*<span class="ar-mixed-whole">([\s\S]*?)</span>\s*</span>',
+            lambda mm: f'{mm.group(1).strip()}/{mm.group(2).strip()}\u200F {mm.group(3).strip()}',
+            text_str,
+        )
         text_str = re.sub(
             r'<span class="ar-frac"><span class="ar-frac-num">([\s\S]*?)</span><span class="ar-frac-den">([\s\S]*?)</span></span>',
             lambda fm: f'({fm.group(1)})/({fm.group(2)})',
             text_str,
         )
+        if not is_sec and "/" in text_str:
+            east_txt = format_stage_digits(text_str, is_sec=False)
+            def _repl_mixed_docx(m):
+                before = east_txt[:m.start()]
+                if re.search(r'[٠-٩٫□]\s*/\s*$', before):
+                    return m.group(0)
+                w, n, d = m.group(1), m.group(2), m.group(3)
+                if re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', w) or re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', n) or re.match(r'^(?:١٤|١٩|٢٠)[٠-٩]{2}$', d):
+                    return m.group(0)
+                return f'{n}/{d}\u200F {w}'
+            text_str = re.sub(
+                r'([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫/])',
+                _repl_mixed_docx,
+                east_txt,
+            )
 
         # If secondary LTR math wrapper is present, split and emit math inner spans in LTR Times New Roman
         math_wrap_pat = re.compile(r'<span class="(sec-math|ltr-math)"[^>]*>([\s\S]*?)</span>')
@@ -1587,7 +1634,7 @@ def build_exam_html(payload):
             decls.append(f"font-style: {st_css} !important;")
         decl_str = " ".join(decls)
         rules = [
-            f".katex, .sec-math, .ltr-math, .ar-pow, .sec-pow, .ar-frac, .sec-matrix-container {{ {decl_str} }}"
+            f".katex, .sec-math, .ltr-math, .ar-pow, .sec-pow, .ar-frac, .ar-mixed, .ar-mixed-whole, .sec-matrix-container {{ {decl_str} }}"
         ]
         if font_cfg["mathFontScope"] == "all":
             rules.append(
@@ -1755,6 +1802,8 @@ def build_exam_html(payload):
   .ar-frac {{ display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.88em; line-height: 1.05; direction: rtl; unicode-bidi: isolate; }}
   .ar-frac-num {{ border-bottom: 1.5px solid currentColor; padding: 0 4px 1px; text-align: center; display: block; }}
   .ar-frac-den {{ padding: 1px 4px 0; text-align: center; display: block; }}
+  .ar-mixed {{ display: inline-flex; flex-direction: row; direction: rtl; align-items: center; vertical-align: middle; white-space: nowrap; unicode-bidi: isolate; gap: 3px; margin: 0 3px; }}
+  .ar-mixed-whole {{ display: inline-block; font-weight: 700; font-size: 1.08em; line-height: 1; }}
   .sec-math, .ltr-math {{ direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: 'Cambria Math', 'Times New Roman', serif; }}
   .sec-pow {{ direction: ltr; unicode-bidi: isolate; display: inline-flex; align-items: baseline; font-family: 'Cambria Math', 'Times New Roman', serif; }}
   .sec-pow sup {{ font-size: 0.72em; line-height: 1; vertical-align: super; margin-left: 1px; }}

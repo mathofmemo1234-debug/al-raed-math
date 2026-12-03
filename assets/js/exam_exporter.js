@@ -74,7 +74,7 @@
     }
 
     const rules = [];
-    const mathSel = '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .sec-matrix-container';
+    const mathSel = '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed, .a4-doc-sheet .ar-mixed-whole, .a4-doc-sheet .sec-matrix-container';
     rules.push(mathSel + ' { ' + mathDecls.join(' ') + ' }');
 
     if (cfg.mathFontScope === 'all') {
@@ -484,6 +484,8 @@
   .ar-frac { display: inline-flex !important; flex-direction: column !important; align-items: center !important; vertical-align: middle !important; line-height: 1.05 !important; margin: 0 3px !important; font-weight: 700 !important; font-size: 0.92em !important; }
   .ar-frac-num { display: block !important; padding: 0 3px 1.5px 3px !important; border-bottom: 1.4px solid #000 !important; text-align: center !important; }
   .ar-frac-den { display: block !important; padding: 1.5px 3px 0 3px !important; text-align: center !important; }
+  .ar-mixed { display: inline-flex !important; flex-direction: row !important; direction: rtl !important; align-items: center !important; vertical-align: middle !important; white-space: nowrap !important; unicode-bidi: isolate !important; gap: 3px !important; margin: 0 3px !important; }
+  .ar-mixed-whole { display: inline-block !important; font-weight: 700 !important; font-size: 1.08em !important; line-height: 1 !important; }
   .sec-exp { font-size: 0.72em !important; font-weight: 700 !important; font-style: normal !important; vertical-align: super !important; line-height: 0 !important; }
   .sec-matrix-container { display: inline-flex; align-items: stretch; vertical-align: middle; margin: 0 4px; direction: ltr !important; unicode-bidi: isolate; font-family: 'Cambria Math', 'Times New Roman', serif; line-height: 1.2; }
   .sec-det-container { border-left: 1.8px solid #000; border-right: 1.8px solid #000; padding: 2px 6px; }
@@ -817,6 +819,20 @@
       });
     if (utils && utils.formatMathExponents) {
       textStr = utils.formatMathExponents(textStr, !!o.isSecondary);
+    }
+    if (!o.isSecondary) {
+      textStr = textStr.replace(/<span\s+class=["']ar-mixed["'][^>]*>\s*<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>\s*<span\s+class=["']ar-mixed-whole["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d, w) {
+        return String(n || '').replace(/<[^>]+>/g, '').trim() + '/' + String(d || '').replace(/<[^>]+>/g, '').trim() + '\u200F ' + String(w || '').replace(/<[^>]+>/g, '').trim();
+      });
+      if (utils && utils.toEasternDigits) {
+        const eastStr = utils.toEasternDigits(textStr);
+        textStr = eastStr.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
+          const before = str.slice(0, offset);
+          if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
+          if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+          return n + '/' + d + '\u200F ' + whole;
+        });
+      }
     }
 
     function _buildSingleRunXml(t, vAlignMode, isLtr, isMathSpan) {

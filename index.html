@@ -22,7 +22,7 @@
   <script src="assets/vendor/katex/auto-render.min.js?v=20261202_v16"></script>
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="assets/css/platform.css?v=20261203_v20">
+  <link rel="stylesheet" href="assets/css/platform.css?v=20261203_v21">
   
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -116,6 +116,10 @@
           <button type="button" class="nav-more-item" onclick="window.Platform.switchView('builder'); window.Platform.toggleMoreMenu();">
             <span>➕</span>
             <span>استوديو إضافة درس</span>
+          </button>
+          <button type="button" class="nav-more-item" onclick="window.InteractiveHtmlGenerator && window.InteractiveHtmlGenerator.showMultiLessonModal(); window.Platform.toggleMoreMenu();">
+            <span>🌐</span>
+            <span>حقيبة HTML تفاعلية (مجموعة دروس)</span>
           </button>
           <button type="button" class="nav-more-item pwa-install-btn" onclick="window.PWAManager && window.PWAManager.installPWA(); window.Platform.toggleMoreMenu();">
             <span>📲</span>
@@ -315,7 +319,7 @@
   <script src="assets/js/exam_exporter.js?v=20261203_v20"></script>
   <script src="assets/js/question_bank.js?v=20261202_v16"></script>
   <script src="assets/js/exam_builder.js?v=20261203_v20"></script>
-  <script src="assets/js/interactive_html_generator.js?v=20261203_v20"></script>
+  <script src="assets/js/interactive_html_generator.js?v=20261203_v21"></script>
   <script src="assets/js/concept_explainer.js?v=20261202_v16"></script>
   <script src="assets/js/pwa_manager.js?v=20261202_v16"></script>
   <script src="assets/js/platform.js?v=20261202_v17"></script>

@@ -156,11 +156,134 @@
   let activeModalConfig = null;
   let activeModalLessonId = null;
   let activePreviewBlobUrl = null;
+  const _standaloneImageCache = Object.create(null);
+
+  function toAbsoluteAssetUrl(src) {
+    if (!src) return '';
+    const clean = String(src).trim();
+    if (!clean || /^data:/i.test(clean) || /^blob:/i.test(clean) || /^https?:\/\//i.test(clean)) {
+      return clean;
+    }
+    if (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol)) {
+      try {
+        return new URL(clean.replace(/^\/+/, ''), window.location.href).href;
+      } catch (e) {
+        return window.location.origin + '/' + clean.replace(/^\/+/, '');
+      }
+    }
+    return clean;
+  }
+
+  function resolveStandaloneImageSrc(rawSrc, imageMap) {
+    if (!rawSrc) return '';
+    const clean = String(rawSrc).trim();
+    if (!clean) return '';
+    if (/^data:image\//i.test(clean)) return clean;
+    if (imageMap && imageMap[clean]) return imageMap[clean];
+    if (_standaloneImageCache[clean]) return _standaloneImageCache[clean];
+    return toAbsoluteAssetUrl(clean);
+  }
+
+  function collectLessonImageSources(lesson) {
+    const sources = [];
+    const pushSrc = (val) => {
+      const s = val ? String(val).trim() : '';
+      if (s && sources.indexOf(s) === -1) sources.push(s);
+    };
+    if (!lesson || typeof lesson !== 'object') return sources;
+
+    if (Array.isArray(lesson.figures)) {
+      lesson.figures.forEach((fig) => {
+        pushSrc(typeof fig === 'string' ? fig : (fig && (fig.image || fig.fig)));
+      });
+    }
+    if (lesson.summary && Array.isArray(lesson.summary.examples)) {
+      lesson.summary.examples.forEach((ex) => {
+        if (ex) pushSrc(ex.image || ex.fig);
+      });
+    }
+    const quiz = lesson.quiz || {};
+    ['mcq', 'tf', 'essay'].forEach((kind) => {
+      if (Array.isArray(quiz[kind])) {
+        quiz[kind].forEach((q) => {
+          if (q) pushSrc(q.image || q.fig);
+        });
+      }
+    });
+    return sources;
+  }
+
+  function fetchImageAsDataUrl(rawSrc) {
+    const clean = rawSrc ? String(rawSrc).trim() : '';
+    if (!clean) return Promise.resolve('');
+    if (/^data:image\//i.test(clean)) return Promise.resolve(clean);
+    if (_standaloneImageCache[clean]) return Promise.resolve(_standaloneImageCache[clean]);
+
+    const absUrl = toAbsoluteAssetUrl(clean);
+    const cacheAndReturn = (val) => {
+      const finalVal = val || absUrl;
+      if (finalVal && /^data:image\//i.test(finalVal)) {
+        _standaloneImageCache[clean] = finalVal;
+      }
+      return finalVal;
+    };
+
+    if (typeof fetch === 'function' && typeof FileReader !== 'undefined' && /^https?:\/\//i.test(absUrl)) {
+      return fetch(absUrl)
+        .then((resp) => (resp && resp.ok ? resp.blob() : null))
+        .then((blob) => {
+          if (!blob) return '';
+          return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(blob);
+          });
+        })
+        .then((dataUrl) => cacheAndReturn(dataUrl))
+        .catch(() => cacheAndReturn(''));
+    }
+
+    if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || img.width || 1;
+            canvas.height = img.naturalHeight || img.height || 1;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            resolve(cacheAndReturn(canvas.toDataURL('image/png')));
+          } catch (e) {
+            resolve(absUrl);
+          }
+        };
+        img.onerror = () => resolve(absUrl);
+        img.src = absUrl;
+      });
+    }
+
+    return Promise.resolve(absUrl);
+  }
+
+  async function resolveLessonImagesMap(lesson) {
+    const sources = collectLessonImageSources(lesson);
+    const map = Object.assign({}, _standaloneImageCache);
+    if (!sources.length) return map;
+    const entries = await Promise.all(
+      sources.map((src) => fetchImageAsDataUrl(src).then((resolved) => [src, resolved]))
+    );
+    entries.forEach(([src, resolved]) => {
+      if (resolved) map[src] = resolved;
+    });
+    return map;
+  }
 
   /**
    * Main Generator Function: Produces a 100% self-contained interactive HTML string
    */
-  function buildStandaloneLessonHtml(lesson, overrideConfig) {
+  function buildStandaloneLessonHtml(lesson, overrideConfig, imageMap) {
     if (!lesson) return '';
 
     const cfg = getEffectiveConfig(overrideConfig);
@@ -254,6 +377,41 @@
       `;
     }
 
+    function renderStandaloneFigure(rawImg, rawCap) {
+      const resolvedSrc = resolveStandaloneImageSrc(rawImg, imageMap);
+      if (!resolvedSrc) return '';
+      const cleanCap = rawCap ? String(rawCap).trim() : '';
+      const formattedCap = cleanCap ? formatMathDisplay(cleanCap, isArabicNum) : '';
+      const altText = cleanCap
+        ? escapeHtml(numFmt(cleanCap.replace(/<[^>]+>/g, '').trim() || 'شكل توضيحي للسؤال'))
+        : 'شكل توضيحي للسؤال';
+      return `
+        <div class="q-figure-box">
+          <img class="q-figure-img" src="${escapeHtml(resolvedSrc)}" alt="${altText}" loading="lazy" />
+          ${formattedCap ? `<div class="q-figure-caption">${formattedCap}</div>` : ''}
+        </div>
+      `;
+    }
+
+    const lessonFiguresHtml = (Array.isArray(lesson.figures) && lesson.figures.length)
+      ? lesson.figures.map((fig) => {
+          const rawSrc = typeof fig === 'string' ? fig : ((fig && (fig.image || fig.fig)) || '');
+          const resolvedSrc = resolveStandaloneImageSrc(rawSrc, imageMap);
+          if (!resolvedSrc) return '';
+          const rawCap = (typeof fig === 'object' && fig) ? (fig.caption || fig.imageCaption || '') : '';
+          const formattedCap = rawCap ? formatMathDisplay(rawCap, isArabicNum) : '';
+          const altText = rawCap
+            ? escapeHtml(numFmt(String(rawCap).replace(/<[^>]+>/g, '').trim() || 'شكل تعليمي'))
+            : 'شكل تعليمي';
+          return `
+            <div class="lesson-figure-card">
+              <img src="${escapeHtml(resolvedSrc)}" alt="${altText}" loading="lazy" />
+              ${formattedCap ? `<div class="lesson-figure-caption">${formattedCap}</div>` : ''}
+            </div>
+          `;
+        }).filter(Boolean).join('')
+      : '';
+
     // Socratic steps JSON serialized for embedding
     const socraticSteps = (socratic.dialogue || []).map((step, idx) => ({
       stepNum: idx + 1,
@@ -269,6 +427,7 @@
         type: 'mcq',
         id: `mcq_${idx}`,
         question: formatMathDisplay(q.q || q.question || '', isArabicNum),
+        figureHtml: renderStandaloneFigure(q.image || q.fig || '', q.imageCaption || ''),
         options: (q.options || []).map(opt => formatMathDisplay(opt, isArabicNum)),
         answer: (q.correct !== undefined) ? q.correct : ((q.answer !== undefined) ? q.answer : 0),
         explanation: showExplanations ? formatMathDisplay(q.explanation || '', isArabicNum) : ''
@@ -277,6 +436,7 @@
         type: 'tf',
         id: `tf_${idx}`,
         question: formatMathDisplay(q.statement || q.q || q.question || '', isArabicNum),
+        figureHtml: renderStandaloneFigure(q.image || q.fig || '', q.imageCaption || ''),
         options: ['صواب', 'خطأ'],
         answer: (q.is_true === true || q.answer === true) ? 0 : 1,
         explanation: showExplanations ? formatMathDisplay(q.explanation || '', isArabicNum) : ''
@@ -928,6 +1088,73 @@
       animation: fadeIn 0.25s ease;
     }
 
+    /* Question & Lesson Figures */
+    .q-figure-box {
+      margin: 10px auto 14px auto;
+      padding: 10px 12px;
+      background: #ffffff;
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      text-align: center;
+      max-width: 460px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    .q-figure-img {
+      max-width: 100%;
+      max-height: 260px;
+      width: auto;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .q-figure-caption {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: #475569;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .lesson-figures-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .lesson-figure-card {
+      background: #ffffff;
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .lesson-figure-card img {
+      max-width: 100%;
+      max-height: 190px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      margin: 0 auto;
+      border-radius: 6px;
+    }
+
+    .lesson-figure-caption {
+      font-size: 0.78rem;
+      color: #334155;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
     /* Homework & Closure Card */
     .homework-box {
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(217, 119, 6, 0.04) 100%);
@@ -1219,6 +1446,7 @@
             <span style="font-size:0.75rem; color:var(--text-muted);">مثال محلول ${numFmt(idx + 1)}</span>
           </div>
           <div class="example-prompt">${formatMathDisplay(ex.problem || ex.title || 'مسألة تدريبية', isArabicNum)}</div>
+          ${renderStandaloneFigure(ex.image || ex.fig || '', ex.imageCaption || '')}
           ${showSolutionButtons ? `
           <button class="solution-toggle-btn" onclick="toggleExampleSolution(${idx})">
             <span>👁️ إظهار خطوات الحل والشرح الرياضي</span>
@@ -1234,6 +1462,13 @@
           <div class="example-prompt">أمثلة الكتاب المدرسي المتدرجة وفق المنهج السعودي.</div>
         </div>
       `}
+
+      ${lessonFiguresHtml ? `
+        <div style="margin-top:16px;">
+          <strong style="color:var(--primary); font-size:0.92rem; display:block;">🖼️ الأشكال والرسومات المعتمدة في الدرس:</strong>
+          <div class="lesson-figures-grid">${lessonFiguresHtml}</div>
+        </div>
+      ` : ''}
     </section>
     ` : ''}
 
@@ -1303,6 +1538,7 @@
               <span style="color:var(--primary); font-weight:900;">س ${numFmt(qIdx + 1)}:</span>
               ${q.question}
             </div>
+            ${q.figureHtml || ''}
             <div class="quiz-opts-grid">
               ${q.options.map((opt, oIdx) => `
                 <div class="quiz-opt-label" id="opt-lbl-${qIdx}-${oIdx}" onclick="handleQuizAnswer(${qIdx}, ${oIdx})">
@@ -1341,6 +1577,7 @@
                   <span style="color:#7c3aed; font-weight:900;">مسألة ${numFmt(eIdx + 1)}:</span>
                   ${formatMathDisplay(es.q || es.question || '', isArabicNum)}
                 </div>
+                ${renderStandaloneFigure(es.image || es.fig || '', es.imageCaption || '')}
 
                 <div style="margin:12px 0 8px;">
                   <textarea class="socratic-student-input" style="width:100%; min-height:70px; resize:vertical; font-family:inherit; padding:10px 14px; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-card); color:var(--text-main);" placeholder="اكتب خطوات الحل أو الناتج هنا للتفكير الذاتي..."></textarea>
@@ -1455,8 +1692,8 @@
       }
     }
 
-    // Quiz automated grading data
-    const QUIZ_ITEMS = ${JSON.stringify(quizItems)};
+    // Quiz automated grading data (compact payload without redundant HTML/base64)
+    const QUIZ_ITEMS = ${JSON.stringify(quizItems.map((item) => ({ type: item.type, id: item.id, answer: item.answer })))};
     const userAnswers = {};
     const IS_ARABIC_NUM = ${isArabicNum};
 
@@ -1536,12 +1773,13 @@
   /**
    * Download the generated HTML file directly to user device
    */
-  function downloadLessonHtml(lessonId) {
+  async function downloadLessonHtml(lessonId) {
     if (!global.CURRICULUM_DATA || !global.CURRICULUM_DATA.lessons) return;
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId));
+    const imageMap = await resolveLessonImagesMap(lesson);
+    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId), imageMap);
     const cleanTitle = (lesson.title || 'درس').replace(/[\\/:*?"<>|]/g, '_');
     const fileName = `الرائد_درس_${cleanTitle}.html`;
 
@@ -1564,22 +1802,40 @@
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId));
-    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    const uncached = collectLessonImageSources(lesson).some((src) => !/^data:image\//i.test(src) && !_standaloneImageCache[src]);
+    if (!uncached) {
+      const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId), _standaloneImageCache);
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      return;
+    }
+
+    const newWin = window.open('', '_blank');
+    resolveLessonImagesMap(lesson).then((imageMap) => {
+      const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId), imageMap);
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      if (newWin && !newWin.closed) {
+        newWin.location.href = url;
+      } else {
+        window.open(url, '_blank');
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    });
   }
 
   /**
    * Copy the raw HTML source code to clipboard
    */
-  function copyLessonHtmlCode(lessonId) {
+  async function copyLessonHtmlCode(lessonId) {
     if (!global.CURRICULUM_DATA || !global.CURRICULUM_DATA.lessons) return;
     const lesson = global.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId));
+    const imageMap = await resolveLessonImagesMap(lesson);
+    const htmlContent = buildStandaloneLessonHtml(lesson, getModalOrSavedConfig(lessonId), imageMap);
     if (navigator.clipboard) {
       navigator.clipboard.writeText(htmlContent).then(() => {
         alert('✓ تم نسخ كود HTML الكامل للدرس بنجاح!\nيمكنك الآن لصقه في أي محرر أو موقع أو منصة تعليمية.');
@@ -1645,13 +1901,13 @@
     return base;
   }
 
-  function _refreshModalPreview() {
+  function _refreshModalPreview(imageMap) {
     if (!activeModalLessonId || !global.CURRICULUM_DATA || !global.CURRICULUM_DATA.lessons) return;
     const lesson = global.CURRICULUM_DATA.lessons[activeModalLessonId];
     if (!lesson) return;
 
     activeModalConfig = _readModalAdminConfig();
-    const htmlContent = buildStandaloneLessonHtml(lesson, activeModalConfig);
+    const htmlContent = buildStandaloneLessonHtml(lesson, activeModalConfig, imageMap || _standaloneImageCache);
     if (activePreviewBlobUrl) {
       try { URL.revokeObjectURL(activePreviewBlobUrl); } catch (e) {}
     }
@@ -1710,9 +1966,20 @@
     const lessonNumber = numFmt(lesson.number || '1');
     const modalSubTitle = isAssessment ? lessonTitle : `الدرس ${lessonNumber}: ${lessonTitle}`;
 
-    const htmlContent = buildStandaloneLessonHtml(lesson, activeModalConfig);
+    const htmlContent = buildStandaloneLessonHtml(lesson, activeModalConfig, _standaloneImageCache);
     const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
     activePreviewBlobUrl = URL.createObjectURL(blob);
+
+    const pendingImages = collectLessonImageSources(lesson).some(
+      (src) => !/^data:image\//i.test(src) && !_standaloneImageCache[src]
+    );
+    if (pendingImages) {
+      resolveLessonImagesMap(lesson).then((resolvedMap) => {
+        if (activeModalLessonId === lessonId && document.getElementById('html-preview-frame')) {
+          _refreshModalPreview(resolvedMap);
+        }
+      });
+    }
 
     const adminDrawerHtml = adminMode ? `
       <div class="html-admin-controls-drawer" id="html-admin-controls-drawer">

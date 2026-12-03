@@ -26,6 +26,72 @@
     return !!(q && (q.type === 'matching' || (Array.isArray(q.rightItems) && Array.isArray(q.leftItems))));
   }
 
+  function resolveExamFontCfg(options) {
+    const o = options || {};
+    const validFonts = [
+      'auto', 'Cambria Math', 'Times New Roman', 'KaTeX_Main',
+      'Traditional Arabic', 'Simplified Arabic', 'Sakkal Majalla', 'Cairo', 'Amiri'
+    ];
+    const mathFont = validFonts.indexOf(o.mathFont) !== -1 ? o.mathFont : 'auto';
+    const rawSz = Number(o.mathFontSize);
+    const mathFontSize = (Number.isFinite(rawSz) && rawSz >= 9 && rawSz <= 20) ? rawSz : 12;
+    const mathFontStyle = (['normal', 'bold', 'italic', 'bold-italic'].indexOf(o.mathFontStyle) !== -1)
+      ? o.mathFontStyle
+      : 'normal';
+    const mathFontScope = (o.mathFontScope === 'math' || o.mathFontScope === 'all') ? o.mathFontScope : 'all';
+    const isBold = mathFontStyle === 'bold' || mathFontStyle === 'bold-italic';
+    const isItalic = mathFontStyle === 'italic' || mathFontStyle === 'bold-italic';
+    return {
+      mathFont: mathFont,
+      mathFontSize: mathFontSize,
+      mathFontStyle: mathFontStyle,
+      mathFontScope: mathFontScope,
+      isBold: isBold,
+      isItalic: isItalic,
+      sizeDelta: mathFontSize - 12
+    };
+  }
+
+  function buildDynamicMathFontCss(cfg) {
+    if (!cfg) return '';
+    const hasCustomFamily = cfg.mathFont !== 'auto';
+    const hasCustomSize = cfg.mathFontSize !== 12;
+    const hasCustomStyle = cfg.mathFontStyle !== 'normal';
+    if (!hasCustomFamily && !hasCustomSize && !hasCustomStyle) return '';
+
+    const famCss = hasCustomFamily
+      ? ("'" + cfg.mathFont + "', 'KaTeX_Main', 'Cambria Math', 'Cairo', 'Traditional Arabic', serif")
+      : '';
+    const weightCss = cfg.isBold ? '700' : '400';
+    const styleCss = cfg.isItalic ? 'italic' : 'normal';
+
+    const mathDecls = [];
+    if (famCss) mathDecls.push('font-family: ' + famCss + ' !important;');
+    if (hasCustomSize) mathDecls.push('font-size: ' + cfg.mathFontSize + 'px !important;');
+    if (hasCustomStyle) {
+      mathDecls.push('font-weight: ' + weightCss + ' !important;');
+      mathDecls.push('font-style: ' + styleCss + ' !important;');
+    }
+
+    const rules = [];
+    const mathSel = '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .sec-matrix-container';
+    rules.push(mathSel + ' { ' + mathDecls.join(' ') + ' }');
+
+    if (cfg.mathFontScope === 'all') {
+      const qDecls = [];
+      if (famCss) qDecls.push('font-family: ' + famCss + ' !important;');
+      if (hasCustomSize) qDecls.push('font-size: ' + cfg.mathFontSize + 'px !important;');
+      if (hasCustomStyle) {
+        qDecls.push('font-weight: ' + weightCss + ' !important;');
+        qDecls.push('font-style: ' + styleCss + ' !important;');
+      }
+      const qSel = '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td';
+      rules.push(qSel + ' { ' + qDecls.join(' ') + ' }');
+    }
+
+    return '<style>' + rules.join('\n') + '</style>';
+  }
+
   function formatMatchingAnswerSummary(q, isSec, utils) {
     const d = function (v) {
       const s = v === null || v === undefined ? '' : String(v);
@@ -124,6 +190,8 @@
     const sections = groupQuestions(questions, options.groupByType !== false);
     const includeLogo = header.includeLogo !== false;
     const includeAnswerKey = options.includeAnswerKey !== false;
+    const fontCfg = resolveExamFontCfg(options);
+    const dynamicFontCss = buildDynamicMathFontCss(fontCfg);
 
     function renderA4Figure(q, extraClass) {
       const imgSrc = q && (q.image || q.fig);
@@ -361,6 +429,7 @@
       : '';
 
     const docBodyContent = `
+      ${dynamicFontCss}
       <img src="assets/img/exam_top_ribbon.png" alt="" class="a4-doc-top-ribbon" onerror="this.style.display='none'">
       <table class="a4-doc-hdr-tbl" dir="rtl">
         <tr>
@@ -678,7 +747,18 @@
 
   function wRun(text, opts) {
     const utils = getUtils();
-    const o = Object.assign({ sizePt: 14, bold: false, color: '0F172A', sup: false, isSecondary: false, ltr: false }, opts || {});
+    const o = Object.assign({
+      sizePt: 14,
+      bold: false,
+      italic: false,
+      color: '0F172A',
+      sup: false,
+      isSecondary: false,
+      ltr: false,
+      fontAscii: '',
+      fontCs: '',
+      mathFontCfg: null
+    }, opts || {});
     let textStr = String(text || '');
     // Convert $...$ LaTeX blocks (3S calculus/logs/trig/conics) cleanly to Unicode math before DOCX XML run building
     if (utils && utils.latexToReadableUnicode && (textStr.indexOf('$') !== -1 || textStr.indexOf('\\(') !== -1 || textStr.indexOf('\\[') !== -1)) {
@@ -739,19 +819,35 @@
       textStr = utils.formatMathExponents(textStr, !!o.isSecondary);
     }
 
-    function _buildSingleRunXml(t, vAlignMode, isLtr) {
+    function _buildSingleRunXml(t, vAlignMode, isLtr, isMathSpan) {
       const cleanText = String(t || '').replace(/<[^>]+>/g, '');
       const digitsNorm = o.isSecondary
         ? (utils && utils.toWesternDigits ? utils.toWesternDigits(cleanText) : cleanText)
         : utils.toEasternDigits(cleanText);
       const clean = escXml(digitsNorm);
       const isScript = (vAlignMode === 'sup' || vAlignMode === 'sub' || vAlignMode === true);
-      const sizeVal = isScript ? Math.max(6.5, Math.round(o.sizePt * 0.68)) : o.sizePt;
+      const mCfg = o.mathFontCfg;
+      const applyMathCfg = !!(mCfg && (mCfg.mathFontScope === 'all' || isMathSpan || o.ltr || isScript));
+      let basePt = o.sizePt;
+      if (applyMathCfg && mCfg.sizeDelta) {
+        basePt = Math.max(8, basePt + mCfg.sizeDelta);
+      }
+      const sizeVal = isScript ? Math.max(6.5, Math.round(basePt * 0.68)) : basePt;
       const sz = String(Math.round(sizeVal * 2));
       const useLtr = !!(isLtr || o.ltr);
-      const fontXml = useLtr
-        ? '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Traditional Arabic"/>'
-        : '<w:rFonts w:ascii="Traditional Arabic" w:hAnsi="Traditional Arabic" w:cs="Traditional Arabic"/>';
+      let asciiFont = o.fontAscii || (useLtr ? 'Times New Roman' : 'Traditional Arabic');
+      let csFont = o.fontCs || 'Traditional Arabic';
+      if (applyMathCfg && mCfg.mathFont && mCfg.mathFont !== 'auto') {
+        const isLatinMath = (mCfg.mathFont === 'Cambria Math' || mCfg.mathFont === 'Times New Roman' || mCfg.mathFont === 'KaTeX_Main');
+        const wordMathName = mCfg.mathFont === 'KaTeX_Main' ? 'Cambria Math' : mCfg.mathFont;
+        asciiFont = wordMathName;
+        if (!isLatinMath) {
+          csFont = wordMathName;
+        }
+      }
+      const fontXml = '<w:rFonts w:ascii="' + escXml(asciiFont) + '" w:hAnsi="' + escXml(asciiFont) + '" w:cs="' + escXml(csFont) + '"/>';
+      const useBold = !!(o.bold || (applyMathCfg && mCfg.isBold));
+      const useItalic = !!(o.italic || (applyMathCfg && mCfg.isItalic));
       const vAlignXml = (vAlignMode === 'sup' || vAlignMode === true)
         ? '<w:vertAlign w:val="superscript"/>'
         : (vAlignMode === 'sub' ? '<w:vertAlign w:val="subscript"/>' : '');
@@ -759,7 +855,8 @@
         '<w:r>' +
         '<w:rPr>' +
         fontXml +
-        (o.bold ? '<w:b/><w:bCs/>' : '') +
+        (useBold ? '<w:b/><w:bCs/>' : '') +
+        (useItalic ? '<w:i/><w:iCs/>' : '') +
         '<w:color w:val="' + o.color + '"/>' +
         '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
         vAlignXml +
@@ -770,9 +867,9 @@
       );
     }
 
-    function _emitInlineScripts(segText, baseLtr) {
+    function _emitInlineScripts(segText, baseLtr, isMathSpan) {
       if (segText.indexOf('ar-pow') === -1 && segText.indexOf('sec-pow') === -1 && segText.indexOf('<sub') === -1) {
-        return _buildSingleRunXml(segText, o.sup ? 'sup' : '', baseLtr);
+        return _buildSingleRunXml(segText, o.sup ? 'sup' : '', baseLtr, isMathSpan);
       }
       const scriptPat = /<span\s+class=["'][^"']*(?:ar-pow|sec-pow)[^"']*["'][^>]*>\s*<span\s+class=["'][^"']*(?:ar-base|sec-base)[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<sup\s+class=["'][^"']*(?:ar-exp|sec-exp)[^"']*["'][^>]*>([\s\S]*?)<\/sup>\s*<\/span>|<sub\b[^>]*>([\s\S]*?)<\/sub>/gi;
       let xml = '';
@@ -780,32 +877,32 @@
       let m;
       while ((m = scriptPat.exec(segText)) !== null) {
         if (m.index > idx) {
-          xml += _emitInlineScripts(segText.substring(idx, m.index), baseLtr);
+          xml += _emitInlineScripts(segText.substring(idx, m.index), baseLtr, isMathSpan);
         }
         if (m[1] !== undefined) {
           const innerLtr = !!(baseLtr || o.isSecondary || m[0].indexOf('sec-pow') !== -1);
-          xml += _emitInlineScripts(m[1], innerLtr);
-          xml += _buildSingleRunXml(m[2], 'sup', innerLtr);
+          xml += _emitInlineScripts(m[1], innerLtr, true);
+          xml += _buildSingleRunXml(m[2], 'sup', innerLtr, true);
         } else if (m[3] !== undefined) {
-          xml += _buildSingleRunXml(m[3], 'sub', !!(baseLtr || o.isSecondary));
+          xml += _buildSingleRunXml(m[3], 'sub', !!(baseLtr || o.isSecondary), true);
         }
         idx = scriptPat.lastIndex;
       }
       if (idx < segText.length) {
         const tail = segText.substring(idx);
-        if (tail) xml += _buildSingleRunXml(tail, o.sup ? 'sup' : '', baseLtr);
+        if (tail) xml += _buildSingleRunXml(tail, o.sup ? 'sup' : '', baseLtr, isMathSpan);
       }
       return xml;
     }
 
     if (textStr.indexOf('ar-pow') === -1 && textStr.indexOf('sec-pow') === -1 && textStr.indexOf('sec-math') === -1 && textStr.indexOf('ltr-math') === -1 && textStr.indexOf('<sub') === -1) {
-      return _buildSingleRunXml(textStr, o.sup ? 'sup' : '', false);
+      return _buildSingleRunXml(textStr, o.sup ? 'sup' : '', false, false);
     }
 
     // Unwrap outer sec-math/ltr-math containers cleanly while keeping nested sec-pow/sub intact
     const outerPat = /<span\s+class=["'][^"']*(?:sec-math|ltr-math)[^"']*["'][^>]*>/gi;
     if (textStr.indexOf('sec-math') === -1 && textStr.indexOf('ltr-math') === -1) {
-      return _emitInlineScripts(textStr, false);
+      return _emitInlineScripts(textStr, false, false);
     }
 
     let outXml = '';
@@ -814,7 +911,7 @@
     while ((openMatch = outerPat.exec(textStr)) !== null) {
       if (openMatch.index < cursor) continue;
       if (openMatch.index > cursor) {
-        outXml += _emitInlineScripts(textStr.substring(cursor, openMatch.index), false);
+        outXml += _emitInlineScripts(textStr.substring(cursor, openMatch.index), false, false);
       }
       let depth = 1;
       let pos = outerPat.lastIndex;
@@ -837,17 +934,17 @@
       }
       if (closeStart !== -1) {
         const innerContent = textStr.substring(pos, closeStart);
-        outXml += _emitInlineScripts(innerContent, true);
+        outXml += _emitInlineScripts(innerContent, true, true);
         cursor = closeEnd;
         outerPat.lastIndex = cursor;
       } else {
-        outXml += _emitInlineScripts(textStr.substring(openMatch.index), true);
+        outXml += _emitInlineScripts(textStr.substring(openMatch.index), true, true);
         cursor = textStr.length;
         break;
       }
     }
     if (cursor < textStr.length) {
-      outXml += _emitInlineScripts(textStr.substring(cursor), false);
+      outXml += _emitInlineScripts(textStr.substring(cursor), false, false);
     }
     return outXml;
   }
@@ -1064,12 +1161,16 @@
     const includeLogo = header.includeLogo !== false;
     const includeAnswerKey = options.includeAnswerKey !== false;
 
+    const fontCfg = resolveExamFontCfg(options);
     const ed = function (v) {
       const s = v == null ? '' : String(v);
       return isSec ? (utils && utils.toWesternDigits ? utils.toWesternDigits(s) : s) : utils.toEasternDigits(s);
     };
     const secRun = function (txt, rOpts) {
       return wRun(txt, Object.assign({ isSecondary: isSec }, rOpts || {}));
+    };
+    const qRun = function (txt, rOpts) {
+      return wRun(txt, Object.assign({ isSecondary: isSec, mathFontCfg: fontCfg }, rOpts || {}));
     };
 
     const mediaFiles = [];
@@ -1236,20 +1337,20 @@
             globalQ++;
             const qImgXml = maybeImageXml(q, 10.4, 4.6);
             const promptParas =
-              wPara(secRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 20 : 0, keepNext: true }) +
+              wPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 20 : 0, keepNext: true }) +
               qImgXml;
             const qOpts = (q.options || []).slice(0, 4);
             while (qOpts.length < 4) qOpts.push('');
             const optCells = qOpts.map(function (opt, oIdx) {
               return (
-                wCell(wPara(secRun(choiceLetters[oIdx] || (isSec ? 'A' : 'أ'), { sizePt: 10, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0 }), mcqWidths[1 + 2 * oIdx], { marLeft: 30, marRight: 30 }) +
-                wCell(wPara(secRun(ed(opt), { sizePt: 10 }), { before: 0, after: 0 }), mcqWidths[2 + 2 * oIdx], { marLeft: 55, marRight: 55 })
+                wCell(wPara(qRun(choiceLetters[oIdx] || (isSec ? 'A' : 'أ'), { sizePt: 10, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0 }), mcqWidths[1 + 2 * oIdx], { marLeft: 30, marRight: 30 }) +
+                wCell(wPara(qRun(ed(opt), { sizePt: 10 }), { before: 0, after: 0 }), mcqWidths[2 + 2 * oIdx], { marLeft: 55, marRight: 55 })
               );
             }).join('');
 
             return (
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(secRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mcqWidths[0], { vMerge: 'restart', marLeft: 30, marRight: 30 }) +
+              wCell(wPara(qRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mcqWidths[0], { vMerge: 'restart', marLeft: 30, marRight: 30 }) +
               wCell(promptParas, promptSpanW, { gridSpan: 8, fill: 'F2F2F2', vAlign: 'top' }) +
               '</w:tr>' +
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
@@ -1264,7 +1365,7 @@
           const tfHdr =
             '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
             wCell(
-              wPara(secRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
+              wPara(qRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
               tfWidths[0] + tfWidths[1] + tfWidths[2],
               { gridSpan: 3, fill: 'F2F2F2' }
             ) +
@@ -1274,9 +1375,9 @@
             const tfImg = maybeImageXml(q, 7.0, 3.5);
             return (
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(secRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0]) +
-              wCell(wPara(secRun(ed(q.statement || q.q || ''), { sizePt: 10.5, color: '000000' }), { before: 0, after: tfImg ? 20 : 0 }) + tfImg, tfWidths[1]) +
-              wCell(wPara(secRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[2]) +
+              wCell(wPara(qRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0]) +
+              wCell(wPara(qRun(ed(q.statement || q.q || ''), { sizePt: 10.5, color: '000000' }), { before: 0, after: tfImg ? 20 : 0 }) + tfImg, tfWidths[1]) +
+              wCell(wPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[2]) +
               '</w:tr>'
             );
           }).join('');
@@ -1293,17 +1394,17 @@
             const promptRow =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(
-                wPara(secRun(ed(globalQ) + ' - ' + ed(q.q || q.statement || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:'), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: mImg ? 20 : 0, keepNext: true }) + mImg,
+                wPara(qRun(ed(globalQ) + ' - ' + ed(q.q || q.statement || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:'), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: mImg ? 20 : 0, keepNext: true }) + mImg,
                 mTotalW,
                 { gridSpan: 4, fill: 'F2F2F2', vAlign: 'top' }
               ) +
               '</w:tr>';
             const hdrRowM =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(secRun('م', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[0], { fill: 'F2F2F2' }) +
-              wCell(wPara(secRun('العمود (أ)', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[1], { fill: 'F2F2F2' }) +
-              wCell(wPara(secRun('رقم الإجابة', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[2], { fill: 'F2F2F2' }) +
-              wCell(wPara(secRun('العمود (ب)', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[3], { fill: 'F2F2F2' }) +
+              wCell(wPara(qRun('م', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[0], { fill: 'F2F2F2' }) +
+              wCell(wPara(qRun('العمود (أ)', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[1], { fill: 'F2F2F2' }) +
+              wCell(wPara(qRun('رقم الإجابة', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[2], { fill: 'F2F2F2' }) +
+              wCell(wPara(qRun('العمود (ب)', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[3], { fill: 'F2F2F2' }) +
               '</w:tr>';
             const bodyRowsM = [];
             for (let r = 0; r < rowCount; r++) {
@@ -1311,10 +1412,10 @@
               const hasL = r < lItems.length;
               bodyRowsM.push(
                 '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-                wCell(wPara(secRun(hasR ? ed(r + 1) : '', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[0]) +
-                wCell(wPara(secRun(hasR ? ed(rItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[1]) +
-                wCell(wPara(secRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[2]) +
-                wCell(wPara(secRun(hasL ? ed(lItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[3]) +
+                wCell(wPara(qRun(hasR ? ed(r + 1) : '', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[0]) +
+                wCell(wPara(qRun(hasR ? ed(rItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[1]) +
+                wCell(wPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[2]) +
+                wCell(wPara(qRun(hasL ? ed(lItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[3]) +
                 '</w:tr>'
               );
             }
@@ -1333,8 +1434,8 @@
             }
             return (
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(secRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), esWidths[0], { vMerge: 'restart' }) +
-              wCell(wPara(secRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 20 : 0, keepNext: true }) + qImgXml, esWidths[1], { fill: 'F2F2F2', vAlign: 'top' }) +
+              wCell(wPara(qRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), esWidths[0], { vMerge: 'restart' }) +
+              wCell(wPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 20 : 0, keepNext: true }) + qImgXml, esWidths[1], { fill: 'F2F2F2', vAlign: 'top' }) +
               '</w:tr>' +
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell('', esWidths[0], { vMerge: 'continue' }) +

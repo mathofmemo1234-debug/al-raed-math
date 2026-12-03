@@ -12,8 +12,21 @@
   const LEGACY_G6_STORAGE_KEY = 'raed_g6_exam_draft_v1';
   const ACTIVE_BOOK_STORAGE_KEY = 'raed_exam_active_book_v2';
   const PROFILE_STORAGE_KEY = 'raed_exam_profile_v1';
+  const FONT_PREFS_STORAGE_KEY = 'raed_exam_math_font_v1';
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
   const PROFILE_KEYS = ['ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'includeLogo', 'includeTeacher', 'includePrincipal'];
+
+  const MATH_FONT_PRESETS = [
+    { id: 'auto', label: 'الافتراضي المعتمد للرياضيات (Traditional Arabic + Cambria Math)' },
+    { id: 'Cambria Math', label: 'Cambria Math (خط الرياضيات والمعادلات القياسي)' },
+    { id: 'Times New Roman', label: 'Times New Roman (خط الرموز والأرقام الرياضية)' },
+    { id: 'KaTeX_Main', label: 'KaTeX Math (خط المعادلات والرموز العلمية)' },
+    { id: 'Traditional Arabic', label: 'Traditional Arabic (الخط التقليدي لاختبارات الرياضيات)' },
+    { id: 'Simplified Arabic', label: 'Simplified Arabic (العربي المبسط للرياضيات)' },
+    { id: 'Sakkal Majalla', label: 'Sakkal Majalla (خط مجلة للاختبارات الرياضية)' },
+    { id: 'Cairo', label: 'Cairo (خط كايرو الهندسي للرياضيات)' },
+    { id: 'Amiri', label: 'Amiri (خط أميري للكسور والأسس)' }
+  ];
 
   const BOOK_PRESETS = {
     g3s: {
@@ -118,6 +131,41 @@
       }
     } catch (e) { /* ignore storage errors */ }
     return out;
+  }
+
+  function loadFontPrefs() {
+    const defaults = {
+      mathFont: 'auto',
+      mathFontSize: 12,
+      mathFontStyle: 'normal',
+      mathFontScope: 'all'
+    };
+    try {
+      if (typeof localStorage === 'undefined') return defaults;
+      const raw = localStorage.getItem(FONT_PREFS_STORAGE_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return defaults;
+      const validFonts = MATH_FONT_PRESETS.map(function (f) { return f.id; });
+      if (validFonts.indexOf(parsed.mathFont) !== -1) defaults.mathFont = parsed.mathFont;
+      const sz = Number(parsed.mathFontSize);
+      if (Number.isFinite(sz) && sz >= 9 && sz <= 20) defaults.mathFontSize = sz;
+      if (['normal', 'bold', 'italic', 'bold-italic'].indexOf(parsed.mathFontStyle) !== -1) defaults.mathFontStyle = parsed.mathFontStyle;
+      if (['all', 'math'].indexOf(parsed.mathFontScope) !== -1) defaults.mathFontScope = parsed.mathFontScope;
+    } catch (e) { /* ignore */ }
+    return defaults;
+  }
+
+  function saveFontPrefs(optsObj) {
+    try {
+      if (typeof localStorage === 'undefined' || !optsObj) return;
+      localStorage.setItem(FONT_PREFS_STORAGE_KEY, JSON.stringify({
+        mathFont: optsObj.mathFont || 'auto',
+        mathFontSize: Number(optsObj.mathFontSize) || 12,
+        mathFontStyle: optsObj.mathFontStyle || 'normal',
+        mathFontScope: optsObj.mathFontScope || 'all'
+      }));
+    } catch (e) { /* ignore */ }
   }
 
   function saveProfile(headerObj) {
@@ -256,10 +304,10 @@
     bookId: initialBookId,
     examType: 'period', // 'period' | 'final'
     header: makeDefaultHeader(initialBookId, 'period'),
-    options: {
+    options: Object.assign({
       includeAnswerKey: true,
       groupByType: true
-    },
+    }, loadFontPrefs()),
     autoGen: {
       chapters: getPreset(initialBookId).periodChapters.slice(),
       mcqCount: 10,
@@ -389,7 +437,9 @@
         } else {
           state.header = baseHeader;
         }
-        if (parsed.options) state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, parsed.options);
+        if (parsed.options) {
+          state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, loadFontPrefs(), parsed.options);
+        }
         if (parsed.autoGen) state.autoGen = Object.assign({}, state.autoGen, parsed.autoGen);
         if (Array.isArray(parsed.questions)) {
           const bidIsSec = isSecondaryBook(bid);
@@ -407,6 +457,7 @@
     try {
       if (typeof localStorage === 'undefined') return;
       saveProfile(state.header);
+      saveFontPrefs(state.options);
       const draftHeader = Object.assign({}, state.header);
       delete draftHeader.customLogoDataUrl;
       localStorage.setItem(ACTIVE_BOOK_STORAGE_KEY, state.bookId);
@@ -985,6 +1036,23 @@
     if (state.showPreview) renderPreviewOnly();
   }
 
+  function updateFontOption(key, val) {
+    const utils = getUtils();
+    if (key === 'mathFont') {
+      const valid = MATH_FONT_PRESETS.some(function (f) { return f.id === val; });
+      state.options.mathFont = valid ? val : 'auto';
+    } else if (key === 'mathFontSize') {
+      const num = Math.max(9, Math.min(20, utils ? utils.toWesternNumber(val, 12) : (Number(val) || 12)));
+      state.options.mathFontSize = Math.round(num * 2) / 2;
+    } else if (key === 'mathFontStyle') {
+      state.options.mathFontStyle = (['normal', 'bold', 'italic', 'bold-italic'].indexOf(val) !== -1) ? val : 'normal';
+    } else if (key === 'mathFontScope') {
+      state.options.mathFontScope = (val === 'math' || val === 'all') ? val : 'all';
+    }
+    saveDraft();
+    render();
+  }
+
   function updateQuestionMark(idx, rawVal) {
     const utils = getUtils();
     if (!state.questions[idx]) return;
@@ -1366,7 +1434,11 @@
       asTable: true,
       header: state.header,
       sections: sections,
-      isSecondary: isSecondaryBook()
+      isSecondary: isSecondaryBook(),
+      mathFont: state.options.mathFont || 'auto',
+      mathFontSize: Number(state.options.mathFontSize) || 12,
+      mathFontStyle: state.options.mathFontStyle || 'normal',
+      mathFontScope: state.options.mathFontScope || 'all'
     });
   }
 
@@ -1377,7 +1449,11 @@
       includeAnswers: false,
       numbered: false,
       asTable: true,
-      isSecondary: isSecondaryBook(inferQuestionBookId(q))
+      isSecondary: isSecondaryBook(inferQuestionBookId(q)),
+      mathFont: state.options.mathFont || 'auto',
+      mathFontSize: Number(state.options.mathFontSize) || 12,
+      mathFontStyle: state.options.mathFontStyle || 'normal',
+      mathFontScope: state.options.mathFontScope || 'all'
     });
   }
 
@@ -1607,6 +1683,46 @@
                   <input type="file" accept="image/*" style="display:none;" onchange="window.ExamBuilder.uploadSchoolLogo(this)">
                 </label>
                 ${state.header.customLogoDataUrl ? '<button type="button" class="qb-act-btn" onclick="window.ExamBuilder.resetSchoolLogo()">🔄 استعادة الشعار الافتراضي</button>' : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="eb-math-font-box">
+            <div class="eb-math-font-hdr">
+              <strong>📐 إعدادات خط الرياضيات في الاختبار (خطوط رياضيات فقط)</strong>
+              <span class="eb-math-font-sample" style="font-family:${(state.options.mathFont && state.options.mathFont !== 'auto') ? ("'" + utils.escapeHtml(state.options.mathFont) + "', 'Cairo', 'Traditional Arabic', serif") : "'Cambria Math', 'Cairo', 'Traditional Arabic', serif"}; font-size:${Number(state.options.mathFontSize) || 12}px; font-weight:${(state.options.mathFontStyle === 'bold' || state.options.mathFontStyle === 'bold-italic') ? '700' : '400'}; font-style:${(state.options.mathFontStyle === 'italic' || state.options.mathFontStyle === 'bold-italic') ? 'italic' : 'normal'};">
+                ${isSec ? 'x² + 3x = 10' : 'س² + ٣س = ١٠'}
+              </span>
+            </div>
+            <div class="eb-math-font-grid">
+              <div class="eb-field">
+                <label>نوع خط الرياضيات:</label>
+                <select onchange="window.ExamBuilder.updateFontOption('mathFont', this.value)">
+                  ${MATH_FONT_PRESETS.map(function (f) {
+                    return '<option value="' + utils.escapeHtml(f.id) + '" ' + ((state.options.mathFont || 'auto') === f.id ? 'selected' : '') + '>' + utils.escapeHtml(f.label) + '</option>';
+                  }).join('')}
+                </select>
+              </div>
+              <div class="eb-field">
+                <label>حجم الخط (pt):</label>
+                <input type="number" min="9" max="20" step="0.5" value="${Number(state.options.mathFontSize) || 12}"
+                  onchange="window.ExamBuilder.updateFontOption('mathFontSize', this.value)">
+              </div>
+              <div class="eb-field">
+                <label>حالة الخط:</label>
+                <select onchange="window.ExamBuilder.updateFontOption('mathFontStyle', this.value)">
+                  <option value="normal" ${(state.options.mathFontStyle || 'normal') === 'normal' ? 'selected' : ''}>عادي (Normal)</option>
+                  <option value="bold" ${state.options.mathFontStyle === 'bold' ? 'selected' : ''}>غامق (Bold)</option>
+                  <option value="italic" ${state.options.mathFontStyle === 'italic' ? 'selected' : ''}>مائل (Italic)</option>
+                  <option value="bold-italic" ${state.options.mathFontStyle === 'bold-italic' ? 'selected' : ''}>غامق ومائل (Bold Italic)</option>
+                </select>
+              </div>
+              <div class="eb-field">
+                <label>نطاق التطبيق:</label>
+                <select onchange="window.ExamBuilder.updateFontOption('mathFontScope', this.value)">
+                  <option value="all" ${(state.options.mathFontScope || 'all') === 'all' ? 'selected' : ''}>الأسئلة والرياضيات معاً</option>
+                  <option value="math" ${state.options.mathFontScope === 'math' ? 'selected' : ''}>الرموز والمعادلات الرياضية فقط</option>
+                </select>
               </div>
             </div>
           </div>
@@ -2074,6 +2190,7 @@
     uploadCustomQuestionImage: uploadCustomQuestionImage,
     clearCustomQuestionImage: clearCustomQuestionImage,
     updateOptionField: updateOptionField,
+    updateFontOption: updateFontOption,
     updateQuestionMark: updateQuestionMark,
     moveQuestion: moveQuestion,
     onDragStart: onDragStart,

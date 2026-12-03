@@ -3289,6 +3289,50 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .eb-mp-mid { width: 78px; text-align: center; font-weight: 700; white-space: nowrap; }
 .eb-mp-left { width: 42%; text-align: right; }
 
+.eb-math-font-box {
+  background: var(--bg-page);
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  margin-bottom: 10px;
+}
+.eb-math-font-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  color: #1e3a8a;
+}
+.eb-math-font-sample {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px 12px;
+  min-width: 140px;
+  text-align: center;
+}
+.eb-math-font-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.eb-math-font-grid .eb-field select,
+.eb-math-font-grid .eb-field input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
 /* Live A4 Paper Preview */
 .eb-preview-shell {
   background: #e2e8f0;

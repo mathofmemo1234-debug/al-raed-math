@@ -1233,7 +1233,12 @@
       s = toWesternDigits(s);
       s = s.replace(/<span\s+class=["'][^"']*(?:sec-math|ltr-math)[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, function (_, inner) {
         const formatted = convertSecInnerMath(inner);
-        return '<span dir="ltr" style="direction:ltr; unicode-bidi:isolate; font-family:\'Times New Roman\',serif; font-style:italic; font-weight:bold;">' + formatted + '</span>';
+        const mFont = (opts && opts.mathFont && opts.mathFont !== 'auto') ? opts.mathFont : 'Times New Roman';
+        const mSz = (opts && Number(opts.mathFontSize)) ? (Number(opts.mathFontSize) + 'pt') : '';
+        const mStyle = (opts && opts.mathFontStyle) || 'normal';
+        const mWeight = (mStyle === 'bold' || mStyle === 'bold-italic') ? 'bold' : 'bold';
+        const mItalic = (mStyle === 'italic' || mStyle === 'bold-italic' || mStyle === 'normal') ? 'italic' : 'normal';
+        return '<span dir="ltr" style="direction:ltr; unicode-bidi:isolate; font-family:\'' + escapeHtml(mFont) + '\',\'Times New Roman\',serif; ' + (mSz ? 'font-size:' + mSz + '; ' : '') + 'font-style:' + mItalic + '; font-weight:' + mWeight + ';">' + formatted + '</span>';
       });
       s = convertSecInnerMath(s);
       // الأسس والصيغ الإنجليزية للثانوي في Word
@@ -1960,7 +1965,18 @@
 
   function renderClipboardQuestionTableGroup(qType, items, opts, imageMap, startNum) {
     const isSec = !!(opts && opts.isSecondary);
-    const cellFont = "font-family:'Cairo','Traditional Arabic','Arial',sans-serif; font-size:12pt; color:#000000;";
+    const mFont = (opts && opts.mathFont && opts.mathFont !== 'auto') ? opts.mathFont : '';
+    const mSize = (opts && Number(opts.mathFontSize)) ? Math.max(9, Math.min(20, Number(opts.mathFontSize))) : 12;
+    const mStyle = (opts && opts.mathFontStyle) || 'normal';
+    const mScope = (opts && opts.mathFontScope) || 'all';
+    const applyAll = (mScope === 'all');
+    const famCss = (applyAll && mFont)
+      ? ("font-family:'" + escapeHtml(mFont) + "','Cairo','Traditional Arabic','Arial',sans-serif;")
+      : "font-family:'Cairo','Traditional Arabic','Arial',sans-serif;";
+    const szCss = applyAll ? (' font-size:' + mSize + 'pt;') : ' font-size:12pt;';
+    const wtCss = (applyAll && (mStyle === 'bold' || mStyle === 'bold-italic')) ? ' font-weight:bold;' : '';
+    const itCss = (applyAll && (mStyle === 'italic' || mStyle === 'bold-italic')) ? ' font-style:italic;' : '';
+    const cellFont = famCss + szCss + wtCss + itCss + ' color:#000000;';
     const choiceLetters = isSec ? SECONDARY_CHOICE_LETTERS : WORD_CHOICE_LETTERS;
     if (qType === 'mcq') {
       const rows = items.map(function (q, i) {

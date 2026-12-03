@@ -375,6 +375,31 @@ def _format_matching_answer_summary(q, is_sec=False):
     return "  |  ".join(parts)
 
 
+def _resolve_exam_font_cfg(options):
+    o = options or {}
+    valid_fonts = {
+        "auto", "Cambria Math", "Times New Roman", "KaTeX_Main",
+        "Traditional Arabic", "Simplified Arabic", "Sakkal Majalla", "Cairo", "Amiri"
+    }
+    math_font = o.get("mathFont") if o.get("mathFont") in valid_fonts else "auto"
+    try:
+        raw_sz = float(o.get("mathFontSize", 12))
+    except (TypeError, ValueError):
+        raw_sz = 12.0
+    math_size = raw_sz if 9.0 <= raw_sz <= 20.0 else 12.0
+    math_style = o.get("mathFontStyle") if o.get("mathFontStyle") in ("normal", "bold", "italic", "bold-italic") else "normal"
+    math_scope = o.get("mathFontScope") if o.get("mathFontScope") in ("all", "math") else "all"
+    return {
+        "mathFont": math_font,
+        "mathFontSize": math_size,
+        "mathFontStyle": math_style,
+        "mathFontScope": math_scope,
+        "isBold": math_style in ("bold", "bold-italic"),
+        "isItalic": math_style in ("italic", "bold-italic"),
+        "sizeDelta": math_size - 12.0,
+    }
+
+
 def _group_questions(questions, group_by_type=True):
     if not group_by_type:
         return [{"title": "أسئلة الاختبار", "items": questions}]
@@ -433,6 +458,7 @@ def build_docx_bytes(payload):
     include_logo = bool(header.get("includeLogo", True))
     include_answer_key = bool(options.get("includeAnswerKey", True))
     group_by_type = bool(options.get("groupByType", True))
+    font_cfg = _resolve_exam_font_cfg(options)
     is_sec = is_secondary_payload(payload)
     choices = SECONDARY_CHOICE_LETTERS if is_sec else WORD_CHOICE_LETTERS
 
@@ -494,12 +520,26 @@ def build_docx_bytes(payload):
         if ppr.find(qn("w:bidi")) is None:
             ppr.append(OxmlElement("w:bidi"))
 
-    def _create_single_run(p, text_str, size_val, bold_val, is_sup=False, is_sub=False, color_val=None, font_val="Traditional Arabic", is_ltr=False):
+    def _create_single_run(p, text_str, size_val, bold_val, is_sup=False, is_sub=False, color_val=None, font_val="Traditional Arabic", is_ltr=False, italic_val=False, apply_math_font=False, is_math_span=False):
         clean = format_stage_digits(text_str, is_sec=is_sec)
+        use_math_cfg = apply_math_font and (font_cfg["mathFontScope"] == "all" or is_math_span or is_ltr or is_sup or is_sub)
+        eff_size = max(8.0, size_val + font_cfg["sizeDelta"]) if (use_math_cfg and font_cfg["sizeDelta"]) else size_val
+        eff_bold = bool(bold_val or (use_math_cfg and font_cfg["isBold"]))
+        eff_italic = bool(italic_val or (use_math_cfg and font_cfg["isItalic"]))
+        ascii_font = font_val
+        cs_font = font_val
+        if use_math_cfg and font_cfg["mathFont"] != "auto":
+            chosen = "Cambria Math" if font_cfg["mathFont"] == "KaTeX_Main" else font_cfg["mathFont"]
+            is_latin_math = font_cfg["mathFont"] in ("Cambria Math", "Times New Roman", "KaTeX_Main")
+            ascii_font = chosen
+            if not is_latin_math:
+                cs_font = chosen
+
         run = p.add_run(clean)
-        run.bold = bold_val
-        run.font.name = font_val
-        run.font.size = Pt(size_val)
+        run.bold = eff_bold
+        run.italic = eff_italic
+        run.font.name = ascii_font
+        run.font.size = Pt(eff_size)
         if color_val:
             run.font.color.rgb = color_val
         if is_sup:
@@ -511,12 +551,12 @@ def build_docx_bytes(payload):
         if rfonts is None:
             rfonts = OxmlElement("w:rFonts")
             rpr.insert(0, rfonts)
-        rfonts.set(qn("w:ascii"), font_val)
-        rfonts.set(qn("w:hAnsi"), font_val)
-        rfonts.set(qn("w:cs"), font_val)
+        rfonts.set(qn("w:ascii"), ascii_font)
+        rfonts.set(qn("w:hAnsi"), ascii_font)
+        rfonts.set(qn("w:cs"), cs_font)
         if not is_ltr and rpr.find(qn("w:rtl")) is None:
             rpr.append(OxmlElement("w:rtl"))
-        sz_val = str(int(round(size_val * 2)))
+        sz_val = str(int(round(eff_size * 2)))
         for tag in ("w:sz", "w:szCs"):
             el = rpr.find(qn(tag))
             if el is None:
@@ -529,13 +569,17 @@ def build_docx_bytes(payload):
                 vert = OxmlElement("w:vertAlign")
                 rpr.append(vert)
             vert.set(qn("w:val"), "superscript" if is_sup else "subscript")
-        if bold_val:
+        if eff_bold:
             for tag in ("w:b", "w:bCs"):
+                if rpr.find(qn(tag)) is None:
+                    rpr.append(OxmlElement(tag))
+        if eff_italic:
+            for tag in ("w:i", "w:iCs"):
                 if rpr.find(qn(tag)) is None:
                     rpr.append(OxmlElement(tag))
         return run
 
-    def add_ar_run(p, text, size=13, bold=False, color=None, font_name="Traditional Arabic", is_ltr=False):
+    def add_ar_run(p, text, size=13, bold=False, color=None, font_name="Traditional Arabic", is_ltr=False, apply_math_font=False, is_math_span=False):
         if not text:
             return None
         text_str = str(text)
@@ -555,17 +599,17 @@ def build_docx_bytes(payload):
                 if wm.start() > last_end:
                     seg = text_str[last_end:wm.start()]
                     if seg:
-                        last_run = add_ar_run(p, seg, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr)
+                        last_run = add_ar_run(p, seg, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=is_math_span)
                 inner_math = wm.group(2)
                 if is_sec:
-                    last_run = add_ar_run(p, inner_math, size=max(10.5, size - 1), bold=bold, color=color, font_name="Times New Roman", is_ltr=True)
+                    last_run = add_ar_run(p, inner_math, size=max(10.5, size - 1), bold=bold, color=color, font_name="Times New Roman", is_ltr=True, apply_math_font=apply_math_font, is_math_span=True)
                 else:
-                    last_run = add_ar_run(p, inner_math, size=size, bold=bold, color=color, font_name=font_name, is_ltr=False)
+                    last_run = add_ar_run(p, inner_math, size=size, bold=bold, color=color, font_name=font_name, is_ltr=False, apply_math_font=apply_math_font, is_math_span=True)
                 last_end = wm.end()
             if last_end < len(text_str):
                 seg = text_str[last_end:]
                 if seg:
-                    last_run = add_ar_run(p, seg, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr)
+                    last_run = add_ar_run(p, seg, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=is_math_span)
             return last_run
 
         script_pat = re.compile(
@@ -579,7 +623,7 @@ def build_docx_bytes(payload):
             cleaned_plain = re.sub(r'<[^>]+>', '', text_str)
             if not cleaned_plain:
                 return None
-            return _create_single_run(p, cleaned_plain, size, bold, False, False, color, font_name, is_ltr=is_ltr)
+            return _create_single_run(p, cleaned_plain, size, bold, False, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=is_math_span)
 
         last_end = 0
         last_run = None
@@ -587,25 +631,28 @@ def build_docx_bytes(payload):
             if m.start() > last_end:
                 seg = re.sub(r'<[^>]+>', '', text_str[last_end:m.start()])
                 if seg:
-                    last_run = _create_single_run(p, seg, size, bold, False, False, color, font_name, is_ltr=is_ltr)
+                    last_run = _create_single_run(p, seg, size, bold, False, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=is_math_span)
             if m.group(1) is not None:
-                _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(1)), size, bold, False, False, color, font_name, is_ltr=is_ltr)
-                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(2)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr)
+                _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(1)), size, bold, False, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(2)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
             elif m.group(3) is not None:
-                _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(3)), size, bold, False, False, color, font_name, is_ltr=is_ltr)
-                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(4)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr)
+                _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(3)), size, bold, False, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(4)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
             elif m.group(6) is not None:
-                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(6)), max(6.5, round(size * 0.62)), bold, False, True, color, font_name, is_ltr=is_ltr)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(6)), max(6.5, round(size * 0.62)), bold, False, True, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
             elif m.group(7) is not None:
-                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(7)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(7)), max(6.5, round(size * 0.62)), bold, True, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
             elif m.group(8) is not None:
-                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(8)), max(6.5, round(size * 0.62)), bold, False, True, color, font_name, is_ltr=is_ltr)
+                last_run = _create_single_run(p, re.sub(r'<[^>]+>', '', m.group(8)), max(6.5, round(size * 0.62)), bold, False, True, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=True)
             last_end = m.end()
         if last_end < len(text_str):
             seg = re.sub(r'<[^>]+>', '', text_str[last_end:])
             if seg:
-                last_run = _create_single_run(p, seg, size, bold, False, False, color, font_name, is_ltr=is_ltr)
+                last_run = _create_single_run(p, seg, size, bold, False, False, color, font_name, is_ltr=is_ltr, apply_math_font=apply_math_font, is_math_span=is_math_span)
         return last_run
+
+    def add_q_run(p, text, size=12, bold=False, color=None, font_name="Traditional Arabic", is_ltr=False):
+        return add_ar_run(p, text, size=size, bold=bold, color=color, font_name=font_name, is_ltr=is_ltr, apply_math_font=True)
 
     def set_table_rtl(tbl, borders=True, border_color="000000", col_widths_cm=None, outer_sz="6", inner_sz="4"):
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -956,7 +1003,7 @@ def build_docx_bytes(payload):
                     set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
                     p_num = r0.cells[0].paragraphs[0]
                     set_p_rtl(p_num, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                    add_ar_run(p_num, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+                    add_q_run(p_num, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
                     # Merge cols 1..8 horizontally on prompt row and shade #F2F2F2
                     prompt_cell = r0.cells[1].merge(r0.cells[8])
@@ -967,7 +1014,7 @@ def build_docx_bytes(payload):
                     p_q = prompt_cell.paragraphs[0]
                     set_p_rtl(p_q, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
                     q_text = q.get("q") or q.get("statement") or ""
-                    add_ar_run(p_q, q_text, size=12.5, bold=True, color=BLACK)
+                    add_q_run(p_q, q_text, size=12.5, bold=True, color=BLACK)
                     add_question_image_docx(prompt_cell, q, max_width_cm=10.5, max_height_cm=4.6)
 
                     # Populate options row: 4 pairs of letter + option text
@@ -983,10 +1030,10 @@ def build_docx_bytes(payload):
                         set_cell_margins(c_val, top=45, bottom=45, left=60, right=60)
                         p_l = c_let.paragraphs[0]
                         set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                        add_ar_run(p_l, choices[o_i], size=12, bold=True, color=BLACK)
+                        add_q_run(p_l, choices[o_i], size=12, bold=True, color=BLACK)
                         p_v = c_val.paragraphs[0]
                         set_p_rtl(p_v, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-                        add_ar_run(p_v, opt_val, size=12, bold=False, color=DARK)
+                        add_q_run(p_v, opt_val, size=12, bold=False, color=DARK)
 
             elif rtype == "tf":
                 # 3-column .doc T/F Table: [1.4, 14.5, 2.6] = 18.5 cm
@@ -1004,7 +1051,7 @@ def build_docx_bytes(payload):
                 set_cell_margins(merged_tf_hdr, top=50, bottom=50, left=80, right=80)
                 p_tfh = merged_tf_hdr.paragraphs[0]
                 set_p_rtl(p_tfh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                add_ar_run(p_tfh, "ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:", size=12.5, bold=True, color=BLACK)
+                add_q_run(p_tfh, "ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:", size=12.5, bold=True, color=BLACK)
 
                 for r_i, q in enumerate(ritems, start=1):
                     global_q_num += 1
@@ -1017,16 +1064,16 @@ def build_docx_bytes(payload):
                         set_cell_margins(c, top=50, bottom=50, left=70, right=70)
                     p0 = row.cells[0].paragraphs[0]
                     set_p_rtl(p0, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    add_ar_run(p0, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+                    add_q_run(p0, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
                     p1 = row.cells[1].paragraphs[0]
                     set_p_rtl(p1, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-                    add_ar_run(p1, q.get("statement") or q.get("q") or "", size=12.5, bold=False, color=BLACK)
+                    add_q_run(p1, q.get("statement") or q.get("q") or "", size=12.5, bold=False, color=BLACK)
                     add_question_image_docx(row.cells[1], q, max_width_cm=7.0, max_height_cm=3.5)
 
                     p2 = row.cells[2].paragraphs[0]
                     set_p_rtl(p2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    add_ar_run(p2, "(          )", size=12.5, bold=True, color=BLACK)
+                    add_q_run(p2, "(          )", size=12.5, bold=True, color=BLACK)
 
             elif rtype == "matching":
                 # 4-column Matching Table: [1.1, 7.3, 2.4, 7.7] = 18.5 cm
@@ -1050,7 +1097,7 @@ def build_docx_bytes(payload):
                     p_mp = merged_mp.paragraphs[0]
                     set_p_rtl(p_mp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
                     prompt_txt = q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:"
-                    add_ar_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
+                    add_q_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
                     add_question_image_docx(merged_mp, q, max_width_cm=10.0, max_height_cm=4.2)
 
                     r_hdr = m_tbl.rows[1]
@@ -1063,7 +1110,7 @@ def build_docx_bytes(payload):
                         set_cell_margins(c, top=45, bottom=45, left=60, right=60)
                         p_mh = c.paragraphs[0]
                         set_p_rtl(p_mh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                        add_ar_run(p_mh, lbl, size=12, bold=True, color=BLACK)
+                        add_q_run(p_mh, lbl, size=12, bold=True, color=BLACK)
 
                     for r_i in range(row_count):
                         row = m_tbl.rows[r_i + 2]
@@ -1084,7 +1131,7 @@ def build_docx_bytes(payload):
                             p_c = c.paragraphs[0]
                             align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2) else WD_ALIGN_PARAGRAPH.RIGHT
                             set_p_rtl(p_c, align, space_before=0, space_after=0)
-                            add_ar_run(p_c, vals[ci], size=12, bold=(ci in (0, 2)), color=BLACK)
+                            add_q_run(p_c, vals[ci], size=12, bold=(ci in (0, 2)), color=BLACK)
 
             else:
                 # 2-column .doc Essay Table: [1.4, 17.1] = 18.5 cm
@@ -1109,7 +1156,7 @@ def build_docx_bytes(payload):
                     set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
                     p_en = r0.cells[0].paragraphs[0]
                     set_p_rtl(p_en, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                    add_ar_run(p_en, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+                    add_q_run(p_en, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
                     c_ep = r0.cells[1]
                     set_cell_shading(c_ep, "F2F2F2")
@@ -1117,7 +1164,7 @@ def build_docx_bytes(payload):
                     set_cell_margins(c_ep, top=55, bottom=55, left=80, right=80)
                     p_ep = c_ep.paragraphs[0]
                     set_p_rtl(p_ep, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
-                    add_ar_run(p_ep, q.get("q") or q.get("statement") or "", size=12.5, bold=True, color=BLACK)
+                    add_q_run(p_ep, q.get("q") or q.get("statement") or "", size=12.5, bold=True, color=BLACK)
                     add_question_image_docx(c_ep, q, max_width_cm=10.5, max_height_cm=4.6)
 
                     c_ea = r1.cells[1]
@@ -1288,6 +1335,7 @@ def build_exam_html(payload):
     include_logo = bool(header.get("includeLogo", True))
     include_answer_key = bool(options.get("includeAnswerKey", True))
     group_by_type = bool(options.get("groupByType", True))
+    font_cfg = _resolve_exam_font_cfg(options)
     is_sec = is_secondary_payload(payload)
     choices = SECONDARY_CHOICE_LETTERS if is_sec else WORD_CHOICE_LETTERS
 
@@ -1523,6 +1571,29 @@ def build_exam_html(payload):
         f'<table class="sig-tbl" dir="rtl"><tr>{"".join(sig_cells_html)}</tr></table>'
         if sig_cells_html else ""
     )
+
+    dynamic_font_css = ""
+    if font_cfg["mathFont"] != "auto" or font_cfg["mathFontSize"] != 12.0 or font_cfg["mathFontStyle"] != "normal":
+        fam_css = f"'{font_cfg['mathFont']}', 'KaTeX_Main', 'Cambria Math', 'Cairo', 'Traditional Arabic', serif" if font_cfg["mathFont"] != "auto" else ""
+        wt_css = "700" if font_cfg["isBold"] else "400"
+        st_css = "italic" if font_cfg["isItalic"] else "normal"
+        decls = []
+        if fam_css:
+            decls.append(f"font-family: {fam_css} !important;")
+        if font_cfg["mathFontSize"] != 12.0:
+            decls.append(f"font-size: {font_cfg['mathFontSize']:g}px !important;")
+        if font_cfg["mathFontStyle"] != "normal":
+            decls.append(f"font-weight: {wt_css} !important;")
+            decls.append(f"font-style: {st_css} !important;")
+        decl_str = " ".join(decls)
+        rules = [
+            f".katex, .sec-math, .ltr-math, .ar-pow, .sec-pow, .ar-frac, .sec-matrix-container {{ {decl_str} }}"
+        ]
+        if font_cfg["mathFontScope"] == "all":
+            rules.append(
+                f".doc-mcq-tbl td, .doc-tf-tbl td, .doc-tf-tbl th, .doc-match-tbl td, .doc-match-tbl th, .doc-es-tbl td {{ {decl_str} }}"
+            )
+        dynamic_font_css = "\n  " + "\n  ".join(rules)
     default_year_html = "1448 هـ" if is_sec else "١٤٤٨ هـ"
     default_duration_html = "45 دقيقة" if is_sec else "٤٥ دقيقة"
 
@@ -1687,7 +1758,7 @@ def build_exam_html(payload):
   .sec-math, .ltr-math {{ direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: 'Cambria Math', 'Times New Roman', serif; }}
   .sec-pow {{ direction: ltr; unicode-bidi: isolate; display: inline-flex; align-items: baseline; font-family: 'Cambria Math', 'Times New Roman', serif; }}
   .sec-pow sup {{ font-size: 0.72em; line-height: 1; vertical-align: super; margin-left: 1px; }}
-  .sec-sub {{ font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 0.72em; vertical-align: sub; line-height: 0; }}
+  .sec-sub {{ font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 0.72em; vertical-align: sub; line-height: 0; }}{dynamic_font_css}
 </style>
 </head>
 <body>

@@ -3,6 +3,371 @@
  */
 window.RAED_SAVED_EXAMS = [
   {
+    "id": "builtin_g1s_period2_1448",
+    "builtin": true,
+    "title": "اختبار الفترة الثانية — رياضيات الأول الثانوي (1-1)",
+    "savedAt": "2026-12-05T18:45:00.000Z",
+    "bookId": "g1s",
+    "examType": "period",
+    "header": {
+      "ministry": "المملكة العربية السعودية",
+      "district": "الإدارة العامة للتعليم بمحافظة جدة",
+      "schoolCompany": "شركة المدارس المتقدمة",
+      "school": "المدارس المتقدمة للتعلم الذكي بجدة",
+      "stage": "المرحلة الثانوية",
+      "examTitle": "اختبار الفترة الثانية — رياضيات 1-1",
+      "subject": "الرياضيات",
+      "grade": "الأول الثانوي",
+      "term": "الأول",
+      "year": "1448 هـ",
+      "teacher": "أ. محمد عبدالله جمعة",
+      "principal": "",
+      "duration": "45 دقيقة",
+      "instructions": "أجب عن جميع الأسئلة التالية مستعملاً الأرقام الإنجليزية المعتمدة في المرحلة الثانوية (0-9)، وتأكد من مراجعة إجاباتك قبل التسليم.",
+      "includeLogo": true,
+      "includeTeacher": true,
+      "includePrincipal": true
+    },
+    "options": {
+      "includeAnswerKey": true,
+      "groupByType": true,
+      "essaySectionTitle": "حل أحد السؤالين التاليين:",
+      "essayChooseOne": true,
+      "mathFont": "auto",
+      "mathFontSize": 15,
+      "mathFontStyle": "bold",
+      "mathFontScope": "all",
+      "mathFontColor": "#000000",
+      "questionGap": "normal",
+      "pageMargin": "normal"
+    },
+    "autoGen": {
+      "chapters": [
+        "g1s-t1-c2",
+        "g1s-t1-c3"
+      ],
+      "mcqCount": 12,
+      "tfCount": 6,
+      "essayCount": 2,
+      "matchingCount": 0,
+      "matchingRows": 4
+    },
+    "questions": [
+      {
+        "id": "g1s-p2-q01",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l4",
+        "lessonTitle": "ميل المستقيم",
+        "marks": 1,
+        "q": "ميل المستقيم الأفقي الموازي لمحور السينات $x$ يساوي:",
+        "options": [
+          "$1$",
+          "$0$",
+          "غير معرّف",
+          "$-1$"
+        ],
+        "correct": 1,
+        "explanation": "المستقيم الأفقي يكون فيه التغير الرأسي صفراً، وبالتالي ميله يساوي $0$."
+      },
+      {
+        "id": "g1s-p2-q02",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l4",
+        "lessonTitle": "ميل المستقيم",
+        "marks": 1,
+        "q": "ميل المستقيم المار بالنقطتين $(1, 2)$ و $(4, 11)$ يساوي:",
+        "options": [
+          "$\\frac{1}{3}$",
+          "$3$",
+          "$4$",
+          "$9$"
+        ],
+        "correct": 1,
+        "explanation": "$m = \\frac{11 - 2}{4 - 1} = \\frac{9}{3} = 3$."
+      },
+      {
+        "id": "g1s-p2-q03",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l4",
+        "lessonTitle": "ميل المستقيم",
+        "marks": 1,
+        "q": "إذا كان ميل مستقيم يساوي $\\frac{2}{5}$، فإن ميل المستقيم العمودي عليه يساوي:",
+        "options": [
+          "$-\\frac{2}{5}$",
+          "$\\frac{5}{2}$",
+          "$-\\frac{5}{2}$",
+          "$\\frac{2}{5}$"
+        ],
+        "correct": 2,
+        "explanation": "ميل العمودي هو المعكوس المقلوب: مقلوب $\\frac{2}{5}$ هو $\\frac{5}{2}$ ومعكوس الإشارة هو $-\\frac{5}{2}$."
+      },
+      {
+        "id": "g1s-p2-q04",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l5",
+        "lessonTitle": "صيغ معادلة المستقيم",
+        "marks": 1,
+        "q": "معادلة المستقيم الذي ميله $4$ ومقطعه الصادي $-7$ بصيغة الميل والمقطع هي:",
+        "options": [
+          "$y = 4x - 7$",
+          "$y = -7x + 4$",
+          "$y = 4x + 7$",
+          "$4x - y = -7$"
+        ],
+        "correct": 0,
+        "explanation": "بالتعويض المباشر في $y = mx + b$ نحصل على $y = 4x - 7$."
+      },
+      {
+        "id": "g1s-p2-q05",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l5",
+        "lessonTitle": "صيغ معادلة المستقيم",
+        "marks": 1,
+        "q": "معادلة المستقيم المار بالنقطة $(0, 5)$ والموازي للمستقيم $y = 3x - 2$ هي:",
+        "options": [
+          "$y = 3x + 5$",
+          "$y = -3x + 5$",
+          "$y = \\frac{1}{3}x + 5$",
+          "$y = -\\frac{1}{3}x + 5$"
+        ],
+        "correct": 0,
+        "explanation": "المستقيم الموازي له نفس الميل $m = 3$، ويمر بالنقطة $(0, 5)$ إذن $b = 5$، فتكون المعادلة $y = 3x + 5$."
+      },
+      {
+        "id": "g1s-p2-q06",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l6",
+        "lessonTitle": "الأعمدة والمسافة",
+        "marks": 1,
+        "q": "البعد بين المستقيمين المتوازيين $y = 5$ و $y = -3$ يساوي:",
+        "options": [
+          "$2$",
+          "$5$",
+          "$8$",
+          "$15$"
+        ],
+        "correct": 2,
+        "explanation": "المسافة $= |5 - (-3)| = |5 + 3| = 8$ وحدات."
+      },
+      {
+        "id": "g1s-p2-q07",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l1",
+        "lessonTitle": "تصنيف المثلثات",
+        "marks": 1,
+        "q": "المثلث الذي يحوي زاوية قياسها $110^\\circ$ يُصنّف بأنه مثلث:",
+        "options": [
+          "حاد الزوايا",
+          "قائم الزاوية",
+          "منفرج الزاوية",
+          "متطابق الضلعين حتماً"
+        ],
+        "correct": 2,
+        "explanation": "الزاوية $110^\\circ$ زاوية منفرجة (أكبر من $90^\\circ$)، إذن المثلث منفرج الزاوية."
+      },
+      {
+        "id": "g1s-p2-q08",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l2",
+        "lessonTitle": "زوايا المثلثات",
+        "marks": 1,
+        "q": "إذا كان قياسا زاويتين في مثلث هما $35^\\circ$ و $75^\\circ$، فإن قياس الزاوية الثالثة يساوي:",
+        "options": [
+          "$60^\\circ$",
+          "$70^\\circ$",
+          "$80^\\circ$",
+          "$90^\\circ$"
+        ],
+        "correct": 1,
+        "explanation": "الزاوية الثالثة $= 180^\\circ - (35^\\circ + 75^\\circ) = 180^\\circ - 110^\\circ = 70^\\circ$."
+      },
+      {
+        "id": "g1s-p2-q09",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l3",
+        "lessonTitle": "المثلثات المتطابقة",
+        "marks": 1,
+        "q": "إذا كان $\\triangle ABC \\cong \\triangle XYZ$، فإن العبارة الصحيحة دائماً هي:",
+        "options": [
+          "$\\overline{AB} \\cong \\overline{XY}$",
+          "$\\overline{BC} \\cong \\overline{XZ}$",
+          "$\\angle A \\cong \\angle Z$",
+          "$\\overline{AC} \\cong \\overline{YZ}$"
+        ],
+        "correct": 0,
+        "explanation": "من ترتيب حروف عبارة التطابق: الرأس $A$ يناظر $X$، و $B$ يناظر $Y$، إذن القطعة $\\overline{AB}$ تطابق $\\overline{XY}$."
+      },
+      {
+        "id": "g1s-p2-q10",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l4",
+        "lessonTitle": "ميل المستقيم",
+        "marks": 1,
+        "q": "إذا كان المستقيم المار بالنقطتين $(1, 2)$ و $(3, k)$ يوازي مستقيماً ميله $4$، فإن قيمة $k$ تساوي:",
+        "options": [
+          "$6$",
+          "$8$",
+          "$10$",
+          "$12$"
+        ],
+        "correct": 2,
+        "explanation": "$\\frac{k - 2}{3 - 1} = 4 \\Rightarrow \\frac{k - 2}{2} = 4 \\Rightarrow k - 2 = 8 \\Rightarrow k = 10$."
+      },
+      {
+        "id": "g1s-p2-q11",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l2",
+        "lessonTitle": "زوايا المثلثات",
+        "marks": 1,
+        "q": "إذا كانت النسبة بين قياسات زوايا مثلث هي $2 : 3 : 4$، فإن قياس أكبر زواياه يساوي:",
+        "options": [
+          "$40^\\circ$",
+          "$60^\\circ$",
+          "$80^\\circ$",
+          "$100^\\circ$"
+        ],
+        "correct": 2,
+        "explanation": "مجموع الأجزاء $= 2 + 3 + 4 = 9$، قيمة الجزء $= 180^\\circ \\div 9 = 20^\\circ$، وأكبر زاوية $= 4 \\times 20^\\circ = 80^\\circ$."
+      },
+      {
+        "id": "g1s-p2-q12",
+        "type": "mcq",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l3",
+        "lessonTitle": "المثلثات المتطابقة",
+        "marks": 1,
+        "q": "إذا كان $\\triangle JKL \\cong \\triangle PQR$ وكان $m\\angle J = 55^\\circ$ و $m\\angle K = 65^\\circ$، فإن $m\\angle R =$",
+        "options": [
+          "$55^\\circ$",
+          "$60^\\circ$",
+          "$65^\\circ$",
+          "$120^\\circ$"
+        ],
+        "correct": 1,
+        "explanation": "الزاوية $L$ تناظر $R$. في المثلث $JKL$: $m\\angle L = 180^\\circ - (55^\\circ + 65^\\circ) = 60^\\circ$، وبما أن المثلثين متطابقان فإن $m\\angle R = 60^\\circ$."
+      },
+      {
+        "id": "g1s-p2-q13",
+        "type": "tf",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l5",
+        "lessonTitle": "صيغ معادلة المستقيم",
+        "marks": 1,
+        "statement": "المستقيمان $y = 5x + 1$ و $y = 5x - 4$ هما مستقيمان متوازيان.",
+        "is_true": true,
+        "explanation": "صواب، لهما نفس الميل $m = 5$ ومقطعان صاديان مختلفان فهما متوازيان."
+      },
+      {
+        "id": "g1s-p2-q14",
+        "type": "tf",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l6",
+        "lessonTitle": "الأعمدة والمسافة",
+        "marks": 1,
+        "statement": "أقصر قطعة مستقيمة تصل بين نقطة ومستقيم هي القطعة المستقيمة العمودية.",
+        "is_true": true,
+        "explanation": "صواب، العمود النازل هو أقصر مسافة بين النقطة والمستقيم دائماً."
+      },
+      {
+        "id": "g1s-p2-q15",
+        "type": "tf",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l6",
+        "lessonTitle": "الأعمدة والمسافة",
+        "marks": 1,
+        "statement": "البعد بين المستقيمين $y = 9$ و $y = 3$ هو $12$ وحدة.",
+        "is_true": false,
+        "explanation": "خطأ، البعد هو $|9 - 3| = 6$ وحدات وليس $12$."
+      },
+      {
+        "id": "g1s-p2-q16",
+        "type": "tf",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l1",
+        "lessonTitle": "تصنيف المثلثات",
+        "marks": 1,
+        "statement": "يمكن أن يحتوي المثلث على أكثر من زاوية منفرجة واحدة.",
+        "is_true": false,
+        "explanation": "خطأ، مجموع زوايا المثلث $180^\\circ$، فوجود أكثر من زاوية منفرجة يجعل المجموع يتجاوز $180^\\circ$ وهذا مستحيل."
+      },
+      {
+        "id": "g1s-p2-q17",
+        "type": "tf",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l4",
+        "lessonTitle": "ميل المستقيم",
+        "marks": 1,
+        "statement": "ميل المستقيم المار بالنقطتين $A(2, 6)$ و $B(5, 3)$ يساوي $1$.",
+        "is_true": false,
+        "explanation": "خطأ، $m = \\frac{3 - 6}{5 - 2} = \\frac{-3}{3} = -1$ وليس $1$."
+      },
+      {
+        "id": "g1s-p2-q18",
+        "type": "tf",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c3",
+        "lessonId": "g1s-t1-c3-l3",
+        "lessonTitle": "المثلثات المتطابقة",
+        "marks": 1,
+        "statement": "ترتيب كتابة رؤوس المثلثين في عبارة التطابق مهم جداً لتحديد العناصر المتناظرة.",
+        "is_true": true,
+        "explanation": "صواب، الترتيب يحدد بالضبط أي الزوايا والأضلاع تتناظر وتتطابق."
+      },
+      {
+        "id": "g1s-p2-q19",
+        "type": "essay",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l5",
+        "lessonTitle": "صيغ معادلة المستقيم",
+        "marks": 2,
+        "lines": 4,
+        "q": "اكتب معادلة المستقيم المار بالنقطة $(6, -1)$ والعمودي على المستقيم $y = 3x + 5$ بصيغة الميل والمقطع موضحاً خطوات الحل.",
+        "ans": "1) ميل المستقيم المعطى $m_1 = 3$. 2) ميل المستقيم العمودي $m_2 = -\\frac{1}{3}$ (المعكوس المقلوب). 3) باستعمال صيغة الميل ونقطة مع $(6, -1)$: $y - (-1) = -\\frac{1}{3}(x - 6) \\Rightarrow y + 1 = -\\frac{1}{3}x + 2 \\Rightarrow y = -\\frac{1}{3}x + 1$."
+      },
+      {
+        "id": "g1s-p2-q20",
+        "type": "essay",
+        "gradeId": "g1s",
+        "chapterId": "g1s-t1-c2",
+        "lessonId": "g1s-t1-c2-l6",
+        "lessonTitle": "الأعمدة والمسافة",
+        "marks": 2,
+        "lines": 4,
+        "q": "أوجد البعد بين المستقيمين المتوازيين $y = x + 2$ و $y = x - 4$ موضحاً خطوات الحل كاملة.",
+        "ans": "نختار نقطة على المستقيم الأول مثل $(0, 2)$ عند $x = 0$. نكتب المستقيم الثاني بالصورة العامة $x - y - 4 = 0$ حيث $A = 1, B = -1, C = -4$. نطبق قانون البعد: $d = \\frac{|1(0) + (-1)(2) - 4|}{\\sqrt{1^2 + (-1)^2}} = \\frac{|-6|}{\\sqrt{2}} = \\frac{6}{\\sqrt{2}} = 3\\sqrt{2}$ وحدة طول (حوالي $4.24$ وحدة)."
+      }
+    ]
+  },
+  {
     "id": "builtin_g3m_period2_1448",
     "builtin": true,
     "title": "اختبار الفترة الثانية — رياضيات الثالث المتوسط",
@@ -155,11 +520,11 @@ window.RAED_SAVED_EXAMS = [
         "options": [
           "٤",
           "-٤",
-          "-١ ÷ ٤",
-          "١ ÷ ٤"
+          "-١/٤",
+          "١/٤"
         ],
         "correct": 2,
-        "explanation": "ميل المستقيم المعامد هو المعكوس المقلوب للميل الأصلي: -١ ÷ ٤."
+        "explanation": "ميل المستقيم المعامد هو المعكوس المقلوب للميل الأصلي: -١/٤."
       },
       {
         "id": "g3m-p2-q07",

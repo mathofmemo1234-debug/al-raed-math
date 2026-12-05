@@ -34,11 +34,15 @@
     ];
     const mathFont = validFonts.indexOf(o.mathFont) !== -1 ? o.mathFont : 'auto';
     const rawSz = Number(o.mathFontSize);
-    const mathFontSize = (Number.isFinite(rawSz) && rawSz >= 9 && rawSz <= 20) ? rawSz : 12;
+    // الافتراضي المعتمد: 15 غامق أسود (قابل للتحرير)
+    const mathFontSize = (Number.isFinite(rawSz) && rawSz >= 9 && rawSz <= 20) ? rawSz : 15;
     const mathFontStyle = (['normal', 'bold', 'italic', 'bold-italic'].indexOf(o.mathFontStyle) !== -1)
       ? o.mathFontStyle
-      : 'normal';
+      : 'bold';
     const mathFontScope = (o.mathFontScope === 'math' || o.mathFontScope === 'all') ? o.mathFontScope : 'all';
+    const mathFontColor = /^#[0-9a-fA-F]{6}$/.test(String(o.mathFontColor || '')) ? String(o.mathFontColor).toLowerCase() : '#000000';
+    const gapKey = (['compact', 'normal', 'wide'].indexOf(o.questionGap) !== -1) ? o.questionGap : 'normal';
+    const gapMap = { compact: { px: 4, tw: 60 }, normal: { px: 12, tw: 170 }, wide: { px: 20, tw: 280 } };
     const isBold = mathFontStyle === 'bold' || mathFontStyle === 'bold-italic';
     const isItalic = mathFontStyle === 'italic' || mathFontStyle === 'bold-italic';
     return {
@@ -46,6 +50,11 @@
       mathFontSize: mathFontSize,
       mathFontStyle: mathFontStyle,
       mathFontScope: mathFontScope,
+      mathFontColor: mathFontColor,
+      colorHex: mathFontColor.replace('#', '').toUpperCase(),
+      questionGap: gapKey,
+      gapPx: gapMap[gapKey].px,
+      gapTw: gapMap[gapKey].tw,
       isBold: isBold,
       isItalic: isItalic,
       sizeDelta: mathFontSize - 12
@@ -55,39 +64,40 @@
   function buildDynamicMathFontCss(cfg) {
     if (!cfg) return '';
     const hasCustomFamily = cfg.mathFont !== 'auto';
-    const hasCustomSize = cfg.mathFontSize !== 12;
-    const hasCustomStyle = cfg.mathFontStyle !== 'normal';
-    if (!hasCustomFamily && !hasCustomSize && !hasCustomStyle) return '';
-
     const famCss = hasCustomFamily
       ? ("'" + cfg.mathFont + "', 'KaTeX_Main', 'Cambria Math', 'Cairo', 'Traditional Arabic', serif")
       : '';
     const weightCss = cfg.isBold ? '700' : '400';
     const styleCss = cfg.isItalic ? 'italic' : 'normal';
+    const isAll = cfg.mathFontScope === 'all';
 
     const mathDecls = [];
     if (famCss) mathDecls.push('font-family: ' + famCss + ' !important;');
-    if (hasCustomSize) mathDecls.push('font-size: ' + cfg.mathFontSize + 'px !important;');
-    if (hasCustomStyle) {
-      mathDecls.push('font-weight: ' + weightCss + ' !important;');
-      mathDecls.push('font-style: ' + styleCss + ' !important;');
-    }
+    // عند نطاق "الكل" ترث الرموز حجم الخلية؛ وعند نطاق "الرياضيات فقط" يُطبّق الحجم على الرموز وحدها
+    if (!isAll) mathDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
+    mathDecls.push('font-weight: ' + weightCss + ' !important;');
+    mathDecls.push('font-style: ' + styleCss + ' !important;');
+    mathDecls.push('color: ' + cfg.mathFontColor + ' !important;');
 
     const rules = [];
     const mathSel = '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed, .a4-doc-sheet .ar-mixed-whole, .a4-doc-sheet .sec-matrix-container';
     rules.push(mathSel + ' { ' + mathDecls.join(' ') + ' }');
 
-    if (cfg.mathFontScope === 'all') {
+    if (isAll) {
       const qDecls = [];
       if (famCss) qDecls.push('font-family: ' + famCss + ' !important;');
-      if (hasCustomSize) qDecls.push('font-size: ' + cfg.mathFontSize + 'px !important;');
-      if (hasCustomStyle) {
-        qDecls.push('font-weight: ' + weightCss + ' !important;');
-        qDecls.push('font-style: ' + styleCss + ' !important;');
-      }
+      qDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
+      qDecls.push('font-weight: ' + weightCss + ' !important;');
+      qDecls.push('font-style: ' + styleCss + ' !important;');
+      qDecls.push('color: ' + cfg.mathFontColor + ' !important;');
       const qSel = '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td';
       rules.push(qSel + ' { ' + qDecls.join(' ') + ' }');
+      rules.push('.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { font-size: 11.5px !important; font-weight: 400 !important; color: #334155 !important; }');
     }
+
+    // المسافة بين كل سؤال والذي يليه + منع انقسام السؤال بين صفحتين
+    rules.push('.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom: ' + cfg.gapPx + 'px !important; break-inside: avoid; page-break-inside: avoid; }');
+    rules.push('.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-es-tbl td, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th { padding-top: 5px !important; padding-bottom: 5px !important; line-height: 1.5 !important; }');
 
     return '<style>' + rules.join('\n') + '</style>';
   }
@@ -259,35 +269,35 @@
               );
             }).join('');
             return (
+              '<table class="a4-doc-mcq-tbl" dir="rtl">' +
               '<tbody class="a4-q-pair">' +
               '<tr>' +
               '<td rowspan="2" class="a4-doc-num">' + dNum(globalQ) + '</td>' +
               '<td colspan="8" class="a4-doc-prompt">' + qText + renderA4Figure(q) + '</td>' +
               '</tr>' +
               '<tr>' + optTds + '</tr>' +
-              '</tbody>'
+              '</tbody></table>'
             );
           }).join('');
-          return '<table class="a4-doc-mcq-tbl" dir="rtl">' + tbodies + '</table>';
+          return tbodies;
         }
 
         if (rtype === 'tf') {
-          const rows = ritems.map(function (q) {
+          return ritems.map(function (q, qi) {
             globalQ++;
-            return (
+            const rowHtml =
               '<tr>' +
               '<td class="a4-doc-tf-num">' + dNum(globalQ) + '</td>' +
               '<td class="a4-doc-tf-stmt">' + formatMathForDoc(q.statement || q.q || '') + renderA4Figure(q, 'a4-q-fig-tf') + '</td>' +
               '<td class="a4-doc-tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>' +
-              '</tr>'
+              '</tr>';
+            return (
+              '<table class="a4-doc-tf-tbl" dir="rtl">' +
+              (qi === 0 ? '<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>' : '') +
+              '<tbody>' + rowHtml + '</tbody>' +
+              '</table>'
             );
           }).join('');
-          return (
-            '<table class="a4-doc-tf-tbl" dir="rtl">' +
-            '<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>' +
-            '<tbody>' + rows + '</tbody>' +
-            '</table>'
-          );
         }
 
         if (rtype === 'matching') {
@@ -336,6 +346,7 @@
             dotsHtml += '<div class="a4-doc-es-dot">' + (l === 0 ? '<strong>الحل / </strong>' : '') + '</div>';
           }
           return (
+            '<table class="a4-doc-es-tbl" dir="rtl">' +
             '<tbody class="a4-q-pair">' +
             '<tr>' +
             '<td rowspan="2" class="a4-doc-es-num">' + dNum(globalQ) + '</td>' +
@@ -344,10 +355,10 @@
             '<tr>' +
             '<td class="a4-doc-es-sol">' + dotsHtml + '</td>' +
             '</tr>' +
-            '</tbody>'
+            '</tbody></table>'
           );
         }).join('');
-        return '<table class="a4-doc-es-tbl" dir="rtl">' + esBodies + '</table>';
+        return esBodies;
       }).join('');
 
       return '<section class="a4-sec">' + secHeader + runTables + '</section>';
@@ -635,7 +646,7 @@
   <table class="print-shell-tbl" dir="rtl">
     <thead><tr><td></td></tr></thead>
     <tfoot><tr><td></td></tr></tfoot>
-    <tbody><tr><td>${docBodyContent}</td></tr></tbody>
+    <tbody><tr><td><div class="a4-doc-sheet">${docBodyContent}</div></td></tr></tbody>
   </table>
 </body>
 </html>`;
@@ -820,6 +831,10 @@
     if (utils && utils.formatMathExponents) {
       textStr = utils.formatMathExponents(textStr, !!o.isSecondary);
     }
+    // الثانوي: عزل الأعداد السالبة/العمليات العددية في مدى LTR لمنع انقلاب إشارة السالب
+    if (o.isSecondary && utils && utils.isolateSecNumberRuns) {
+      textStr = utils.isolateSecNumberRuns(textStr);
+    }
     if (!o.isSecondary) {
       textStr = textStr.replace(/<span\s+class=["']ar-mixed["'][^>]*>\s*<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>\s*<span\s+class=["']ar-mixed-whole["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d, w) {
         return String(n || '').replace(/<[^>]+>/g, '').trim() + '/' + String(d || '').replace(/<[^>]+>/g, '').trim() + '\u200F ' + String(w || '').replace(/<[^>]+>/g, '').trim();
@@ -845,8 +860,12 @@
       const mCfg = o.mathFontCfg;
       const applyMathCfg = !!(mCfg && (mCfg.mathFontScope === 'all' || isMathSpan || o.ltr || isScript));
       let basePt = o.sizePt;
-      if (applyMathCfg && mCfg.sizeDelta) {
-        basePt = Math.max(8, basePt + mCfg.sizeDelta);
+      if (applyMathCfg) {
+        if (mCfg.mathFontScope === 'all') {
+          basePt = mCfg.mathFontSize;
+        } else if (mCfg.sizeDelta) {
+          basePt = Math.max(8, basePt + mCfg.sizeDelta);
+        }
       }
       const sizeVal = isScript ? Math.max(6.5, Math.round(basePt * 0.68)) : basePt;
       const sz = String(Math.round(sizeVal * 2));
@@ -862,7 +881,10 @@
         }
       }
       const fontXml = '<w:rFonts w:ascii="' + escXml(asciiFont) + '" w:hAnsi="' + escXml(asciiFont) + '" w:cs="' + escXml(csFont) + '"/>';
-      const useBold = !!(o.bold || (applyMathCfg && mCfg.isBold));
+      const useBold = (applyMathCfg && mCfg.mathFontScope === 'all')
+        ? !!mCfg.isBold
+        : !!(o.bold || (applyMathCfg && mCfg.isBold));
+      const runColor = (applyMathCfg && mCfg.colorHex) ? mCfg.colorHex : o.color;
       const useItalic = !!(o.italic || (applyMathCfg && mCfg.isItalic));
       const vAlignXml = (vAlignMode === 'sup' || vAlignMode === true)
         ? '<w:vertAlign w:val="superscript"/>'
@@ -873,7 +895,7 @@
         fontXml +
         (useBold ? '<w:b/><w:bCs/>' : '') +
         (useItalic ? '<w:i/><w:iCs/>' : '') +
-        '<w:color w:val="' + o.color + '"/>' +
+        '<w:color w:val="' + runColor + '"/>' +
         '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
         vAlignXml +
         (useLtr ? '' : '<w:rtl/>') +
@@ -1188,6 +1210,8 @@
     const qRun = function (txt, rOpts) {
       return wRun(txt, Object.assign({ isSecondary: isSec, mathFontCfg: fontCfg }, rOpts || {}));
     };
+    // فقرة فاصلة بارتفاع ثابت بين كل سؤال والذي يليه (تمنع أيضاً دمج الجداول المتجاورة في Word)
+    const gapPara = '<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="' + fontCfg.gapTw + '" w:lineRule="exact"/></w:pPr></w:p>';
 
     const mediaFiles = [];
     const mediaRelList = [];
@@ -1374,8 +1398,11 @@
               optCells +
               '</w:tr>'
             );
-          }).join('');
-          bodyParts.push(wTable(rowsXml, true, '000000', mcqWidths));
+          });
+          rowsXml.forEach(function (rx, i) {
+            bodyParts.push(wTable(rx, true, '000000', mcqWidths));
+            if (i < rowsXml.length - 1) bodyParts.push(gapPara);
+          });
         } else if (rtype === 'tf') {
           const tfWidths = [794, 8220, 1474];
           const tfHdr =
@@ -1396,8 +1423,11 @@
               wCell(wPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[2]) +
               '</w:tr>'
             );
-          }).join('');
-          bodyParts.push(wTable(tfHdr + tfRows, true, '000000', tfWidths));
+          });
+          tfRows.forEach(function (rx, i) {
+            bodyParts.push(wTable((i === 0 ? tfHdr : '') + rx, true, '000000', tfWidths));
+            if (i < tfRows.length - 1) bodyParts.push(gapPara);
+          });
         } else if (rtype === 'matching') {
           const mWidths = [630, 4150, 1360, 4348];
           const mTotalW = 10488;
@@ -1436,6 +1466,7 @@
               );
             }
             bodyParts.push(wTable(promptRow + hdrRowM + bodyRowsM.join(''), true, '000000', mWidths));
+            bodyParts.push(gapPara);
           });
         } else {
           const esWidths = [794, 9694];
@@ -1458,8 +1489,11 @@
               wCell(solParas, esWidths[1], { vAlign: 'top' }) +
               '</w:tr>'
             );
-          }).join('');
-          bodyParts.push(wTable(esRows, true, '000000', esWidths));
+          });
+          esRows.forEach(function (rx, i) {
+            bodyParts.push(wTable(rx, true, '000000', esWidths));
+            if (i < esRows.length - 1) bodyParts.push(gapPara);
+          });
         }
 
         bodyParts.push(wPara('', { before: 0, after: 35 }));

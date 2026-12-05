@@ -12,7 +12,18 @@
   const LEGACY_G6_STORAGE_KEY = 'raed_g6_exam_draft_v1';
   const ACTIVE_BOOK_STORAGE_KEY = 'raed_exam_active_book_v2';
   const PROFILE_STORAGE_KEY = 'raed_exam_profile_v1';
-  const FONT_PREFS_STORAGE_KEY = 'raed_exam_math_font_v1';
+  const FONT_PREFS_STORAGE_KEY = 'raed_exam_math_font_v2';
+  const ARCHIVE_STORAGE_KEY = 'raed_exam_archive_v1';
+  const GAP_LEVELS = ['compact', 'normal', 'wide'];
+  // الإعدادات الافتراضية المعتمدة: خط 15 غامق أسود (قابلة للتحرير)
+  const FONT_DEFAULTS = {
+    mathFont: 'auto',
+    mathFontSize: 15,
+    mathFontStyle: 'bold',
+    mathFontScope: 'all',
+    mathFontColor: '#000000',
+    questionGap: 'normal'
+  };
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
   const PROFILE_KEYS = ['ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'includeLogo', 'includeTeacher', 'includePrincipal'];
 
@@ -134,12 +145,7 @@
   }
 
   function loadFontPrefs() {
-    const defaults = {
-      mathFont: 'auto',
-      mathFontSize: 12,
-      mathFontStyle: 'normal',
-      mathFontScope: 'all'
-    };
+    const defaults = Object.assign({}, FONT_DEFAULTS);
     try {
       if (typeof localStorage === 'undefined') return defaults;
       const raw = localStorage.getItem(FONT_PREFS_STORAGE_KEY);
@@ -152,6 +158,8 @@
       if (Number.isFinite(sz) && sz >= 9 && sz <= 20) defaults.mathFontSize = sz;
       if (['normal', 'bold', 'italic', 'bold-italic'].indexOf(parsed.mathFontStyle) !== -1) defaults.mathFontStyle = parsed.mathFontStyle;
       if (['all', 'math'].indexOf(parsed.mathFontScope) !== -1) defaults.mathFontScope = parsed.mathFontScope;
+      if (/^#[0-9a-fA-F]{6}$/.test(String(parsed.mathFontColor || ''))) defaults.mathFontColor = parsed.mathFontColor;
+      if (GAP_LEVELS.indexOf(parsed.questionGap) !== -1) defaults.questionGap = parsed.questionGap;
     } catch (e) { /* ignore */ }
     return defaults;
   }
@@ -161,9 +169,11 @@
       if (typeof localStorage === 'undefined' || !optsObj) return;
       localStorage.setItem(FONT_PREFS_STORAGE_KEY, JSON.stringify({
         mathFont: optsObj.mathFont || 'auto',
-        mathFontSize: Number(optsObj.mathFontSize) || 12,
-        mathFontStyle: optsObj.mathFontStyle || 'normal',
-        mathFontScope: optsObj.mathFontScope || 'all'
+        mathFontSize: Number(optsObj.mathFontSize) || FONT_DEFAULTS.mathFontSize,
+        mathFontStyle: optsObj.mathFontStyle || FONT_DEFAULTS.mathFontStyle,
+        mathFontScope: optsObj.mathFontScope || 'all',
+        mathFontColor: optsObj.mathFontColor || FONT_DEFAULTS.mathFontColor,
+        questionGap: optsObj.questionGap || FONT_DEFAULTS.questionGap
       }));
     } catch (e) { /* ignore */ }
   }
@@ -319,6 +329,7 @@
     questions: [],
     editingIndex: -1,
     showPreview: false,
+    showArchive: false,
     showCustomModal: false,
     customType: 'mcq',
     customMatchingRows: 4,
@@ -438,7 +449,8 @@
           state.header = baseHeader;
         }
         if (parsed.options) {
-          state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, loadFontPrefs(), parsed.options);
+          // إعدادات الخط المحفوظة عالمياً لها الأولوية على ما كان مخزناً في المسودة القديمة
+          state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, parsed.options, loadFontPrefs());
         }
         if (parsed.autoGen) state.autoGen = Object.assign({}, state.autoGen, parsed.autoGen);
         if (Array.isArray(parsed.questions)) {
@@ -1042,8 +1054,14 @@
       const valid = MATH_FONT_PRESETS.some(function (f) { return f.id === val; });
       state.options.mathFont = valid ? val : 'auto';
     } else if (key === 'mathFontSize') {
-      const num = Math.max(9, Math.min(20, utils ? utils.toWesternNumber(val, 12) : (Number(val) || 12)));
+      const num = Math.max(9, Math.min(20, utils ? utils.toWesternNumber(val, 15) : (Number(val) || 15)));
       state.options.mathFontSize = Math.round(num * 2) / 2;
+    } else if (key === 'mathFontColor') {
+      state.options.mathFontColor = /^#[0-9a-fA-F]{6}$/.test(String(val || '')) ? String(val).toLowerCase() : FONT_DEFAULTS.mathFontColor;
+    } else if (key === 'questionGap') {
+      state.options.questionGap = GAP_LEVELS.indexOf(val) !== -1 ? val : 'normal';
+    } else if (key === 'resetFont') {
+      Object.assign(state.options, FONT_DEFAULTS);
     } else if (key === 'mathFontStyle') {
       state.options.mathFontStyle = (['normal', 'bold', 'italic', 'bold-italic'].indexOf(val) !== -1) ? val : 'normal';
     } else if (key === 'mathFontScope') {
@@ -1398,6 +1416,143 @@
     render();
   }
 
+  /* ====================== أرشفة الاختبارات ====================== */
+  function readArchive() {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const raw = localStorage.getItem(ARCHIVE_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeArchive(list) {
+    try {
+      localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function archiveCurrentExam() {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    if (!state.questions.length) {
+      utils.showToast('لا توجد أسئلة في الاختبار لأرشفتها.', 'warning', isSec);
+      return;
+    }
+    const now = new Date();
+    const defTitle = (state.header.examTitle || 'اختبار الرياضيات');
+    let title = defTitle;
+    if (global.prompt) {
+      const ans = global.prompt('اكتب اسماً للاختبار المؤرشف:', defTitle);
+      if (ans === null) return;
+      title = String(ans).trim() || defTitle;
+    }
+    const hdr = Object.assign({}, state.header);
+    delete hdr.customLogoDataUrl;
+    const entry = {
+      id: 'ar_' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+      title: title,
+      savedAt: now.toISOString(),
+      bookId: state.bookId,
+      examType: state.examType,
+      header: hdr,
+      options: JSON.parse(JSON.stringify(state.options)),
+      autoGen: JSON.parse(JSON.stringify(state.autoGen)),
+      questions: JSON.parse(JSON.stringify(state.questions))
+    };
+    const list = readArchive();
+    list.unshift(entry);
+    if (!writeArchive(list)) {
+      utils.showToast('تعذّر الحفظ: مساحة التخزين في المتصفح ممتلئة. احذف بعض الاختبارات المؤرشفة.', 'error', isSec);
+      return;
+    }
+    state.showArchive = true;
+    let startNew = false;
+    if (global.confirm) {
+      startNew = global.confirm('تمت أرشفة الاختبار بنجاح ✓\nهل تريد تفريغ الاختبار الحالي لبدء اختبار جديد؟');
+    }
+    if (startNew) {
+      state.questions = [];
+      state.editingIndex = -1;
+      state.showPreview = false;
+    }
+    saveDraft();
+    render();
+    utils.showToast('✓ تمت أرشفة الاختبار: ' + title, 'success', isSec);
+  }
+
+  function restoreArchivedExam(id) {
+    const utils = getUtils();
+    const entry = readArchive().filter(function (e) { return e.id === id; })[0];
+    if (!entry) return;
+    if (state.questions.length && global.confirm &&
+      !global.confirm('سيتم استبدال الاختبار الحالي بالاختبار المؤرشف. هل تريد المتابعة؟ (يمكنك أرشفة الحالي أولاً)')) {
+      return;
+    }
+    const bid = BOOK_PRESETS[entry.bookId] ? entry.bookId : state.bookId;
+    if (bid !== state.bookId) {
+      saveDraft();
+      loadDraft(bid);
+    }
+    state.examType = entry.examType || 'period';
+    state.header = normalizeHeaderForStage(
+      Object.assign({}, makeDefaultHeader(bid, state.examType), entry.header || {}, loadSavedProfile()),
+      bid, state.examType
+    );
+    state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, entry.options || {});
+    state.questions = Array.isArray(entry.questions) ? JSON.parse(JSON.stringify(entry.questions)) : [];
+    state.editingIndex = -1;
+    saveDraft();
+    render();
+    utils.showToast('تم فتح الاختبار المؤرشف: ' + entry.title, 'info', isSecondaryBook());
+  }
+
+  function deleteArchivedExam(id) {
+    if (global.confirm && !global.confirm('هل تريد حذف هذا الاختبار من الأرشيف نهائياً؟')) return;
+    writeArchive(readArchive().filter(function (e) { return e.id !== id; }));
+    render();
+  }
+
+  function toggleArchivePanel() {
+    state.showArchive = !state.showArchive;
+    render();
+  }
+
+  function renderArchivePanel(utils, isSec) {
+    const list = readArchive();
+    const dNum = function (v) {
+      const s = v === null || v === undefined ? '' : String(v);
+      return isSec ? utils.toWesternDigits(s) : utils.toEasternDigits(s);
+    };
+    const rows = list.length ? list.map(function (e) {
+      let dateStr = '';
+      try {
+        dateStr = new Date(e.savedAt).toLocaleString('ar-SA-u-nu-' + (isSec ? 'latn' : 'arab'), { dateStyle: 'medium', timeStyle: 'short' });
+      } catch (err) { dateStr = String(e.savedAt || ''); }
+      const preset = BOOK_PRESETS[e.bookId];
+      const total = (e.questions || []).reduce(function (s, q) { return s + utils.toWesternNumber(q.marks !== undefined ? q.marks : 1, 1); }, 0);
+      return '<div class="eb-archive-item">' +
+        '<div class="eb-archive-info">' +
+        '<strong>' + utils.escapeHtml(e.title || 'اختبار') + '</strong>' +
+        '<span>' + utils.escapeHtml((preset ? preset.label : '') + ' • ' + (e.examType === 'final' ? 'نهائي' : 'فترة') + ' • ' + dNum((e.questions || []).length) + ' سؤال • ' + dNum(total) + ' درجة') + '</span>' +
+        '<span class="eb-archive-date">🕒 ' + utils.escapeHtml(dateStr) + '</span>' +
+        '</div>' +
+        '<div class="eb-archive-actions">' +
+        '<button type="button" class="qb-act-btn" onclick="window.ExamBuilder.restoreArchivedExam(\'' + e.id + '\')">📂 فتح</button>' +
+        '<button type="button" class="qb-act-btn" style="color:#dc2626;" onclick="window.ExamBuilder.deleteArchivedExam(\'' + e.id + '\')">🗑️ حذف</button>' +
+        '</div></div>';
+    }).join('') : '<div style="text-align:center; padding:18px; color:var(--text-muted);">لا توجد اختبارات مؤرشفة بعد. اضغط «🗂️ أرشفة الاختبار» لحفظ الاختبار الحالي.</div>';
+    return '<div class="eb-card eb-archive-card">' +
+      '<div class="eb-card-header"><h3>🗂️ أرشيف الاختبارات (' + dNum(list.length) + ')</h3>' +
+      '<button type="button" class="nav-btn" onclick="window.ExamBuilder.toggleArchivePanel()">🔼 إخفاء الأرشيف</button></div>' +
+      '<div class="eb-archive-list">' + rows + '</div></div>';
+  }
+
   function getExamPayload() {
     return {
       bookId: state.bookId,
@@ -1436,9 +1591,11 @@
       sections: sections,
       isSecondary: isSecondaryBook(),
       mathFont: state.options.mathFont || 'auto',
-      mathFontSize: Number(state.options.mathFontSize) || 12,
-      mathFontStyle: state.options.mathFontStyle || 'normal',
-      mathFontScope: state.options.mathFontScope || 'all'
+      mathFontSize: Number(state.options.mathFontSize) || 15,
+      mathFontStyle: state.options.mathFontStyle || 'bold',
+      mathFontScope: state.options.mathFontScope || 'all',
+      mathFontColor: state.options.mathFontColor || '#000000',
+      questionGap: state.options.questionGap || 'normal'
     });
   }
 
@@ -1451,9 +1608,11 @@
       asTable: true,
       isSecondary: isSecondaryBook(inferQuestionBookId(q)),
       mathFont: state.options.mathFont || 'auto',
-      mathFontSize: Number(state.options.mathFontSize) || 12,
-      mathFontStyle: state.options.mathFontStyle || 'normal',
-      mathFontScope: state.options.mathFontScope || 'all'
+      mathFontSize: Number(state.options.mathFontSize) || 15,
+      mathFontStyle: state.options.mathFontStyle || 'bold',
+      mathFontScope: state.options.mathFontScope || 'all',
+      mathFontColor: state.options.mathFontColor || '#000000',
+      questionGap: state.options.questionGap || 'normal'
     });
   }
 
@@ -1690,7 +1849,7 @@
           <div class="eb-math-font-box">
             <div class="eb-math-font-hdr">
               <strong>📐 إعدادات خط الرياضيات في الاختبار (خطوط رياضيات فقط)</strong>
-              <span class="eb-math-font-sample" style="font-family:${(state.options.mathFont && state.options.mathFont !== 'auto') ? ("'" + utils.escapeHtml(state.options.mathFont) + "', 'Cairo', 'Traditional Arabic', serif") : "'Cambria Math', 'Cairo', 'Traditional Arabic', serif"}; font-size:${Number(state.options.mathFontSize) || 12}px; font-weight:${(state.options.mathFontStyle === 'bold' || state.options.mathFontStyle === 'bold-italic') ? '700' : '400'}; font-style:${(state.options.mathFontStyle === 'italic' || state.options.mathFontStyle === 'bold-italic') ? 'italic' : 'normal'};">
+              <span class="eb-math-font-sample" style="font-family:${(state.options.mathFont && state.options.mathFont !== 'auto') ? ("'" + utils.escapeHtml(state.options.mathFont) + "', 'Cairo', 'Traditional Arabic', serif") : "'Cambria Math', 'Cairo', 'Traditional Arabic', serif"}; color:${utils.escapeHtml(state.options.mathFontColor || '#000000')}; font-size:${Number(state.options.mathFontSize) || 15}px; font-weight:${(state.options.mathFontStyle === 'bold' || state.options.mathFontStyle === 'bold-italic') ? '700' : '400'}; font-style:${(state.options.mathFontStyle === 'italic' || state.options.mathFontStyle === 'bold-italic') ? 'italic' : 'normal'};">
                 ${isSec ? 'x² + 3x = 10' : 'س² + ٣س = ١٠'}
               </span>
             </div>
@@ -1705,13 +1864,13 @@
               </div>
               <div class="eb-field">
                 <label>حجم الخط (pt):</label>
-                <input type="number" min="9" max="20" step="0.5" value="${Number(state.options.mathFontSize) || 12}"
+                <input type="number" min="9" max="20" step="0.5" value="${Number(state.options.mathFontSize) || 15}"
                   onchange="window.ExamBuilder.updateFontOption('mathFontSize', this.value)">
               </div>
               <div class="eb-field">
                 <label>حالة الخط:</label>
                 <select onchange="window.ExamBuilder.updateFontOption('mathFontStyle', this.value)">
-                  <option value="normal" ${(state.options.mathFontStyle || 'normal') === 'normal' ? 'selected' : ''}>عادي (Normal)</option>
+                  <option value="normal" ${state.options.mathFontStyle === 'normal' ? 'selected' : ''}>عادي (Normal)</option>
                   <option value="bold" ${state.options.mathFontStyle === 'bold' ? 'selected' : ''}>غامق (Bold)</option>
                   <option value="italic" ${state.options.mathFontStyle === 'italic' ? 'selected' : ''}>مائل (Italic)</option>
                   <option value="bold-italic" ${state.options.mathFontStyle === 'bold-italic' ? 'selected' : ''}>غامق ومائل (Bold Italic)</option>
@@ -1723,6 +1882,23 @@
                   <option value="all" ${(state.options.mathFontScope || 'all') === 'all' ? 'selected' : ''}>الأسئلة والرياضيات معاً</option>
                   <option value="math" ${state.options.mathFontScope === 'math' ? 'selected' : ''}>الرموز والمعادلات الرياضية فقط</option>
                 </select>
+              </div>
+              <div class="eb-field">
+                <label>لون الخط:</label>
+                <input type="color" value="${utils.escapeHtml(state.options.mathFontColor || '#000000')}"
+                  onchange="window.ExamBuilder.updateFontOption('mathFontColor', this.value)">
+              </div>
+              <div class="eb-field">
+                <label>المسافة بين الأسئلة:</label>
+                <select onchange="window.ExamBuilder.updateFontOption('questionGap', this.value)">
+                  <option value="compact" ${state.options.questionGap === 'compact' ? 'selected' : ''}>متقاربة</option>
+                  <option value="normal" ${(state.options.questionGap || 'normal') === 'normal' ? 'selected' : ''}>مناسبة (الافتراضي)</option>
+                  <option value="wide" ${state.options.questionGap === 'wide' ? 'selected' : ''}>واسعة</option>
+                </select>
+              </div>
+              <div class="eb-field" style="justify-content:flex-end;">
+                <label>&nbsp;</label>
+                <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.updateFontOption('resetFont')">↩️ استعادة الافتراضي (15 • غامق • أسود)</button>
               </div>
             </div>
           </div>
@@ -1762,6 +1938,12 @@
             <button type="button" class="nav-btn" onclick="window.ExamBuilder.togglePreview()">
               ${state.showPreview ? '🔼 إخفاء معاينة A4' : '👁️ معاينة ورقة الاختبار (A4)'}
             </button>
+            <button type="button" class="nav-btn" style="border-color:#7c3aed;color:#6d28d9;" onclick="window.ExamBuilder.archiveCurrentExam()">
+              🗂️ أرشفة الاختبار
+            </button>
+            <button type="button" class="nav-btn" style="border-color:#7c3aed;color:#6d28d9;" onclick="window.ExamBuilder.toggleArchivePanel()">
+              ${state.showArchive ? '🔼 إخفاء الأرشيف' : ('📚 الأرشيف (' + dNum(readArchive().length) + ')')}
+            </button>
             <button type="button" class="nav-btn" onclick="window.ExamBuilder.copyFullExamToWord()">
               📋 نسخ الاختبار لـ Word
             </button>
@@ -1773,6 +1955,8 @@
             </button>
           </div>
         </div>
+
+        ${state.showArchive ? renderArchivePanel(utils, isSec) : ''}
 
         <!-- معاينة ورقة الاختبار A4 الحية -->
         ${state.showPreview ? '<div class="eb-preview-shell"><div class="eb-preview-title">👁️ معاينة حية لورقة الاختبار (حجم A4 — اتجاه RTL)</div><div id="eb-live-preview-box" class="exam-a4-preview">' + previewHtml + '</div></div>' : ''}
@@ -2191,6 +2375,10 @@
     clearCustomQuestionImage: clearCustomQuestionImage,
     updateOptionField: updateOptionField,
     updateFontOption: updateFontOption,
+    archiveCurrentExam: archiveCurrentExam,
+    restoreArchivedExam: restoreArchivedExam,
+    deleteArchivedExam: deleteArchivedExam,
+    toggleArchivePanel: toggleArchivePanel,
     updateQuestionMark: updateQuestionMark,
     moveQuestion: moveQuestion,
     onDragStart: onDragStart,

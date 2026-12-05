@@ -1265,7 +1265,7 @@
       s = s.replace(/<sub\b[^>]*>([\s\S]*?)<\/sub>/gi, function (_, subTxt) {
         return '<sub style="font-size:75%; vertical-align:sub;">' + subTxt + '</sub>';
       });
-      return restoreWordMats(s);
+      return restoreWordMats(isolateSecNumberRuns(s));
     }
 
     const powers = [];
@@ -1402,6 +1402,43 @@
    * تضمن في المرحلة الابتدائية والمتوسطة: الأرقام العربية المشرقية والأسس RTL
    * وفي المرحلة الثانوية: الأرقام الإنجليزية حصراً والمعادلات LTR والشرح RTL المتوازن
    */
+  /**
+   * عزل الأعداد السالبة والعمليات الحسابية العددية في المرحلة الثانوية (أرقام إنجليزية)
+   * داخل مدى LTR مستقل حتى لا تنقلب إشارة السالب (-) إلى يمين العدد داخل الفقرات العربية RTL.
+   * لا يمس نصوص KaTeX ولا المصفوفات ولا الأسس/الأدلة ولا المقاطع المعزولة LTR مسبقاً.
+   */
+  function isolateSecNumberRuns(html) {
+    if (html === null || html === undefined) return '';
+    const str = String(html);
+    if (!/[0-9]/.test(str)) return str;
+    const parts = str.split(/(<[^>]+>|___[A-Z0-9]+___)/);
+    const stack = [];
+    let skip = 0;
+    const numRun = /(?<![A-Za-z0-9_.\u0600-\u06FF])([-\u2212]?\d+(?:\.\d+)?(?:\s*[-\u2212+\u00D7\u00F7*\/=<>\u2264\u2265\u2260]\s*[-\u2212]?\d+(?:\.\d+)?)*)(?![A-Za-z0-9_]|\.\d)/g;
+    const hasOp = /[-\u2212+\u00D7\u00F7*\/=<>\u2264\u2265\u2260]/;
+    return parts.map(function (part) {
+      if (!part) return part;
+      if (part.charAt(0) === '<') {
+        const closeM = /^<\/(span|sup|sub)\b/i.exec(part);
+        const openM = /^<(span|sup|sub)\b[^>]*>/i.exec(part);
+        if (closeM) {
+          if (stack.length) { if (stack.pop()) skip--; }
+        } else if (openM && !/\/>$/.test(part)) {
+          const tag = openM[1].toLowerCase();
+          const isSkip = tag !== 'span' || /dir=["']ltr["']|sec-math|ltr-math|katex|sec-matrix|sec-num|ar-frac/i.test(part);
+          stack.push(isSkip);
+          if (isSkip) skip++;
+        }
+        return part;
+      }
+      if (skip > 0 || /^___[A-Z0-9]+___$/.test(part)) return part;
+      return part.replace(numRun, function (m) {
+        if (!hasOp.test(m)) return m;
+        return '<span class="ltr-math sec-num" dir="ltr" style="font-style:normal; font-family:inherit; unicode-bidi:isolate; white-space:nowrap;">' + m + '</span>';
+      });
+    }).join('');
+  }
+
   function renderMathHtml(input, opts) {
     if (input === null || input === undefined) return '';
     let s = String(input);
@@ -1658,6 +1695,7 @@
         }
         return match;
       });
+      chunk = isolateSecNumberRuns(chunk);
       for (let i = innerTags.length - 1; i >= 0; i--) {
         const ph = '___CHKTAG' + numToAlpha(i) + '___';
         chunk = chunk.split(ph).join(innerTags[i]);
@@ -2005,7 +2043,8 @@
     const szCss = applyAll ? (' font-size:' + mSize + 'pt;') : ' font-size:12pt;';
     const wtCss = (applyAll && (mStyle === 'bold' || mStyle === 'bold-italic')) ? ' font-weight:bold;' : '';
     const itCss = (applyAll && (mStyle === 'italic' || mStyle === 'bold-italic')) ? ' font-style:italic;' : '';
-    const cellFont = famCss + szCss + wtCss + itCss + ' color:#000000;';
+    const mColor = (opts && /^#[0-9a-fA-F]{6}$/.test(String(opts.mathFontColor || ''))) ? opts.mathFontColor : '#000000';
+    const cellFont = famCss + szCss + wtCss + itCss + ' color:' + mColor + ';';
     const choiceLetters = isSec ? SECONDARY_CHOICE_LETTERS : WORD_CHOICE_LETTERS;
     if (qType === 'mcq') {
       const rows = items.map(function (q, i) {
@@ -2481,6 +2520,7 @@
     latexToReadableUnicode: latexToReadableUnicode,
     convertLatexBlocksToPlain: convertLatexBlocksToPlain,
     renderMathHtml: renderMathHtml,
+  isolateSecNumberRuns: isolateSecNumberRuns,
     stripMathToPlain: stripMathToPlain,
     stripMathToInputText: stripMathToInputText,
     formatArabicExponent: formatArabicExponent,

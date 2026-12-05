@@ -43,6 +43,13 @@
     const mathFontColor = /^#[0-9a-fA-F]{6}$/.test(String(o.mathFontColor || '')) ? String(o.mathFontColor).toLowerCase() : '#000000';
     const gapKey = (['compact', 'normal', 'wide'].indexOf(o.questionGap) !== -1) ? o.questionGap : 'normal';
     const gapMap = { compact: { px: 4, tw: 60 }, normal: { px: 12, tw: 170 }, wide: { px: 20, tw: 280 } };
+    const marginKey = (['narrow', 'normal', 'medium', 'wide'].indexOf(o.pageMargin) !== -1) ? o.pageMargin : 'normal';
+    const marginMap = {
+      narrow: { mm: 5, padMm: 3, previewMm: 8, docxTw: 454 },
+      normal: { mm: 8, padMm: 5, previewMm: 13, docxTw: 680 },
+      medium: { mm: 12, padMm: 8, previewMm: 18, docxTw: 964 },
+      wide:   { mm: 16, padMm: 11, previewMm: 24, docxTw: 1247 }
+    };
     const isBold = mathFontStyle === 'bold' || mathFontStyle === 'bold-italic';
     const isItalic = mathFontStyle === 'italic' || mathFontStyle === 'bold-italic';
     return {
@@ -55,6 +62,11 @@
       questionGap: gapKey,
       gapPx: gapMap[gapKey].px,
       gapTw: gapMap[gapKey].tw,
+      pageMargin: marginKey,
+      marginMm: marginMap[marginKey].mm,
+      padMm: marginMap[marginKey].padMm,
+      previewPadMm: marginMap[marginKey].previewMm,
+      docxMarTw: marginMap[marginKey].docxTw,
       isBold: isBold,
       isItalic: isItalic,
       sizeDelta: mathFontSize - 12
@@ -95,7 +107,8 @@
       rules.push('.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { font-size: 11.5px !important; font-weight: 400 !important; color: #334155 !important; }');
     }
 
-    // المسافة بين كل سؤال والذي يليه + منع انقسام السؤال بين صفحتين
+    // المسافة بين كل سؤال والذي يليه + منع انقسام السؤال بين صفحتين + هامش الصفحة
+    rules.push('.a4-paper-sheet.a4-doc-sheet { padding: ' + cfg.previewPadMm + 'mm !important; }');
     rules.push('.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom: ' + cfg.gapPx + 'px !important; break-inside: avoid; page-break-inside: avoid; }');
     rules.push('.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-es-tbl td, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th { padding-top: 5px !important; padding-bottom: 5px !important; line-height: 1.5 !important; }');
 
@@ -118,40 +131,63 @@
     }).join('  |  ');
   }
 
-  function groupQuestions(questions, groupByType) {
+  function isEssayItem(q) {
+    return !!(q && q.type !== 'mcq' && q.type !== 'tf' && !isMatchingQuestion(q));
+  }
+
+  function groupQuestions(questions, groupByType, options) {
     const list = Array.isArray(questions) ? questions : [];
     if (!groupByType) {
-      return [{ title: 'أسئلة الاختبار', items: list }];
+      return [{ title: 'أسئلة الاختبار', type: 'mixed', items: list }];
     }
     const mcqs = list.filter(function (q) { return q.type === 'mcq'; });
     const tfs = list.filter(function (q) { return q.type === 'tf'; });
     const matchings = list.filter(isMatchingQuestion);
-    const essays = list.filter(function (q) { return q.type !== 'mcq' && q.type !== 'tf' && !isMatchingQuestion(q); });
+    const essays = list.filter(isEssayItem);
+
+    const customEssayDesc = (options && options.essaySectionTitle && String(options.essaySectionTitle).trim())
+      ? String(options.essaySectionTitle).trim()
+      : 'أجب عن المسائل الآتية موضحاً خطوات الحل:';
 
     const ordinals = ['السؤال الأول', 'السؤال الثاني', 'السؤال الثالث', 'السؤال الرابع'];
     const defs = [
-      { desc: 'اختر الإجابة الصحيحة لكل فقرة مما يأتي:', items: mcqs },
-      { desc: 'ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام العبارة الخاطئة:', items: tfs },
-      { desc: 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:', items: matchings },
-      { desc: 'أجب عن المسائل الآتية موضحاً خطوات الحل:', items: essays }
+      { type: 'mcq', desc: 'اختر الإجابة الصحيحة لكل فقرة مما يأتي:', items: mcqs },
+      { type: 'tf', desc: 'ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام العبارة الخاطئة:', items: tfs },
+      { type: 'matching', desc: 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:', items: matchings },
+      { type: 'essay', desc: customEssayDesc, items: essays }
     ];
     const sections = [];
     let ordIdx = 0;
     defs.forEach(function (d) {
       if (d.items.length) {
         const prefix = ordinals[ordIdx] ? (ordinals[ordIdx] + ': ') : '';
-        sections.push({ title: prefix + d.desc, items: d.items });
+        sections.push({ title: prefix + d.desc, type: d.type, items: d.items });
         ordIdx++;
       }
     });
     return sections;
   }
 
-  function computeTotalMarks(questions) {
+  function computeTotalMarks(questions, options) {
     const utils = getUtils();
-    return (questions || []).reduce(function (sum, q) {
-      return sum + utils.toWesternNumber(q.marks !== undefined ? q.marks : 1, 1);
-    }, 0);
+    const list = Array.isArray(questions) ? questions : [];
+    const chooseOneEssay = !!(options && options.essayChooseOne);
+    let sum = 0;
+    let maxEssayMark = 0;
+    let essayCount = 0;
+    list.forEach(function (q) {
+      const m = utils.toWesternNumber(q.marks !== undefined ? q.marks : 1, 1);
+      if (chooseOneEssay && isEssayItem(q)) {
+        essayCount++;
+        if (m > maxEssayMark) maxEssayMark = m;
+      } else {
+        sum += m;
+      }
+    });
+    if (chooseOneEssay && essayCount > 0) {
+      sum += maxEssayMark;
+    }
+    return sum;
   }
 
   const WORD_CHOICE_LETTERS = ['أ', 'ب', 'جـ', 'د', 'هـ', 'و'];
@@ -195,9 +231,9 @@
     };
     const choiceLetters = (isSec && utils && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : WORD_CHOICE_LETTERS;
 
-    const totalMarks = computeTotalMarks(questions);
+    const totalMarks = computeTotalMarks(questions, options);
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
-    const sections = groupQuestions(questions, options.groupByType !== false);
+    const sections = groupQuestions(questions, options.groupByType !== false, options);
     const includeLogo = header.includeLogo !== false;
     const includeAnswerKey = options.includeAnswerKey !== false;
     const fontCfg = resolveExamFontCfg(options);
@@ -240,7 +276,7 @@
 
     let globalQ = 0;
     const sectionsHtml = sections.map(function (sec) {
-      const secMarks = computeTotalMarks(sec.items);
+      const secMarks = computeTotalMarks(sec.items, options);
       const secMarksStr = utils.formatMarkShort(secMarks, isSec);
       const secHeader =
         '<div class="a4-doc-sec-bar">' +
@@ -504,13 +540,13 @@
   .sec-matrix-table { display: inline-flex; flex-direction: column; justify-content: center; gap: 3px; padding: 1px; }
   .sec-matrix-row { display: flex; justify-content: space-around; gap: 10px; }
   .sec-matrix-cell { min-width: 16px; text-align: center; font-size: 0.95em; white-space: nowrap; }
-  @page { size: A4 portrait; margin: 8mm; }
+  @page { size: A4 portrait; margin: ${fontCfg.marginMm}mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Cairo', 'Tajawal', 'Segoe UI', 'Arial', sans-serif; direction: rtl; text-align: right; background: #fff; color: #000; font-size: 11px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .page-frame-fixed { position: fixed; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #000; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.2px #000; pointer-events: none; z-index: 9999; }
   .print-shell-tbl { width: 100%; border-collapse: collapse; border: none; }
-  .print-shell-tbl > thead > tr > td, .print-shell-tbl > tfoot > tr > td { height: 4mm; border: none; }
-  .print-shell-tbl > tbody > tr > td { padding: 0 5mm; border: none; vertical-align: top; }
+  .print-shell-tbl > thead > tr > td, .print-shell-tbl > tfoot > tr > td { height: ${Math.max(3, fontCfg.padMm - 1)}mm; border: none; }
+  .print-shell-tbl > tbody > tr > td { padding: 0 ${fontCfg.padMm}mm; border: none; vertical-align: top; }
   .a4-doc-top-ribbon { width: 100%; max-height: 36px; display: block; object-fit: cover; margin-bottom: 3px; }
   .a4-doc-hdr-tbl { width: 100%; border-collapse: collapse; border-bottom: 3px solid #3F9E35; margin-bottom: 6px; }
   .a4-doc-hdr-tbl td { border: none; padding: 3px 6px 6px 6px; vertical-align: middle; }
@@ -1193,9 +1229,9 @@
         ? !!(utils && utils.isSecondaryStage && utils.isSecondaryStage(examData.bookId))
         : !!((utils && utils.isSecondaryStage && utils.isSecondaryStage(header)) || (questions[0] && utils && utils.isSecondaryStage && utils.isSecondaryStage(questions[0]))));
     const choiceLetters = (isSec && utils && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : WORD_CHOICE_LETTERS;
-    const totalMarks = computeTotalMarks(questions);
+    const totalMarks = computeTotalMarks(questions, options);
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
-    const sections = groupQuestions(questions, options.groupByType !== false);
+    const sections = groupQuestions(questions, options.groupByType !== false, options);
     const includeLogo = header.includeLogo !== false;
     const includeAnswerKey = options.includeAnswerKey !== false;
 
@@ -1350,7 +1386,7 @@
 
     let globalQ = 0;
     sections.forEach(function (sec) {
-      const secMarks = computeTotalMarks(sec.items);
+      const secMarks = computeTotalMarks(sec.items, options);
       const secMarksStr = utils.formatMarkShort(secMarks, isSec);
       const shWidths = [8504, 1984];
       const shRows =
@@ -1600,7 +1636,7 @@
       bodyParts.join('') +
       '<w:sectPr>' +
       '<w:pgSz w:w="11906" w:h="16838"/>' +
-      '<w:pgMar w:top="680" w:right="709" w:bottom="680" w:left="709" w:header="360" w:footer="360" w:gutter="0"/>' +
+      '<w:pgMar w:top="' + fontCfg.docxMarTw + '" w:right="' + fontCfg.docxMarTw + '" w:bottom="' + fontCfg.docxMarTw + '" w:left="' + fontCfg.docxMarTw + '" w:header="360" w:footer="360" w:gutter="0"/>' +
       pgBordersXml +
       '<w:bidi/>' +
       '</w:sectPr>' +

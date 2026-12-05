@@ -2180,10 +2180,19 @@
     }
     const isSec = !!opts.isSecondary;
 
-    let totalMarks = 0;
-    list.forEach(function (q) {
-      totalMarks += toWesternNumber(q.marks !== undefined ? q.marks : 1, 1);
-    });
+    const calcMarks = function (arr) {
+      if (opts.essayChooseOne) {
+        let s = 0, maxE = 0, eCnt = 0;
+        arr.forEach(function (q) {
+          const m = toWesternNumber(q.marks !== undefined ? q.marks : 1, 1);
+          const qt = q.type || (q.options ? 'mcq' : (typeof q.is_true === 'boolean' ? 'tf' : 'essay'));
+          if (qt === 'essay') { eCnt++; if (m > maxE) maxE = m; } else { s += m; }
+        });
+        return s + (eCnt > 0 ? maxE : 0);
+      }
+      return arr.reduce(function (s, q) { return s + toWesternNumber(q.marks !== undefined ? q.marks : 1, 1); }, 0);
+    };
+    let totalMarks = typeof opts.totalMarks === 'number' ? opts.totalMarks : calcMarks(list);
 
     const parts = [];
     if (opts.header) {
@@ -2194,8 +2203,7 @@
       opts.sections.forEach(function (sec) {
         const items = sec.items || [];
         if (!items.length) return;
-        let secMarks = 0;
-        items.forEach(function (q) { secMarks += toWesternNumber(q.marks !== undefined ? q.marks : 1, 1); });
+        let secMarks = calcMarks(items);
         const secTitle = isSec ? escapeHtml(toWesternDigits(sec.title || 'القسم')) : escapeHtml(toEasternDigits(sec.title || 'القسم'));
         const markText = escapeHtml(formatMarkShort(secMarks, isSec));
         parts.push(

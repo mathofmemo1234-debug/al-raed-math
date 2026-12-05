@@ -14,7 +14,9 @@
   const PROFILE_STORAGE_KEY = 'raed_exam_profile_v1';
   const FONT_PREFS_STORAGE_KEY = 'raed_exam_math_font_v2';
   const ARCHIVE_STORAGE_KEY = 'raed_exam_archive_v1';
+  const CLOUD_COLLECTION = 'exam_builder_cloud';
   const GAP_LEVELS = ['compact', 'normal', 'wide'];
+  const MARGIN_LEVELS = ['narrow', 'normal', 'medium', 'wide'];
   // الإعدادات الافتراضية المعتمدة: خط 15 غامق أسود (قابلة للتحرير)
   const FONT_DEFAULTS = {
     mathFont: 'auto',
@@ -22,7 +24,8 @@
     mathFontStyle: 'bold',
     mathFontScope: 'all',
     mathFontColor: '#000000',
-    questionGap: 'normal'
+    questionGap: 'normal',
+    pageMargin: 'normal'
   };
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
   const PROFILE_KEYS = ['ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'includeLogo', 'includeTeacher', 'includePrincipal'];
@@ -160,6 +163,7 @@
       if (['all', 'math'].indexOf(parsed.mathFontScope) !== -1) defaults.mathFontScope = parsed.mathFontScope;
       if (/^#[0-9a-fA-F]{6}$/.test(String(parsed.mathFontColor || ''))) defaults.mathFontColor = parsed.mathFontColor;
       if (GAP_LEVELS.indexOf(parsed.questionGap) !== -1) defaults.questionGap = parsed.questionGap;
+      if (MARGIN_LEVELS.indexOf(parsed.pageMargin) !== -1) defaults.pageMargin = parsed.pageMargin;
     } catch (e) { /* ignore */ }
     return defaults;
   }
@@ -173,7 +177,8 @@
         mathFontStyle: optsObj.mathFontStyle || FONT_DEFAULTS.mathFontStyle,
         mathFontScope: optsObj.mathFontScope || 'all',
         mathFontColor: optsObj.mathFontColor || FONT_DEFAULTS.mathFontColor,
-        questionGap: optsObj.questionGap || FONT_DEFAULTS.questionGap
+        questionGap: optsObj.questionGap || FONT_DEFAULTS.questionGap,
+        pageMargin: optsObj.pageMargin || FONT_DEFAULTS.pageMargin
       }));
     } catch (e) { /* ignore */ }
   }
@@ -316,7 +321,9 @@
     header: makeDefaultHeader(initialBookId, 'period'),
     options: Object.assign({
       includeAnswerKey: true,
-      groupByType: true
+      groupByType: true,
+      essaySectionTitle: '',
+      essayChooseOne: false
     }, loadFontPrefs()),
     autoGen: {
       chapters: getPreset(initialBookId).periodChapters.slice(),
@@ -425,6 +432,148 @@
     };
   }
 
+  /* ====================== المزامنة السحابية (Firebase Firestore) ====================== */
+  const cloudSyncMeta = { syncedOwner: '', syncedBooks: {} };
+  let cloudDraftTimer = null;
+
+  function getFirestoreDb() {
+    try {
+      if (global.firebase && global.firebase.apps && global.firebase.apps.length && typeof global.firebase.firestore === 'function') {
+        return global.firebase.firestore();
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function getCloudOwnerKey() {
+    try {
+      const auth = global.FirebaseAuthManager;
+      if (!auth || typeof auth.getCurrentUser !== 'function') return '';
+      const u = auth.getCurrentUser();
+      if (!u || !u.uid || u.uid === 'visitor') return '';
+      if (typeof auth.isAdmin === 'function' && auth.isAdmin()) return 'director_main';
+      return 'user_' + String(u.uid).replace(/[^A-Za-z0-9_-]/g, '_');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function pushDraftToCloud(draftObj, immediate) {
+    const db = getFirestoreDb();
+    const owner = getCloudOwnerKey();
+    if (!db || !owner || !draftObj || !draftObj.bookId) return;
+    const docId = owner + '__draft_' + draftObj.bookId;
+    const doWrite = function () {
+      try {
+        db.collection(CLOUD_COLLECTION).doc(docId).set(draftObj).catch(function (err) {
+          console.warn('ExamBuilder cloud draft write warning:', err);
+        });
+      } catch (e) { /* ignore */ }
+    };
+    if (immediate) {
+      if (cloudDraftTimer) { clearTimeout(cloudDraftTimer); cloudDraftTimer = null; }
+      doWrite();
+    } else {
+      if (cloudDraftTimer) clearTimeout(cloudDraftTimer);
+      cloudDraftTimer = setTimeout(doWrite, 600);
+    }
+  }
+
+  function pushArchiveToCloud(list) {
+    const db = getFirestoreDb();
+    const owner = getCloudOwnerKey();
+    if (!db || !owner || !Array.isArray(list)) return;
+    const docId = owner + '__archive';
+    try {
+      db.collection(CLOUD_COLLECTION).doc(docId).set({
+        entries: list,
+        updatedAt: Date.now()
+      }).catch(function (err) {
+        console.warn('ExamBuilder cloud archive write warning:', err);
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  async function syncFromCloud(forceRefresh, targetBookId) {
+    const db = getFirestoreDb();
+    const owner = getCloudOwnerKey();
+    if (!db || !owner) return false;
+    const bid = targetBookId || state.bookId;
+    if (!forceRefresh && cloudSyncMeta.syncedOwner === owner && cloudSyncMeta.syncedBooks[bid]) {
+      return false;
+    }
+    cloudSyncMeta.syncedOwner = owner;
+    cloudSyncMeta.syncedBooks[bid] = true;
+    let changed = false;
+
+    try {
+      // 1. مزامنة الأرشيف السحابي ودمجه مع المحلي
+      const archDoc = await db.collection(CLOUD_COLLECTION).doc(owner + '__archive').get();
+      if (archDoc && archDoc.exists) {
+        const data = archDoc.data() || {};
+        const cloudEntries = Array.isArray(data.entries) ? data.entries : [];
+        if (cloudEntries.length) {
+          const localEntries = readArchive();
+          const byId = {};
+          const merged = [];
+          cloudEntries.concat(localEntries).forEach(function (item) {
+            if (item && item.id && !byId[item.id]) {
+              byId[item.id] = true;
+              merged.push(item);
+            }
+          });
+          merged.sort(function (a, b) {
+            return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
+          });
+          if (merged.length !== localEntries.length || JSON.stringify(merged) !== JSON.stringify(localEntries)) {
+            try { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(merged)); } catch (e) {}
+            changed = true;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('ExamBuilder cloud archive pull warning:', e);
+    }
+
+    try {
+      // 2. مزامنة مسودة الكتاب النشط إذا كانت السحابة أحدث أو المحلي فارغ
+      const draftDoc = await db.collection(CLOUD_COLLECTION).doc(owner + '__draft_' + bid).get();
+      if (draftDoc && draftDoc.exists) {
+        const cd = draftDoc.data();
+        if (cd && Array.isArray(cd.questions) && cd.questions.length) {
+          let localUpdatedAt = 0;
+          let localLen = 0;
+          try {
+            const rawLocal = localStorage.getItem(STORAGE_KEY_PREFIX + bid);
+            if (rawLocal) {
+              const pl = JSON.parse(rawLocal);
+              localUpdatedAt = Number(pl && pl.updatedAt) || 0;
+              localLen = Array.isArray(pl && pl.questions) ? pl.questions.length : 0;
+            }
+          } catch (e) {}
+          const cloudUpdatedAt = Number(cd.updatedAt) || 0;
+          if (forceRefresh || localLen === 0 || cloudUpdatedAt > localUpdatedAt) {
+            try {
+              localStorage.setItem(STORAGE_KEY_PREFIX + bid, JSON.stringify(cd));
+            } catch (e) {}
+            if (bid === state.bookId) {
+              loadDraft(bid);
+              changed = true;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('ExamBuilder cloud draft pull warning:', e);
+    }
+
+    if (changed) {
+      updateBadge();
+      if (state.container) render();
+    }
+    return changed;
+  }
+
   function loadDraft(targetBookId) {
     const bid = targetBookId || state.bookId;
     applyBookDefaults(bid, 'period');
@@ -450,7 +599,7 @@
         }
         if (parsed.options) {
           // إعدادات الخط المحفوظة عالمياً لها الأولوية على ما كان مخزناً في المسودة القديمة
-          state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, parsed.options, loadFontPrefs());
+          state.options = Object.assign({ includeAnswerKey: true, groupByType: true, essaySectionTitle: '', essayChooseOne: false }, parsed.options, loadFontPrefs());
         }
         if (parsed.autoGen) state.autoGen = Object.assign({}, state.autoGen, parsed.autoGen);
         if (Array.isArray(parsed.questions)) {
@@ -465,25 +614,29 @@
     }
   }
 
-  function saveDraft() {
+  function saveDraft(immediateCloud) {
+    let payloadObj = null;
     try {
       if (typeof localStorage === 'undefined') return;
       saveProfile(state.header);
       saveFontPrefs(state.options);
       const draftHeader = Object.assign({}, state.header);
       delete draftHeader.customLogoDataUrl;
-      localStorage.setItem(ACTIVE_BOOK_STORAGE_KEY, state.bookId);
-      localStorage.setItem(STORAGE_KEY_PREFIX + state.bookId, JSON.stringify({
+      payloadObj = {
         bookId: state.bookId,
         examType: state.examType,
         header: draftHeader,
         options: state.options,
         autoGen: state.autoGen,
-        questions: state.questions
-      }));
+        questions: state.questions,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(ACTIVE_BOOK_STORAGE_KEY, state.bookId);
+      localStorage.setItem(STORAGE_KEY_PREFIX + state.bookId, JSON.stringify(payloadObj));
     } catch (e) {
       // ignore storage errors
     }
+    if (payloadObj) pushDraftToCloud(payloadObj, !!immediateCloud);
     updateBadge();
   }
 
@@ -491,8 +644,8 @@
     if (!BOOK_PRESETS[bookId] || state.bookId === bookId) return;
     saveDraft();
     loadDraft(bookId);
-    saveDraft();
     render();
+    syncFromCloud(false, bookId);
     const utils = getUtils();
     if (utils) utils.showToast('تم التحويل إلى اختبارات ' + getPreset(bookId).label, 'info', isSecondaryBook(bookId));
   }
@@ -957,7 +1110,7 @@
   }
 
   function getTotalMarks() {
-    return global.ExamExporter ? global.ExamExporter.computeTotalMarks(state.questions) : state.questions.length;
+    return global.ExamExporter ? global.ExamExporter.computeTotalMarks(state.questions, state.options) : state.questions.length;
   }
 
   function updateHeaderField(key, val) {
@@ -1043,8 +1196,21 @@
   }
 
   function updateOptionField(key, val) {
+    if (key === 'essaySectionTitle') {
+      const utils = getUtils();
+      const isSec = isSecondaryBook();
+      const str = String(val || '').trim();
+      state.options.essaySectionTitle = utils ? (isSec ? utils.toWesternDigits(str) : utils.toEasternDigits(str)) : str;
+      saveDraft();
+      render();
+      return;
+    }
     state.options[key] = !!val;
     saveDraft();
+    if (key === 'essayChooseOne') {
+      render();
+      return;
+    }
     if (state.showPreview) renderPreviewOnly();
   }
 
@@ -1060,6 +1226,12 @@
       state.options.mathFontColor = /^#[0-9a-fA-F]{6}$/.test(String(val || '')) ? String(val).toLowerCase() : FONT_DEFAULTS.mathFontColor;
     } else if (key === 'questionGap') {
       state.options.questionGap = GAP_LEVELS.indexOf(val) !== -1 ? val : 'normal';
+    } else if (key === 'pageMargin') {
+      state.options.pageMargin = MARGIN_LEVELS.indexOf(val) !== -1 ? val : 'normal';
+    } else if (key === 'stepMargin') {
+      const curIdx = Math.max(0, MARGIN_LEVELS.indexOf(state.options.pageMargin || 'normal'));
+      const nextIdx = Math.max(0, Math.min(MARGIN_LEVELS.length - 1, curIdx + (Number(val) || 0)));
+      state.options.pageMargin = MARGIN_LEVELS[nextIdx];
     } else if (key === 'resetFont') {
       Object.assign(state.options, FONT_DEFAULTS);
     } else if (key === 'mathFontStyle') {
@@ -1431,6 +1603,7 @@
   function writeArchive(list) {
     try {
       localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(list));
+      pushArchiveToCloud(list);
       return true;
     } catch (e) {
       return false;
@@ -1535,7 +1708,9 @@
         dateStr = new Date(e.savedAt).toLocaleString('ar-SA-u-nu-' + (isSec ? 'latn' : 'arab'), { dateStyle: 'medium', timeStyle: 'short' });
       } catch (err) { dateStr = String(e.savedAt || ''); }
       const preset = BOOK_PRESETS[e.bookId];
-      const total = (e.questions || []).reduce(function (s, q) { return s + utils.toWesternNumber(q.marks !== undefined ? q.marks : 1, 1); }, 0);
+      const total = global.ExamExporter
+        ? global.ExamExporter.computeTotalMarks(e.questions || [], e.options || {})
+        : (e.questions || []).reduce(function (s, q) { return s + utils.toWesternNumber(q.marks !== undefined ? q.marks : 1, 1); }, 0);
       return '<div class="eb-archive-item">' +
         '<div class="eb-archive-info">' +
         '<strong>' + utils.escapeHtml(e.title || 'اختبار') + '</strong>' +
@@ -1547,9 +1722,12 @@
         '<button type="button" class="qb-act-btn" style="color:#dc2626;" onclick="window.ExamBuilder.deleteArchivedExam(\'' + e.id + '\')">🗑️ حذف</button>' +
         '</div></div>';
     }).join('') : '<div style="text-align:center; padding:18px; color:var(--text-muted);">لا توجد اختبارات مؤرشفة بعد. اضغط «🗂️ أرشفة الاختبار» لحفظ الاختبار الحالي.</div>';
+    const cloudConnected = !!(getFirestoreDb() && getCloudOwnerKey());
     return '<div class="eb-card eb-archive-card">' +
-      '<div class="eb-card-header"><h3>🗂️ أرشيف الاختبارات (' + dNum(list.length) + ')</h3>' +
-      '<button type="button" class="nav-btn" onclick="window.ExamBuilder.toggleArchivePanel()">🔼 إخفاء الأرشيف</button></div>' +
+      '<div class="eb-card-header"><h3>🗂️ أرشيف الاختبارات (' + dNum(list.length) + ')' + (cloudConnected ? ' <span style="font-size:0.75rem;color:#059669;font-weight:700;">☁️ متزامن سحابياً</span>' : '') + '</h3>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+      (cloudConnected ? '<button type="button" class="nav-btn" onclick="window.ExamBuilder.syncFromCloud(true)">🔄 تحديث السحابة</button>' : '') +
+      '<button type="button" class="nav-btn" onclick="window.ExamBuilder.toggleArchivePanel()">🔼 إخفاء الأرشيف</button></div></div>' +
       '<div class="eb-archive-list">' + rows + '</div></div>';
   }
 
@@ -1577,7 +1755,7 @@
       return;
     }
     const sections = global.ExamExporter
-      ? global.ExamExporter.groupQuestions(state.questions, state.options.groupByType)
+      ? global.ExamExporter.groupQuestions(state.questions, state.options.groupByType, state.options)
       : [{ title: 'أسئلة الاختبار', type: 'mixed', items: state.questions }];
     const ordered = [];
     sections.forEach(function (s) {
@@ -1589,6 +1767,8 @@
       asTable: true,
       header: state.header,
       sections: sections,
+      totalMarks: getTotalMarks(),
+      essayChooseOne: !!state.options.essayChooseOne,
       isSecondary: isSecondaryBook(),
       mathFont: state.options.mathFont || 'auto',
       mathFontSize: Number(state.options.mathFontSize) || 15,
@@ -1829,6 +2009,13 @@
               <label>تعليمات الاختبار للطلاب:</label>
               <input type="text" value="${utils.escapeHtml(dNum(state.header.instructions))}" onchange="window.ExamBuilder.updateHeaderField('instructions', this.value)">
             </div>
+            <div class="eb-field eb-col-span-2">
+              <label>ترويسة القسم المقالي (اختياري):</label>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <input type="text" style="flex:1; min-width:220px;" placeholder="أجب عن المسائل الآتية موضحاً خطوات الحل:" value="${utils.escapeHtml(dNum(state.options.essaySectionTitle || ''))}" onchange="window.ExamBuilder.updateOptionField('essaySectionTitle', this.value)">
+                <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.updateOptionField('essaySectionTitle', 'حل أحد السؤالين التاليين:'); window.ExamBuilder.updateOptionField('essayChooseOne', true);">✨ حل أحد السؤالين التاليين</button>
+              </div>
+            </div>
           </div>
 
           <div class="eb-logo-picker">
@@ -1896,6 +2083,19 @@
                   <option value="wide" ${state.options.questionGap === 'wide' ? 'selected' : ''}>واسعة</option>
                 </select>
               </div>
+              <div class="eb-field">
+                <label>هامش الصفحة (توسيع / تضييق):</label>
+                <div style="display:flex; gap:4px; align-items:center;">
+                  <button type="button" class="qb-act-btn" title="تضييق الهامش (توسيع المحتوى)" onclick="window.ExamBuilder.updateFontOption('stepMargin', -1)">➖</button>
+                  <select style="flex:1;" onchange="window.ExamBuilder.updateFontOption('pageMargin', this.value)">
+                    <option value="narrow" ${state.options.pageMargin === 'narrow' ? 'selected' : ''}>ضيق (٥ مم — أوسع محتوى)</option>
+                    <option value="normal" ${(state.options.pageMargin || 'normal') === 'normal' ? 'selected' : ''}>عادي (٨ مم — افتراضي)</option>
+                    <option value="medium" ${state.options.pageMargin === 'medium' ? 'selected' : ''}>متوسط (١٢ مم)</option>
+                    <option value="wide" ${state.options.pageMargin === 'wide' ? 'selected' : ''}>واسع (١٦ مم — أضيق محتوى)</option>
+                  </select>
+                  <button type="button" class="qb-act-btn" title="توسيع الهامش (تضييق المحتوى)" onclick="window.ExamBuilder.updateFontOption('stepMargin', 1)">➕</button>
+                </div>
+              </div>
               <div class="eb-field" style="justify-content:flex-end;">
                 <label>&nbsp;</label>
                 <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.updateFontOption('resetFont')">↩️ استعادة الافتراضي (15 • غامق • أسود)</button>
@@ -1923,6 +2123,10 @@
             <label class="qb-checkbox-toggle">
               <input type="checkbox" ${state.options.groupByType !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateOptionField('groupByType', this.checked)">
               <span>تجميع الأسئلة تلقائياً حسب النوع</span>
+            </label>
+            <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.options.essayChooseOne ? 'checked' : ''} onchange="window.ExamBuilder.updateOptionField('essayChooseOne', this.checked)">
+              <span>احتساب درجة سؤال مقالي واحد فقط في المجموع (عند «حل أحد السؤالين»)</span>
             </label>
           </div>
         </div>
@@ -1992,6 +2196,7 @@
     `;
 
     state.container.innerHTML = html;
+    syncFromCloud(false, state.bookId);
   }
 
   function refreshMatchSelects(prefix, dNumFn) {
@@ -2352,6 +2557,26 @@
 
   loadDraft(state.bookId);
 
+  // ربط المزامنة السحابية تلقائياً عند تهيئة المصادقة أو تسجيل الدخول
+  (function bindExamCloudAuth() {
+    let bound = false;
+    function tryBind() {
+      if (bound) return;
+      if (global.FirebaseAuthManager && typeof global.FirebaseAuthManager.onAuthStateChanged === 'function') {
+        bound = true;
+        global.FirebaseAuthManager.onAuthStateChanged(function () {
+          syncFromCloud(false, state.bookId);
+        });
+        syncFromCloud(false, state.bookId);
+      }
+    }
+    tryBind();
+    if (!bound && typeof global.addEventListener === 'function') {
+      global.addEventListener('DOMContentLoaded', tryBind);
+      setTimeout(tryBind, 1200);
+    }
+  })();
+
   global.ExamBuilder = {
     render: render,
     setBook: setBook,
@@ -2379,6 +2604,8 @@
     restoreArchivedExam: restoreArchivedExam,
     deleteArchivedExam: deleteArchivedExam,
     toggleArchivePanel: toggleArchivePanel,
+    syncFromCloud: syncFromCloud,
+    saveDraft: saveDraft,
     updateQuestionMark: updateQuestionMark,
     moveQuestion: moveQuestion,
     onDragStart: onDragStart,

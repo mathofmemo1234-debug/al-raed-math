@@ -14,6 +14,7 @@
   const PROFILE_STORAGE_KEY = 'raed_exam_profile_v1';
   const FONT_PREFS_STORAGE_KEY = 'raed_exam_math_font_v2';
   const ARCHIVE_STORAGE_KEY = 'raed_exam_archive_v1';
+  const ARCHIVE_DISMISSED_KEY = 'raed_exam_archive_dismissed_v1';
   const CLOUD_COLLECTION = 'exam_builder_cloud';
   const GAP_LEVELS = ['compact', 'normal', 'wide'];
   const MARGIN_LEVELS = ['narrow', 'normal', 'medium', 'wide'];
@@ -445,7 +446,7 @@
   }
 
   /* ====================== المزامنة السحابية (Firebase Firestore) ====================== */
-  const cloudSyncMeta = { syncedOwner: '', syncedBooks: {} };
+  const cloudSyncMeta = { syncedOwner: '', syncedBooks: {}, cloudOk: false };
   let cloudDraftTimer = null;
 
   function getFirestoreDb() {
@@ -477,8 +478,10 @@
     const docId = owner + '__draft_' + draftObj.bookId;
     const doWrite = function () {
       try {
-        db.collection(CLOUD_COLLECTION).doc(docId).set(draftObj).catch(function (err) {
-          console.warn('ExamBuilder cloud draft write warning:', err);
+        db.collection(CLOUD_COLLECTION).doc(docId).set(draftObj).then(function () {
+          cloudSyncMeta.cloudOk = true;
+        }).catch(function () {
+          cloudSyncMeta.cloudOk = false;
         });
       } catch (e) { /* ignore */ }
     };
@@ -500,8 +503,10 @@
       db.collection(CLOUD_COLLECTION).doc(docId).set({
         entries: list,
         updatedAt: Date.now()
-      }).catch(function (err) {
-        console.warn('ExamBuilder cloud archive write warning:', err);
+      }).then(function () {
+        cloudSyncMeta.cloudOk = true;
+      }).catch(function () {
+        cloudSyncMeta.cloudOk = false;
       });
     } catch (e) { /* ignore */ }
   }
@@ -521,6 +526,7 @@
     try {
       // 1. مزامنة الأرشيف السحابي ودمجه مع المحلي
       const archDoc = await db.collection(CLOUD_COLLECTION).doc(owner + '__archive').get();
+      cloudSyncMeta.cloudOk = true;
       if (archDoc && archDoc.exists) {
         const data = archDoc.data() || {};
         const cloudEntries = Array.isArray(data.entries) ? data.entries : [];
@@ -597,7 +603,22 @@
       if (!raw && bid === 'g6') {
         raw = localStorage.getItem(LEGACY_G6_STORAGE_KEY);
       }
-      if (!raw) return;
+      if (!raw) {
+        // إذا لم توجد مسودة محلية لهذا الصف بعد، نحمّل الاختبار الجاهز المعتمد له إن وُجد
+        const builtins = Array.isArray(global.RAED_SAVED_EXAMS) ? global.RAED_SAVED_EXAMS : [];
+        const matchBuiltin = builtins.filter(function (e) { return e && e.bookId === bid; })[0];
+        if (matchBuiltin && Array.isArray(matchBuiltin.questions) && matchBuiltin.questions.length) {
+          state.examType = matchBuiltin.examType || 'period';
+          state.header = normalizeHeaderForStage(
+            Object.assign({}, makeDefaultHeader(bid, state.examType), matchBuiltin.header || {}, loadSavedProfile()),
+            bid, state.examType
+          );
+          state.options = Object.assign({ includeAnswerKey: true, groupByType: true, essaySectionTitle: '', essayChooseOne: false }, loadFontPrefs(), matchBuiltin.options || {});
+          if (matchBuiltin.autoGen) state.autoGen = Object.assign({}, state.autoGen, matchBuiltin.autoGen);
+          state.questions = JSON.parse(JSON.stringify(matchBuiltin.questions));
+        }
+        return;
+      }
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
         const mode = parsed.examType || 'period';
@@ -1601,15 +1622,44 @@
   }
 
   /* ====================== أرشفة الاختبارات ====================== */
-  function readArchive() {
+  function readDismissedBuiltins() {
     try {
-      if (typeof localStorage === 'undefined') return [];
-      const raw = localStorage.getItem(ARCHIVE_STORAGE_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
+      if (typeof localStorage === 'undefined') return {};
+      const raw = localStorage.getItem(ARCHIVE_DISMISSED_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      return (obj && typeof obj === 'object') ? obj : {};
     } catch (e) {
-      return [];
+      return {};
     }
+  }
+
+  function readArchive() {
+    let localArr = [];
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(ARCHIVE_STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) localArr = arr;
+      }
+    } catch (e) { /* ignore */ }
+    // دمج الاختبارات المحفوظة المدمجة في المنصة (ما لم يحذفها المستخدم يدوياً)
+    const builtins = Array.isArray(global.RAED_SAVED_EXAMS) ? global.RAED_SAVED_EXAMS : [];
+    const dismissed = readDismissedBuiltins();
+    const seen = {};
+    const merged = [];
+    localArr.forEach(function (e) {
+      if (e && e.id && !seen[e.id]) {
+        seen[e.id] = true;
+        merged.push(e);
+      }
+    });
+    builtins.forEach(function (b) {
+      if (b && b.id && !seen[b.id] && !dismissed[b.id]) {
+        seen[b.id] = true;
+        merged.push(JSON.parse(JSON.stringify(b)));
+      }
+    });
+    return merged;
   }
 
   function writeArchive(list) {
@@ -1699,6 +1749,14 @@
 
   function deleteArchivedExam(id) {
     if (global.confirm && !global.confirm('هل تريد حذف هذا الاختبار من الأرشيف نهائياً؟')) return;
+    const builtins = Array.isArray(global.RAED_SAVED_EXAMS) ? global.RAED_SAVED_EXAMS : [];
+    if (builtins.some(function (b) { return b && b.id === id; })) {
+      try {
+        const dismissed = readDismissedBuiltins();
+        dismissed[id] = true;
+        localStorage.setItem(ARCHIVE_DISMISSED_KEY, JSON.stringify(dismissed));
+      } catch (e) { /* ignore */ }
+    }
     writeArchive(readArchive().filter(function (e) { return e.id !== id; }));
     render();
   }
@@ -2481,7 +2539,7 @@
         '<button type="button" class="qb-act-btn" style="color:#dc2626;" onclick="window.ExamBuilder.deleteArchivedExam(\'' + e.id + '\')">🗑️ حذف</button>' +
         '</div></div>';
     }).join('') : '<div style="text-align:center; padding:18px; color:var(--text-muted);">لا توجد اختبارات مؤرشفة بعد. اضغط «🗂️ أرشفة الاختبار» لحفظ الاختبار الحالي.</div>';
-    const cloudConnected = !!(getFirestoreDb() && getCloudOwnerKey());
+    const cloudConnected = !!cloudSyncMeta.cloudOk;
     return '<div class="eb-card eb-archive-card">' +
       '<div class="eb-card-header"><h3>🗂️ أرشيف الاختبارات (' + dNum(list.length) + ')' + (cloudConnected ? ' <span style="font-size:0.75rem;color:#059669;font-weight:700;">☁️ متزامن سحابياً</span>' : '') + '</h3>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +

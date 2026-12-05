@@ -3352,6 +3352,18 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .eb-archive-info span { font-size: 0.8rem; color: var(--text-muted); }
 .eb-archive-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
+/* تكوين اختبار من المحدد (عشوائي / يدوي) */
+.eb-subset-card { border-color: #6ee7b7; background: var(--bg-card); }
+.eb-subset-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.eb-subset-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.eb-subset-manual-list { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; border: 1px solid var(--border-light); border-radius: 10px; background: var(--bg-page); margin-bottom: 12px; }
+.eb-subset-group { background: var(--bg-card); border-radius: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; }
+.eb-subset-group-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #047857; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dashed #cbd5e1; }
+.eb-subset-item { display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; font-size: 0.85rem; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+.eb-subset-item:last-child { border-bottom: none; }
+.eb-subset-item input { margin-top: 3px; accent-color: #059669; }
+.eb-subset-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border-light); }
+
 /* Live A4 Paper Preview */
 .eb-preview-shell {
   background: #e2e8f0;

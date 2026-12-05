@@ -5,7 +5,7 @@
  * ==========================================================================
  */
 
-const CACHE_NAME = 'alraed-platform-v23';
+const CACHE_NAME = 'alraed-platform-v24';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -338,6 +338,18 @@
     showPreview: false,
     showArchive: false,
     showCustomModal: false,
+    selectedIndices: {},
+    subsetBuilder: {
+      open: false,
+      mode: 'random', // 'random' | 'manual'
+      pool: null,
+      mcq: 0,
+      tf: 0,
+      matching: 0,
+      essay: 0,
+      manualPicked: {},
+      archiveFirst: true
+    },
     customType: 'mcq',
     customMatchingRows: 4,
     customMatchingRight: ['', '', '', ''],
@@ -1696,6 +1708,753 @@
     render();
   }
 
+  /* ====================== تكوين اختبار من المحدد (عشوائي / يدوي) ====================== */
+  function getQuestionBucketType(q) {
+    if (!q) return 'essay';
+    if (q.type === 'mcq') return 'mcq';
+    if (q.type === 'tf') return 'tf';
+    if (q.type === 'matching' || (Array.isArray(q.rightItems) && Array.isArray(q.leftItems))) return 'matching';
+    return 'essay';
+  }
+
+  function shuffleArrayCopy(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function toggleSelectQuestion(idx, checked) {
+    if (checked) state.selectedIndices[idx] = true;
+    else delete state.selectedIndices[idx];
+    render();
+  }
+
+  function selectAllQuestions(selectAll) {
+    state.selectedIndices = {};
+    if (selectAll) {
+      state.questions.forEach(function (_, idx) { state.selectedIndices[idx] = true; });
+    }
+    render();
+  }
+
+  function getSelectedCountInBuilder() {
+    let n = 0;
+    state.questions.forEach(function (_, idx) { if (state.selectedIndices[idx]) n++; });
+    return n;
+  }
+
+  function openSubsetBuilder(externalPool) {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    let pool = [];
+    if (Array.isArray(externalPool) && externalPool.length) {
+      pool = externalPool.map(function (q) { return JSON.parse(JSON.stringify(q)); });
+    } else {
+      const picked = state.questions.filter(function (_, idx) { return !!state.selectedIndices[idx]; });
+      pool = (picked.length ? picked : state.questions).map(function (q) { return JSON.parse(JSON.stringify(q)); });
+    }
+    if (!pool.length) {
+      if (utils) utils.showToast('يرجى إضافة أسئلة للاختبار أو تحديد أسئلة أولاً قبل التكوين من المحدد.', 'warning', isSec);
+      return;
+    }
+    const counts = { mcq: 0, tf: 0, matching: 0, essay: 0 };
+    pool.forEach(function (q) { counts[getQuestionBucketType(q)]++; });
+    const sb = state.subsetBuilder;
+    sb.open = true;
+    sb.mode = 'random';
+    sb.pool = pool;
+    sb.mcq = Math.min(counts.mcq, 12);
+    sb.tf = Math.min(counts.tf, 6);
+    sb.matching = Math.min(counts.matching, 1);
+    sb.essay = Math.min(counts.essay, 2);
+    sb.manualPicked = {};
+    pool.forEach(function (_, i) { sb.manualPicked[i] = true; });
+    sb.archiveFirst = state.questions.length > 0;
+    render();
+  }
+
+  function closeSubsetBuilder() {
+    state.subsetBuilder.open = false;
+    state.subsetBuilder.pool = null;
+    render();
+  }
+
+  function setSubsetMode(mode) {
+    state.subsetBuilder.mode = (mode === 'manual') ? 'manual' : 'random';
+    render();
+  }
+
+  function setSubsetCount(type, rawVal) {
+    const utils = getUtils();
+    const sb = state.subsetBuilder;
+    const pool = sb.pool || [];
+    const maxAvail = pool.filter(function (q) { return getQuestionBucketType(q) === type; }).length;
+    const n = utils ? utils.toWesternNumber(rawVal, 0) : (Number(rawVal) || 0);
+    sb[type] = Math.max(0, Math.min(maxAvail, Math.floor(n)));
+    render();
+  }
+
+  function toggleSubsetManual(idx, checked) {
+    if (checked) state.subsetBuilder.manualPicked[idx] = true;
+    else delete state.subsetBuilder.manualPicked[idx];
+    render();
+  }
+
+  function selectAllSubsetManual(val) {
+    const sb = state.subsetBuilder;
+    sb.manualPicked = {};
+    if (val && Array.isArray(sb.pool)) {
+      sb.pool.forEach(function (_, i) { sb.manualPicked[i] = true; });
+    }
+    render();
+  }
+
+  function fillSubsetManualRandom() {
+    const sb = state.subsetBuilder;
+    const pool = sb.pool || [];
+    sb.manualPicked = {};
+    ['mcq', 'tf', 'matching', 'essay'].forEach(function (t) {
+      const idxs = [];
+      pool.forEach(function (q, i) { if (getQuestionBucketType(q) === t) idxs.push(i); });
+      shuffleArrayCopy(idxs).slice(0, sb[t] || 0).forEach(function (i) { sb.manualPicked[i] = true; });
+    });
+    render();
+  }
+
+  function toggleSubsetArchiveFirst(val) {
+    state.subsetBuilder.archiveFirst = !!val;
+  }
+
+  /* ====================== تغيير الأرقام والخيارات (فردي / جماعي) ====================== */
+  function _randInt(min, max, exclude) {
+    const ex = Array.isArray(exclude) ? exclude : (exclude !== undefined ? [exclude] : []);
+    for (let t = 0; t < 30; t++) {
+      const v = Math.floor(Math.random() * (max - min + 1)) + min;
+      if (ex.indexOf(v) === -1) return v;
+    }
+    return min;
+  }
+
+  function _shuffleMcqOptions(q) {
+    if (!q || q.type !== 'mcq' || !Array.isArray(q.options) || q.options.length < 2) return false;
+    const pairs = q.options.map(function (opt, idx) { return { opt: opt, isCorr: idx === q.correct }; });
+    // ensure order actually changes when possible
+    let shuffled = shuffleArrayCopy(pairs);
+    if (shuffled.every(function (p, i) { return p.opt === pairs[i].opt; }) && pairs.length > 1) {
+      shuffled = pairs.slice(1).concat(pairs[0]);
+    }
+    q.options = shuffled.map(function (p) { return p.opt; });
+    q.correct = shuffled.findIndex(function (p) { return p.isCorr; });
+    if (q.correct < 0) q.correct = 0;
+    return true;
+  }
+
+  function _buildFourNumericOptions(correctVal, candidateDistractors, unitSuffix, dNum) {
+    const suffix = unitSuffix || '';
+    const seen = {};
+    const vals = [correctVal];
+    seen[String(correctVal)] = true;
+    (candidateDistractors || []).forEach(function (v) {
+      if (vals.length >= 4) return;
+      if (Number.isFinite(v) && !seen[String(v)]) {
+        seen[String(v)] = true;
+        vals.push(v);
+      }
+    });
+    let step = 1;
+    while (vals.length < 4 && step < 40) {
+      const cand = correctVal + (step % 2 === 0 ? step : -step);
+      if (!seen[String(cand)]) {
+        seen[String(cand)] = true;
+        vals.push(cand);
+      }
+      step++;
+    }
+    const items = shuffleArrayCopy(vals.map(function (v, i) {
+      return { text: dNum(v) + suffix, isCorr: i === 0 };
+    }));
+    return {
+      options: items.map(function (x) { return x.text; }),
+      correct: items.findIndex(function (x) { return x.isCorr; })
+    };
+  }
+
+  function regenerateQuestionNumbersAndOptions(origQ, isSec) {
+    const utils = getUtils();
+    const q = JSON.parse(JSON.stringify(origQ));
+    const dNum = function (v) {
+      const s = v === null || v === undefined ? '' : String(v);
+      return isSec ? (utils ? utils.toWesternDigits(s) : s) : (utils ? utils.toEasternDigits(s) : s);
+    };
+    const toW = function (s) { return utils ? utils.toWesternDigits(String(s || '')) : String(s || ''); };
+    const rawText = String(q.q || q.statement || '');
+    const wText = toW(rawText);
+
+    // 1. صواب وخطأ: مربع عدد سالب (-a)^2 = -a^2
+    if (q.type === 'tf' && /ar-pow/.test(rawText)) {
+      const mPow = wText.match(/ar-base[^>]*>\(\s*-(\d+)\s*\)<\/span>[\s\S]*?ar-exp[^>]*>2<\/sup>/i);
+      if (mPow) {
+        const oldA = parseInt(mPow[1], 10);
+        const a = _randInt(3, 12, [oldA]);
+        const sq = a * a;
+        const keepFalse = q.is_true === false;
+        q.statement = '<span class="ar-pow"><span class="ar-base">(-' + dNum(a) + ')</span><sup class="ar-exp">' + dNum(2) + '</sup></span> = ' + (keepFalse ? ('-' + dNum(sq)) : dNum(sq)) + '.';
+        if (q.q) q.q = q.statement;
+        q.explanation = keepFalse
+          ? ('خطأ، (-' + dNum(a) + ')² = (-' + dNum(a) + ') × (-' + dNum(a) + ') = +' + dNum(sq) + ' (موجب).')
+          : ('صواب، (-' + dNum(a) + ')² = (-' + dNum(a) + ') × (-' + dNum(a) + ') = +' + dNum(sq) + '.');
+        return { q: q, mode: 'numbers' };
+      }
+    }
+
+    // 2. معادلة ذات خطوتين (مثال: -2 ص - 7 = 3  أو  3 + 4 ن = -9)
+    const varPat = '([سصلنعتمكهفق]|جـ|[a-zA-Z])';
+    const reTwoStep1 = new RegExp('(-?\\d+)\\s*' + varPat + '\\s*([+-])\\s*(\\d+)\\s*=\\s*(-?\\d+)');
+    const reTwoStep2 = new RegExp('(-?\\d+)\\s*([+-])\\s*(\\d+)\\s*' + varPat + '\\s*=\\s*(-?\\d+)');
+    const m2a = wText.match(reTwoStep1);
+    const m2b = !m2a ? wText.match(reTwoStep2) : null;
+    if (m2a || m2b) {
+      const isFormA = !!m2a;
+      const vName = isFormA ? m2a[2] : m2b[4];
+      const oldA = parseInt(isFormA ? m2a[1] : m2b[3], 10);
+      const oldSign = isFormA ? m2a[3] : m2b[2];
+      const signMul = oldSign === '-' ? -1 : 1;
+      const aMag = _randInt(2, 6, [Math.abs(oldA)]);
+      const a = oldA < 0 ? -aMag : aMag;
+      const sol = _randInt(-6, 6, [0, 1, -1]);
+      const b = _randInt(2, 9);
+      const rhs = isFormA ? (a * sol + signMul * b) : (b + signMul * aMag * sol);
+      const oldExpr = isFormA ? m2a[0] : m2b[0];
+      const newExpr = isFormA
+        ? (dNum(a) + ' ' + vName + ' ' + oldSign + ' ' + dNum(b) + ' = ' + dNum(rhs))
+        : (dNum(b) + ' ' + oldSign + ' ' + dNum(aMag) + ' ' + vName + ' = ' + dNum(rhs));
+      const newRaw = toW(rawText).replace(oldExpr, newExpr);
+      const finalPrompt = isSec ? toW(newRaw) : dNum(newRaw);
+      if (q.type === 'mcq') {
+        q.q = finalPrompt;
+        const built = _buildFourNumericOptions(sol, [-sol, sol + 2, -sol - 1, sol + aMag], '', dNum);
+        q.options = built.options;
+        q.correct = built.correct;
+        q.explanation = 'بالتعويض والحل بخطوتين ينتج ' + vName + ' = ' + dNum(sol) + '.';
+        return { q: q, mode: 'numbers' };
+      } else if (q.type === 'essay') {
+        q.q = finalPrompt;
+        const step1Val = isFormA ? (rhs - signMul * b) : (rhs - b);
+        const effA = isFormA ? a : (signMul * aMag);
+        q.ans = 'نتخلص من الحد الثابت ← ' + dNum(effA) + ' ' + vName + ' = ' + dNum(step1Val) + '، ثم نقسم الطرفين على ' + dNum(effA) + ' ← ' + vName + ' = ' + dNum(sol) + '.';
+        return { q: q, mode: 'numbers' };
+      } else if (q.type === 'tf') {
+        const shownSol = q.is_true ? sol : (sol + (sol >= 0 ? 2 : -2));
+        q.statement = 'العدد ' + vName + ' = ' + dNum(shownSol) + ' حل للمعادلة ' + newExpr + '.';
+        if (q.q) q.q = q.statement;
+        q.explanation = q.is_true
+          ? ('صواب، لأن التعويض بـ ' + vName + ' = ' + dNum(sol) + ' يحقق طرفي المعادلة.')
+          : ('خطأ، الحل الصحيح للمعادلة هو ' + vName + ' = ' + dNum(sol) + '.');
+        return { q: q, mode: 'numbers' };
+      }
+    }
+
+    // 3. معادلة ضرب بخطوة واحدة: a س = b
+    const reMulEq = new RegExp('(-?\\d+)\\s*' + varPat + '\\s*=\\s*(-?\\d+)');
+    const mMul = wText.match(reMulEq);
+    if (mMul && !/أمثال|مثل/.test(rawText)) {
+      const oldA = parseInt(mMul[1], 10);
+      const vName = mMul[2];
+      const aMag = _randInt(3, 12, [Math.abs(oldA)]);
+      const a = oldA < 0 ? -aMag : aMag;
+      const sol = _randInt(-9, 9, [0, 1, -1]);
+      const rhs = a * sol;
+      const newEq = dNum(a) + ' ' + vName + ' = ' + dNum(rhs);
+      if (q.type === 'mcq') {
+        q.q = isSec ? toW(rawText).replace(mMul[0], newEq) : dNum(toW(rawText).replace(mMul[0], newEq));
+        const built = _buildFourNumericOptions(sol, [-sol, rhs - a, rhs + a], '', dNum);
+        q.options = built.options;
+        q.correct = built.correct;
+        q.explanation = 'بقسمة الطرفين على (' + dNum(a) + '): ' + vName + ' = ' + dNum(rhs) + ' ÷ (' + dNum(a) + ') = ' + dNum(sol) + '.';
+        return { q: q, mode: 'numbers' };
+      } else if (q.type === 'tf') {
+        const shownSol = q.is_true ? sol : -sol;
+        q.statement = 'إذا كانت ' + newEq + '، فإن ' + vName + ' = ' + dNum(shownSol) + '.';
+        if (q.q) q.q = q.statement;
+        q.explanation = (q.is_true ? 'صواب، ' : 'خطأ، ') + dNum(rhs) + ' ÷ (' + dNum(a) + ') = ' + dNum(sol) + '.';
+        return { q: q, mode: 'numbers' };
+      }
+    }
+
+    // 4. معادلة جمع أو طرح بخطوة واحدة: س + a = b  أو  س - a = b  أو  b = س - a
+    const reAddEq1 = new RegExp(varPat + '\\s*([+-])\\s*(\\d+)\\s*=\\s*(-?\\d+)');
+    const reAddEq2 = new RegExp('(-?\\d+)\\s*=\\s*' + varPat + '\\s*([+-])\\s*(\\d+)');
+    const mA1 = wText.match(reAddEq1);
+    const mA2 = !mA1 ? wText.match(reAddEq2) : null;
+    if ((mA1 || mA2) && !/أي المسائل/.test(rawText)) {
+      const vName = mA1 ? mA1[1] : mA2[2];
+      const op = mA1 ? mA1[2] : mA2[3];
+      const oldK = parseInt(mA1 ? mA1[3] : mA2[4], 10);
+      const k = _randInt(3, 18, [oldK]);
+      const sol = _randInt(-12, 12, [0]);
+      const rhs = op === '+' ? (sol + k) : (sol - k);
+      const newEq = mA1
+        ? (vName + ' ' + op + ' ' + dNum(k) + ' = ' + dNum(rhs))
+        : (dNum(rhs) + ' = ' + vName + ' ' + op + ' ' + dNum(k));
+      if (q.type === 'mcq') {
+        q.q = isSec ? toW(rawText).replace(mA1 ? mA1[0] : mA2[0], newEq) : dNum(toW(rawText).replace(mA1 ? mA1[0] : mA2[0], newEq));
+        const built = _buildFourNumericOptions(sol, [-sol, rhs + k, rhs - k], '', dNum);
+        q.options = built.options;
+        q.correct = built.correct;
+        q.explanation = (op === '+' ? 'بطرح ' : 'بجمع ') + dNum(k) + ' للطرفين: ' + vName + ' = ' + dNum(sol) + '.';
+        return { q: q, mode: 'numbers' };
+      } else if (q.type === 'tf') {
+        if (/نطرح/.test(rawText) && op === '+') {
+          const pSol = _randInt(4, 15, [oldK]);
+          const pRhs = pSol + k;
+          q.statement = 'لحل المعادلة ' + vName + ' + ' + dNum(k) + ' = ' + dNum(pRhs) + ' نطرح ' + dNum(k) + ' من كلا الطرفين.';
+          if (q.q) q.q = q.statement;
+          q.explanation = 'صواب، تطبيقاً لخاصية الطرح للمساواة فينتج ' + vName + ' = ' + dNum(pSol) + '.';
+          return { q: q, mode: 'numbers' };
+        }
+        const wrongSol = op === '-' ? (rhs - k) : (rhs + k);
+        const shownSol = q.is_true ? sol : (wrongSol !== sol ? wrongSol : sol + 4);
+        q.statement = 'إذا كانت ' + newEq + '، فإن ' + vName + ' = ' + dNum(shownSol) + '.';
+        if (q.q) q.q = q.statement;
+        q.explanation = (q.is_true ? 'صواب، ' : 'خطأ، ') + 'الحل الصحيح هو ' + vName + ' = ' + dNum(sol) + '.';
+        return { q: q, mode: 'numbers' };
+      }
+    }
+
+    // 5. العمليات الحسابية الثنائية على الأعداد الصحيحة (طرح/جمع/ضرب/قسمة)
+    const mBin = wText.match(/\(?(-?\d+)\)?\s*([+\-×÷])\s*\(?(-?\d+)\)?/);
+    if (mBin && !/(?:\s|^)سم(?:\s|$|[.،؟])|دقيقة|متراً|سهم|ساعة|ريال/.test(rawText)) {
+      const oldA = parseInt(mBin[1], 10);
+      const op = mBin[2];
+      const oldB = parseInt(mBin[3], 10);
+      let a, b, ans;
+      if (op === '÷') {
+        const bMag = _randInt(3, 9, [Math.abs(oldB)]);
+        const qMag = _randInt(3, 11);
+        b = oldB < 0 ? -bMag : bMag;
+        const aMag = bMag * qMag;
+        a = oldA < 0 ? -aMag : aMag;
+        ans = a / b;
+      } else if (op === '×') {
+        const aMag = _randInt(3, 12, [Math.abs(oldA)]);
+        const bMag = _randInt(3, 11, [Math.abs(oldB)]);
+        a = oldA < 0 ? -aMag : aMag;
+        b = oldB < 0 ? -bMag : bMag;
+        ans = a * b;
+      } else if (op === '-') {
+        const sameAbs = Math.abs(oldA) === Math.abs(oldB);
+        if (sameAbs && q.type === 'tf') {
+          const v = _randInt(15, 65, [Math.abs(oldA)]);
+          a = oldA < 0 ? -v : v;
+          b = oldB < 0 ? -v : v;
+        } else {
+          a = (oldA < 0 ? -1 : 1) * _randInt(6, 25, [Math.abs(oldA)]);
+          b = (oldB < 0 ? -1 : 1) * _randInt(3, 18, [Math.abs(oldB), Math.abs(a)]);
+        }
+        ans = a - b;
+      } else {
+        a = (oldA < 0 ? -1 : 1) * _randInt(5, 22, [Math.abs(oldA)]);
+        b = (oldB < 0 ? -1 : 1) * _randInt(3, 18, [Math.abs(oldB)]);
+        ans = a + b;
+      }
+      const fmtA = (op === '×' || op === '÷' || a < 0 && mBin[0].charAt(0) === '(') ? ('(' + dNum(a) + ')') : dNum(a);
+      const fmtB = b < 0 ? ('(' + dNum(b) + ')') : dNum(b);
+      const newExpr = fmtA + ' ' + op + ' ' + fmtB;
+      if (q.type === 'mcq') {
+        q.q = isSec ? toW(rawText).replace(mBin[0], newExpr) : dNum(toW(rawText).replace(mBin[0], newExpr));
+        const d1 = -ans;
+        const d2 = op === '-' ? (a + b) : (op === '×' ? (a + b) : (a - b));
+        const d3 = -d2;
+        const built = _buildFourNumericOptions(ans, [d1, d2, d3, ans + 2], '', dNum);
+        q.options = built.options;
+        q.correct = built.correct;
+        q.explanation = newExpr + ' = ' + dNum(ans) + '.';
+        return { q: q, mode: 'numbers' };
+      } else if (q.type === 'tf') {
+        const wrongAns = (op === '-' && Math.abs(a) === Math.abs(b)) ? 0 : (a + b === ans ? -ans : (a + b));
+        const shown = q.is_true ? ans : (wrongAns !== ans ? wrongAns : -ans);
+        q.statement = newExpr + ' = ' + dNum(shown) + '.';
+        if (q.q) q.q = q.statement;
+        q.explanation = (q.is_true ? 'صواب، ' : 'خطأ، ') + newExpr + ' = ' + dNum(ans) + '.';
+        return { q: q, mode: 'numbers' };
+      }
+    }
+
+    // 6. نمط حسابي تنازلي/تصاعدي (مثل 48، 42، 36، 30، 24، ...)
+    if (q.type === 'mcq' && /النمط/.test(rawText)) {
+      const nums = (wText.match(/-?\d+/g) || []).map(Number);
+      if (nums.length >= 4) {
+        const diff = nums[1] - nums[0];
+        if (diff !== 0 && nums[2] - nums[1] === diff) {
+          const newStep = (diff < 0 ? -1 : 1) * _randInt(3, 9, [Math.abs(diff)]);
+          const start = diff < 0 ? (_randInt(6, 10) * Math.abs(newStep) + _randInt(0, 4)) : _randInt(2, 12);
+          const seq = [0, 1, 2, 3, 4].map(function (i) { return start + i * newStep; });
+          const next3 = [5, 6, 7].map(function (i) { return start + i * newStep; });
+          const fmtList = function (arr) { return arr.map(dNum).join('، '); };
+          q.q = 'ما الحدود الثلاثة التالية في النمط: ' + fmtList(seq) + '، ...؟';
+          const corrStr = fmtList(next3);
+          const w1 = fmtList([next3[0] + 1, next3[1] + 2, next3[2] + 3]);
+          const w2 = fmtList([next3[0] - 1, next3[1] - 2, next3[2] - 3]);
+          const w3 = fmtList([next3[0], next3[1] + (diff < 0 ? 2 : -2), next3[2] + (diff < 0 ? 4 : -4)]);
+          const optsShuf = shuffleArrayCopy([
+            { t: corrStr, c: true }, { t: w1, c: false }, { t: w2, c: false }, { t: w3, c: false }
+          ]);
+          q.options = optsShuf.map(function (x) { return x.t; });
+          q.correct = optsShuf.findIndex(function (x) { return x.c; });
+          q.explanation = (newStep < 0 ? 'نطرح ' : 'نضيف ') + dNum(Math.abs(newStep)) + ' في كل خطوة: ' + corrStr + '.';
+          return { q: q, mode: 'numbers' };
+        }
+      }
+    }
+
+    // 7. الترتيب التصاعدي لمجموعة أعداد صحيحة {...}
+    if (q.type === 'mcq' && /الترتيب التصاعدي/.test(rawText) && /\{[^}]+\}/.test(rawText)) {
+      const poolNums = [];
+      const used = {};
+      [-1, -1, 0, 1, 1, 1].forEach(function (sign) {
+        let v = 0;
+        if (sign < 0) v = -_randInt(1, 12);
+        else if (sign > 0) v = _randInt(2, 15);
+        while (used[v]) v += (sign < 0 ? -1 : 1);
+        used[v] = true;
+        poolNums.push(v);
+      });
+      const displaySet = shuffleArrayCopy(poolNums);
+      const asc = poolNums.slice().sort(function (a, b) { return a - b; });
+      const desc = asc.slice().reverse();
+      const swapNeg = asc.slice(); const t0 = swapNeg[0]; swapNeg[0] = swapNeg[1]; swapNeg[1] = t0;
+      const swapZero = asc.slice(); const t1 = swapZero[1]; swapZero[1] = swapZero[2]; swapZero[2] = t1;
+      const fmtList = function (arr) { return arr.map(dNum).join('، '); };
+      q.q = 'ما الترتيب التصاعدي الصحيح لمجموعة الأعداد: {' + fmtList(displaySet) + '}؟';
+      const optsShuf = shuffleArrayCopy([
+        { t: fmtList(asc), c: true },
+        { t: fmtList(desc), c: false },
+        { t: fmtList(swapNeg), c: false },
+        { t: fmtList(swapZero), c: false }
+      ]);
+      q.options = optsShuf.map(function (x) { return x.t; });
+      q.correct = optsShuf.findIndex(function (x) { return x.c; });
+      q.explanation = 'نبدأ بالأصغر (الأبعد يساراً على خط الأعداد): ' + fmtList(asc) + '.';
+      return { q: q, mode: 'numbers' };
+    }
+
+    // 8. عبارة جبرية «أقل من العدد س بمقدار k» أو «أكثر من العدد س بمقدار k»
+    const mPhrase = wText.match(/(أقل|أكثر)\s+من\s+العدد\s+([سصلنعتم])\s+بمقدار\s+(\d+)/);
+    if (q.type === 'mcq' && mPhrase) {
+      const kind = mPhrase[1];
+      const vName = mPhrase[2];
+      const oldK = parseInt(mPhrase[3], 10);
+      const k = _randInt(3, 15, [oldK]);
+      q.q = 'أي العبارات الآتية تُمثّل «' + kind + ' من العدد ' + vName + ' بمقدار ' + dNum(k) + '»؟';
+      const corr = kind === 'أقل' ? (vName + ' - ' + dNum(k)) : (vName + ' + ' + dNum(k));
+      const d1 = dNum(k) + ' - ' + vName;
+      const d2 = kind === 'أقل' ? (vName + ' + ' + dNum(k)) : (vName + ' - ' + dNum(k));
+      const d3 = dNum(k) + ' ' + vName;
+      const optsShuf = shuffleArrayCopy([
+        { t: corr, c: true }, { t: d1, c: false }, { t: d2, c: false }, { t: d3, c: false }
+      ]);
+      q.options = optsShuf.map(function (x) { return x.t; });
+      q.correct = optsShuf.findIndex(function (x) { return x.c; });
+      q.explanation = 'عبارة «' + kind + ' من ' + vName + ' بمقدار ' + dNum(k) + '» تكتب ' + corr + '.';
+      return { q: q, mode: 'numbers' };
+    }
+
+    // 9. جملة أمثال عدد = ناتج (خمسة أمثال عدد التلاميذ (ت) يساوي 250)
+    const mAmthal = wText.match(/(ثلاثة|أربعة|خمسة|ستة|سبعة|ثمانية)\s+أمثال\s+([^(]+)\(([^)]+)\)\s+يساوي\s+(\d+)/);
+    if (q.type === 'mcq' && mAmthal) {
+      const words = [
+        { w: 'ثلاثة', n: 3 }, { w: 'أربعة', n: 4 }, { w: 'خمسة', n: 5 },
+        { w: 'ستة', n: 6 }, { w: 'سبعة', n: 7 }, { w: 'ثمانية', n: 8 }
+      ];
+      const pick = words[_randInt(0, words.length - 1)];
+      const total = pick.n * _randInt(15, 60);
+      const vName = mAmthal[3].trim();
+      q.q = 'أي معادلة مما يأتي تعبّر عن الجملة: «' + pick.w + ' أمثال ' + mAmthal[2].trim() + ' (' + vName + ') يساوي ' + dNum(total) + '»؟';
+      const corr = dNum(pick.n) + ' ' + vName + ' = ' + dNum(total);
+      const optsShuf = shuffleArrayCopy([
+        { t: corr, c: true },
+        { t: vName + ' + ' + dNum(pick.n) + ' = ' + dNum(total), c: false },
+        { t: vName + ' - ' + dNum(pick.n) + ' = ' + dNum(total), c: false },
+        { t: vName + ' ÷ ' + dNum(pick.n) + ' = ' + dNum(total), c: false }
+      ]);
+      q.options = optsShuf.map(function (x) { return x.t; });
+      q.correct = optsShuf.findIndex(function (x) { return x.c; });
+      q.explanation = pick.w + ' أمثال تعني الضرب في ' + dNum(pick.n) + '، ويساوي تعني =، إذن ' + corr + '.';
+      return { q: q, mode: 'numbers' };
+    }
+
+    // 10. مسألة غواصة (سرعة هبوط a أمتار في الدقيقة ... بعد b دقائق)
+    const mSub = wText.match(/هبوط\s+(\d+)\s+أمتار\s+في\s+الدقيقة[\s\S]*?بعد\s+(\d+)\s+دقائق/);
+    if (q.type === 'mcq' && mSub) {
+      const oldA = parseInt(mSub[1], 10);
+      const a = _randInt(2, 7, [oldA]);
+      const b = _randInt(4, 9, [parseInt(mSub[2], 10)]);
+      const ans = -(a * b);
+      q.q = 'تبدأ غواصة الغطس بسرعة هبوط ' + dNum(a) + ' أمتار في الدقيقة. ما العدد الصحيح الذي يمثل عمقها بعد ' + dNum(b) + ' دقائق؟';
+      const built = _buildFourNumericOptions(ans, [a * b, -(a + b), -(b - a)], ' متراً', dNum);
+      q.options = built.options;
+      q.correct = built.correct;
+      q.explanation = dNum(b) + ' دقائق × (-' + dNum(a) + ') = ' + dNum(ans) + ' متراً.';
+      return { q: q, mode: 'numbers' };
+    }
+
+    // 11. مسألة درجات الحرارة المقالية (الفرق بين درجتي حرارة ... a°س ... الصغرى -b°س)
+    const mTemp = wText.match(/الفرق بين درجتي حرارة[\s\S]*?(\d+)°س[\s\S]*?الصغرى\s+-(\d+)°س/);
+    if (q.type === 'essay' && mTemp) {
+      const diff = _randInt(22, 48, [parseInt(mTemp[1], 10)]);
+      const lowAbs = _randInt(5, 16, [parseInt(mTemp[2], 10)]);
+      const high = diff - lowAbs;
+      q.q = 'الفرق بين درجتي حرارة في مدينتين هو ' + dNum(diff) + '°س؛ فإذا كانت الدرجة الصغرى -' + dNum(lowAbs) + '°س، فما الدرجة الكبرى؟ وضّح باستعمال معادلة أو عملية طرح.';
+      q.ans = 'الكبرى - (-' + dNum(lowAbs) + ') = ' + dNum(diff) + '، أي الكبرى + ' + dNum(lowAbs) + ' = ' + dNum(diff) + '، إذن الكبرى = ' + dNum(diff) + ' - ' + dNum(lowAbs) + ' = ' + dNum(high) + '°س. التحقق: ' + dNum(high) + ' - (-' + dNum(lowAbs) + ') = ' + dNum(diff) + '°س.';
+      return { q: q, mode: 'numbers' };
+    }
+
+    // 12. مسألة الحل عكسياً (فيصل a دقيقة للتجهيز و b دقيقة للمشي ... 7:00)
+    const mTime = wText.match(/يستغرق\s+\S+\s+(\d+)\s+دقيقة\s+للتجهيز\s+و\s+(\d+)\s+دقيقة\s+للمشي[\s\S]*?(\d+):00/);
+    if (q.type === 'mcq' && mTime) {
+      const prep = [25, 30, 35, 40, 45, 50][_randInt(0, 5)];
+      const walk = [15, 20, 25, 30][_randInt(0, 3)];
+      const arrH = parseInt(mTime[3], 10) || 7;
+      const totalMin = arrH * 60 - prep - walk;
+      const fmtT = function (mins) {
+        const hh = Math.floor(mins / 60);
+        const mm = mins % 60;
+        return dNum(hh) + ':' + dNum(mm < 10 ? ('0' + mm) : String(mm)) + ' صباحاً';
+      };
+      q.q = 'يستغرق فيصل ' + dNum(prep) + ' دقيقة للتجهيز و ' + dNum(walk) + ' دقيقة للمشي إلى المدرسة التي يصلها ' + dNum(arrH) + ':٠٠ صباحاً. في أي وقت يستيقظ؟';
+      const optsShuf = shuffleArrayCopy([
+        { t: fmtT(totalMin), c: true },
+        { t: fmtT(totalMin - 15), c: false },
+        { t: fmtT(totalMin + 10), c: false },
+        { t: fmtT(totalMin + 20), c: false }
+      ]);
+      q.options = optsShuf.map(function (x) { return x.t; });
+      q.correct = optsShuf.findIndex(function (x) { return x.c; });
+      q.explanation = dNum(arrH) + ':٠٠ - ' + dNum(walk) + ' دقيقة - ' + dNum(prep) + ' دقيقة = ' + fmtT(totalMin) + '.';
+      return { q: q, mode: 'numbers' };
+    }
+
+    // بديل آمن للأسئلة المفاهيمية/النصية: خلط ترتيب الخيارات دون إفساد الصحة الرياضية
+    if (_shuffleMcqOptions(q)) {
+      return { q: q, mode: 'shuffled' };
+    }
+    return { q: q, mode: 'none' };
+  }
+
+  function regenerateQuestionAt(idx) {
+    const q = state.questions[idx];
+    if (!q) return;
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    const res = regenerateQuestionNumbersAndOptions(q, isSec);
+    if (res.mode === 'numbers') {
+      state.questions[idx] = res.q;
+      saveDraft();
+      render();
+      if (utils) utils.showToast('✓ تم تغيير أرقام السؤال وضبط الخيارات والإجابة النموذجية تلقائياً!', 'success', isSec);
+    } else if (res.mode === 'shuffled') {
+      state.questions[idx] = res.q;
+      saveDraft();
+      render();
+      if (utils) utils.showToast('🔀 هذا السؤال مفاهيمي/نصي — تم خلط ترتيب الخيارات مع الحفاظ على الإجابة الصحيحة.', 'info', isSec);
+    } else {
+      state.editingIndex = idx;
+      render();
+      if (utils) utils.showToast('هذا السؤال نظري بلا أرقام متغيرة؛ فُتح التحرير اليدوي لتعديله مباشرة.', 'info', isSec);
+    }
+  }
+
+  function regenerateQuestionsBulk() {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    if (!state.questions.length) {
+      if (utils) utils.showToast('لا توجد أسئلة في الاختبار لتغيير أرقامها.', 'warning', isSec);
+      return;
+    }
+    const selIdxs = [];
+    state.questions.forEach(function (_, i) { if (state.selectedIndices[i]) selIdxs.push(i); });
+    const targetIdxs = selIdxs.length
+      ? selIdxs
+      : state.questions.map(function (_, i) { return i; });
+    const dNum = function (v) { return isSec ? utils.toWesternDigits(String(v)) : utils.toEasternDigits(String(v)); };
+    if (global.confirm) {
+      const scopeLabel = selIdxs.length
+        ? ('الأسئلة المحددة (' + dNum(selIdxs.length) + ' سؤالاً)')
+        : ('جميع أسئلة الاختبار (' + dNum(targetIdxs.length) + ' سؤالاً)');
+      if (!global.confirm('هل تريد تغيير أرقام وخيارات ' + scopeLabel + ' تلقائياً مع ضبط الإجابات؟')) return;
+    }
+    let changedNums = 0;
+    let shuffledOnly = 0;
+    targetIdxs.forEach(function (idx) {
+      const res = regenerateQuestionNumbersAndOptions(state.questions[idx], isSec);
+      if (res.mode === 'numbers') {
+        state.questions[idx] = res.q;
+        changedNums++;
+      } else if (res.mode === 'shuffled') {
+        state.questions[idx] = res.q;
+        shuffledOnly++;
+      }
+    });
+    saveDraft(true);
+    render();
+    if (utils) {
+      utils.showToast(
+        '✓ تم تغيير أرقام وخيارات ' + dNum(changedNums) + ' سؤالاً تلقائياً' +
+        (shuffledOnly ? ('، وخلط خيارات ' + dNum(shuffledOnly) + ' سؤالاً') : '') + '!',
+        'success',
+        isSec
+      );
+    }
+  }
+
+  function applySubsetBuilder() {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    const sb = state.subsetBuilder;
+    const pool = sb.pool || [];
+    if (!pool.length) return;
+
+    let chosen = [];
+    if (sb.mode === 'manual') {
+      pool.forEach(function (q, i) {
+        if (sb.manualPicked[i]) chosen.push(JSON.parse(JSON.stringify(q)));
+      });
+    } else {
+      ['mcq', 'tf', 'matching', 'essay'].forEach(function (t) {
+        const want = sb[t] || 0;
+        if (want <= 0) return;
+        const bucket = pool.filter(function (q) { return getQuestionBucketType(q) === t; });
+        shuffleArrayCopy(bucket).slice(0, want).forEach(function (q) {
+          chosen.push(JSON.parse(JSON.stringify(q)));
+        });
+      });
+    }
+
+    if (!chosen.length) {
+      if (utils) utils.showToast('يرجى تحديد سؤال واحد على الأقل لتكوين الاختبار.', 'warning', isSec);
+      return;
+    }
+
+    // حفظ نسخة أصلية تلقائياً في الأرشيف قبل الاستبدال إذا رغب المستخدم
+    if (sb.archiveFirst && state.questions.length) {
+      const now = new Date();
+      const hdr = Object.assign({}, state.header);
+      delete hdr.customLogoDataUrl;
+      const list = readArchive();
+      list.unshift({
+        id: 'ar_' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+        title: (state.header.examTitle || 'اختبار') + ' (نسخة تلقائية)',
+        savedAt: now.toISOString(),
+        bookId: state.bookId,
+        examType: state.examType,
+        header: hdr,
+        options: JSON.parse(JSON.stringify(state.options)),
+        autoGen: JSON.parse(JSON.stringify(state.autoGen)),
+        questions: JSON.parse(JSON.stringify(state.questions))
+      });
+      writeArchive(list);
+    }
+
+    state.questions = chosen;
+    state.selectedIndices = {};
+    state.editingIndex = -1;
+    sb.open = false;
+    sb.pool = null;
+    saveDraft(true);
+    render();
+    if (utils) {
+      const d = function (v) { return isSec ? utils.toWesternDigits(String(v)) : utils.toEasternDigits(String(v)); };
+      utils.showToast('✓ تم تكوين الاختبار بنجاح (' + d(chosen.length) + ' سؤالاً) من الأسئلة المحددة!', 'success', isSec);
+    }
+  }
+
+  function renderSubsetBuilderPanel(utils, isSec) {
+    const sb = state.subsetBuilder;
+    const pool = sb.pool || [];
+    const dNum = function (v) {
+      const s = v === null || v === undefined ? '' : String(v);
+      return isSec ? utils.toWesternDigits(s) : utils.toEasternDigits(s);
+    };
+    const avail = { mcq: 0, tf: 0, matching: 0, essay: 0 };
+    const manualCnt = { mcq: 0, tf: 0, matching: 0, essay: 0 };
+    pool.forEach(function (q, i) {
+      const t = getQuestionBucketType(q);
+      avail[t]++;
+      if (sb.manualPicked[i]) manualCnt[t]++;
+    });
+    const totalReq = sb.mode === 'manual'
+      ? (manualCnt.mcq + manualCnt.tf + manualCnt.matching + manualCnt.essay)
+      : ((sb.mcq || 0) + (sb.tf || 0) + (sb.matching || 0) + (sb.essay || 0));
+
+    let modeBody = '';
+    if (sb.mode === 'random') {
+      modeBody =
+        '<div class="eb-subset-counts">' +
+        '<div class="eb-count-box"><label>اختيار من متعدد (المتاح: ' + dNum(avail.mcq) + '):</label>' +
+        '<input type="number" min="0" max="' + avail.mcq + '" value="' + (sb.mcq || 0) + '" onchange="window.ExamBuilder.setSubsetCount(\'mcq\', this.value)"></div>' +
+        '<div class="eb-count-box"><label>صواب وخطأ (المتاح: ' + dNum(avail.tf) + '):</label>' +
+        '<input type="number" min="0" max="' + avail.tf + '" value="' + (sb.tf || 0) + '" onchange="window.ExamBuilder.setSubsetCount(\'tf\', this.value)"></div>' +
+        '<div class="eb-count-box"><label>مزاوجة (المتاح: ' + dNum(avail.matching) + '):</label>' +
+        '<input type="number" min="0" max="' + avail.matching + '" value="' + (sb.matching || 0) + '" onchange="window.ExamBuilder.setSubsetCount(\'matching\', this.value)"></div>' +
+        '<div class="eb-count-box"><label>مسائل مقالية (المتاح: ' + dNum(avail.essay) + '):</label>' +
+        '<input type="number" min="0" max="' + avail.essay + '" value="' + (sb.essay || 0) + '" onchange="window.ExamBuilder.setSubsetCount(\'essay\', this.value)"></div>' +
+        '</div>';
+    } else {
+      const groups = [
+        { key: 'mcq', label: 'اختيار من متعدد' },
+        { key: 'tf', label: 'صواب وخطأ' },
+        { key: 'matching', label: 'المزاوجة' },
+        { key: 'essay', label: 'المسائل المقالية' }
+      ];
+      const listHtml = groups.map(function (g) {
+        const items = [];
+        pool.forEach(function (q, i) { if (getQuestionBucketType(q) === g.key) items.push({ q: q, idx: i }); });
+        if (!items.length) return '';
+        return '<div class="eb-subset-group">' +
+          '<div class="eb-subset-group-hdr"><strong>' + g.label + '</strong> <span>(المختار: ' + dNum(manualCnt[g.key]) + ' من ' + dNum(items.length) + ')</span></div>' +
+          items.map(function (it) {
+            const txt = utils.stripMathToPlain ? utils.stripMathToPlain(it.q.q || it.q.statement || '', isSec) : String(it.q.q || it.q.statement || '');
+            return '<label class="eb-subset-item">' +
+              '<input type="checkbox" ' + (sb.manualPicked[it.idx] ? 'checked' : '') + ' onchange="window.ExamBuilder.toggleSubsetManual(' + it.idx + ', this.checked)">' +
+              '<span>' + utils.escapeHtml(dNum(txt.slice(0, 140))) + '</span>' +
+              '</label>';
+          }).join('') +
+          '</div>';
+      }).join('');
+      modeBody =
+        '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">' +
+        '<button type="button" class="qb-act-btn" onclick="window.ExamBuilder.fillSubsetManualRandom()">🎲 اختيار عشوائي بالأعداد (' + dNum((sb.mcq || 0) + (sb.tf || 0) + (sb.matching || 0) + (sb.essay || 0)) + ')</button>' +
+        '<button type="button" class="qb-act-btn" onclick="window.ExamBuilder.selectAllSubsetManual(true)">☑️ تحديد الكل</button>' +
+        '<button type="button" class="qb-act-btn" onclick="window.ExamBuilder.selectAllSubsetManual(false)">✖️ إلغاء الكل</button>' +
+        '</div>' +
+        '<div class="eb-subset-manual-list">' + listHtml + '</div>';
+    }
+
+    return '<div class="eb-card eb-subset-card">' +
+      '<div class="eb-card-header">' +
+      '<h3>🎯 تكوين اختبار من المحدد (النطاق المتاح: ' + dNum(pool.length) + ' سؤالاً)</h3>' +
+      '<button type="button" class="nav-btn" onclick="window.ExamBuilder.closeSubsetBuilder()">✖️ إغلاق</button>' +
+      '</div>' +
+      '<div class="eb-subset-tabs">' +
+      '<button type="button" class="nav-btn ' + (sb.mode === 'random' ? 'primary' : '') + '" onclick="window.ExamBuilder.setSubsetMode(\'random\')">🎲 توليد عشوائي حسب النوع</button>' +
+      '<button type="button" class="nav-btn ' + (sb.mode === 'manual' ? 'primary' : '') + '" onclick="window.ExamBuilder.setSubsetMode(\'manual\')">✋ اختيار يدوي للأسئلة</button>' +
+      '</div>' +
+      modeBody +
+      '<div class="eb-subset-footer">' +
+      '<label class="qb-checkbox-toggle">' +
+      '<input type="checkbox" ' + (sb.archiveFirst ? 'checked' : '') + ' onchange="window.ExamBuilder.toggleSubsetArchiveFirst(this.checked)">' +
+      '<span>حفظ الأسئلة الحالية تلقائياً في الأرشيف قبل التكوين</span>' +
+      '</label>' +
+      '<button type="button" class="nav-btn primary" onclick="window.ExamBuilder.applySubsetBuilder()">' +
+      '✅ تكوين الاختبار الآن (' + dNum(totalReq) + ' سؤالاً)' +
+      '</button>' +
+      '</div>' +
+      '</div>';
+  }
+
   function renderArchivePanel(utils, isSec) {
     const list = readArchive();
     const dNum = function (v) {
@@ -2142,6 +2901,12 @@
             <button type="button" class="nav-btn" onclick="window.ExamBuilder.togglePreview()">
               ${state.showPreview ? '🔼 إخفاء معاينة A4' : '👁️ معاينة ورقة الاختبار (A4)'}
             </button>
+            <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" onclick="window.ExamBuilder.openSubsetBuilder()">
+              🎯 تكوين اختبار من المحدد${getSelectedCountInBuilder() ? (' (' + dNum(getSelectedCountInBuilder()) + ')') : ''}
+            </button>
+            <button type="button" class="nav-btn" style="border-color:#d97706;color:#b45309;" onclick="window.ExamBuilder.regenerateQuestionsBulk()">
+              🔢 تغيير الأرقام والخيارات (جماعي${getSelectedCountInBuilder() ? (' ' + dNum(getSelectedCountInBuilder())) : ''})
+            </button>
             <button type="button" class="nav-btn" style="border-color:#7c3aed;color:#6d28d9;" onclick="window.ExamBuilder.archiveCurrentExam()">
               🗂️ أرشفة الاختبار
             </button>
@@ -2160,6 +2925,7 @@
           </div>
         </div>
 
+        ${state.subsetBuilder.open ? renderSubsetBuilderPanel(utils, isSec) : ''}
         ${state.showArchive ? renderArchivePanel(utils, isSec) : ''}
 
         <!-- معاينة ورقة الاختبار A4 الحية -->
@@ -2170,6 +2936,9 @@
           <div class="eb-card-header">
             <h3>🛠️ تحرير وترتيب أسئلة الاختبار المختارة (${dNum(state.questions.length)})</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              ${state.questions.length ? ('<button type="button" class="nav-btn" onclick="window.ExamBuilder.selectAllQuestions(' + (getSelectedCountInBuilder() < state.questions.length ? 'true' : 'false') + ')">' + (getSelectedCountInBuilder() < state.questions.length ? '☑️ تحديد الكل' : '✖️ إلغاء التحديد') + '</button>') : ''}
+              <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" onclick="window.ExamBuilder.openSubsetBuilder()">🎯 تكوين اختبار من المحدد</button>
+              <button type="button" class="nav-btn" style="border-color:#d97706;color:#b45309;" onclick="window.ExamBuilder.regenerateQuestionsBulk()">🔢 تغيير الأرقام والخيارات (جماعي)</button>
               <button type="button" class="nav-btn primary" onclick="window.ExamBuilder.toggleCustomModal(true)">✏️ إضافة سؤال مخصص جديد</button>
               <button type="button" class="nav-btn" style="border-color:#2563eb;color:#1d4ed8;" onclick="window.ExamBuilder.toggleCustomModal(true, 'matching')">🔗 إضافة سؤال مزاوجة</button>
               <button type="button" class="nav-btn" onclick="window.Platform && window.Platform.switchView('question-bank')">🏦 استعراض بنك الأسئلة</button>
@@ -2431,6 +3200,7 @@
            ondrop="window.ExamBuilder.onDrop(${idx})">
         <div class="eb-q-card-top">
           <div class="eb-q-card-meta">
+            <input type="checkbox" title="تحديد السؤال للتكوين من المحدد" ${state.selectedIndices[idx] ? 'checked' : ''} onchange="window.ExamBuilder.toggleSelectQuestion(${idx}, this.checked)" style="width:16px;height:16px;cursor:pointer;accent-color:#059669;">
             <span class="eb-drag-handle" title="اسحب لإعادة الترتيب">⠿</span>
             <span class="q-badge">س ${qDNum(idx + 1)}</span>
             <span class="qb-pill chapter-pill">${utils.escapeHtml(qDNum((q.chapterNumber || '') + ' • ' + (q.lessonTitle || '')))}</span>
@@ -2444,6 +3214,7 @@
             </label>
             <button type="button" class="qb-act-btn" title="تحريك لأعلى" onclick="window.ExamBuilder.moveQuestion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>⬆️</button>
             <button type="button" class="qb-act-btn" title="تحريك لأسفل" onclick="window.ExamBuilder.moveQuestion(${idx}, 1)" ${idx === state.questions.length - 1 ? 'disabled' : ''}>⬇️</button>
+            <button type="button" class="qb-act-btn" style="border-color:#f59e0b;color:#b45309;" title="تغيير الأرقام والخيارات وضبط الإجابة تلقائياً" onclick="window.ExamBuilder.regenerateQuestionAt(${idx})">🔢 تغيير الأرقام</button>
             <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.toggleEdit(${idx})">${isEditing ? '🔼 إغلاق' : '✏️ تعديل'}</button>
             <button type="button" class="qb-act-btn" title="تكرار السؤال" onclick="window.ExamBuilder.duplicateQuestion(${idx})">📄 تكرار</button>
             <button type="button" class="qb-act-btn copy-word-btn" title="نسخ لـ Word" onclick="window.ExamBuilder.copyOneToWord(${idx})">📋</button>
@@ -2604,6 +3375,19 @@
     restoreArchivedExam: restoreArchivedExam,
     deleteArchivedExam: deleteArchivedExam,
     toggleArchivePanel: toggleArchivePanel,
+    toggleSelectQuestion: toggleSelectQuestion,
+    selectAllQuestions: selectAllQuestions,
+    openSubsetBuilder: openSubsetBuilder,
+    closeSubsetBuilder: closeSubsetBuilder,
+    setSubsetMode: setSubsetMode,
+    setSubsetCount: setSubsetCount,
+    toggleSubsetManual: toggleSubsetManual,
+    selectAllSubsetManual: selectAllSubsetManual,
+    fillSubsetManualRandom: fillSubsetManualRandom,
+    toggleSubsetArchiveFirst: toggleSubsetArchiveFirst,
+    applySubsetBuilder: applySubsetBuilder,
+    regenerateQuestionAt: regenerateQuestionAt,
+    regenerateQuestionsBulk: regenerateQuestionsBulk,
     syncFromCloud: syncFromCloud,
     saveDraft: saveDraft,
     updateQuestionMark: updateQuestionMark,

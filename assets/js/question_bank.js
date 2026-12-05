@@ -402,6 +402,9 @@
             <button class="nav-btn success-btn" type="button" onclick="window.QuestionBank.addSelectedToExam()">
               ➕ إضافة المحددة لمنشئ الاختبارات
             </button>
+            <button class="nav-btn" style="border-color:#059669;color:#047857;" type="button" onclick="window.QuestionBank.buildExamFromSelected()">
+              🎯 تكوين اختبار من المحدد (${dNum(selectedCount)})
+            </button>
           </div>
         </div>
 
@@ -754,6 +757,25 @@
     }
   }
 
+  function buildExamFromSelected() {
+    const selected = getSelectedQuestionObjects();
+    if (!selected.length) {
+      getUtils().showToast('يرجى تحديد الأسئلة أولاً لتكوين اختبار منها.', 'warning', isSecondaryBook());
+      return;
+    }
+    if (global.ExamBuilder) {
+      if (typeof global.ExamBuilder.setBook === 'function' && global.ExamBuilder.getCurrentBookId && global.ExamBuilder.getCurrentBookId() !== state.bookId) {
+        global.ExamBuilder.setBook(state.bookId);
+      }
+      if (global.Platform && typeof global.Platform.switchView === 'function') {
+        global.Platform.switchView('exam-builder');
+      }
+      if (typeof global.ExamBuilder.openSubsetBuilder === 'function') {
+        global.ExamBuilder.openSubsetBuilder(selected);
+      }
+    }
+  }
+
   global.QuestionBank = {
     render: render,
     setBook: setBook,
@@ -785,6 +807,7 @@
     copySingleToWord: copySingleToWord,
     copySelectedToWord: copySelectedToWord,
     toggleExamQuestion: toggleExamQuestion,
-    addSelectedToExam: addSelectedToExam
+    addSelectedToExam: addSelectedToExam,
+    buildExamFromSelected: buildExamFromSelected
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -637,8 +637,22 @@
         if (parsed.autoGen) state.autoGen = Object.assign({}, state.autoGen, parsed.autoGen);
         if (Array.isArray(parsed.questions)) {
           const bidIsSec = isSecondaryBook(bid);
+          const builtinQMap = {};
+          (Array.isArray(global.RAED_SAVED_EXAMS) ? global.RAED_SAVED_EXAMS : []).forEach(function (be) {
+            (be && Array.isArray(be.questions) ? be.questions : []).forEach(function (bq) {
+              if (bq && bq.id) builtinQMap[bq.id] = bq;
+            });
+          });
           state.questions = parsed.questions.filter(function (q) {
             return isSecondaryBook(inferQuestionBookId(q)) === bidIsSec;
+          }).map(function (q) {
+            // ترقية تلقائية لصيغة الكسور المحدثة في الأسئلة الجاهزة المحفوظة مسبقاً
+            const latest = q && q.id && builtinQMap[q.id];
+            if (latest && Array.isArray(q.options) && q.options.some(function (op) { return String(op || '').indexOf('÷') !== -1; }) &&
+                Array.isArray(latest.options) && latest.options.some(function (op) { return String(op || '').indexOf('/') !== -1; })) {
+              return JSON.parse(JSON.stringify(latest));
+            }
+            return q;
           });
         }
       }

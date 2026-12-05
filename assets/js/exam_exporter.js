@@ -809,10 +809,56 @@
       mathFontCfg: null
     }, opts || {});
     let textStr = String(text || '');
+    // استخراج الكسور الحقيقية (بسط على مقام) لتحويلها إلى كسور OMML رأسية أصلية في Word (.docx)
+    const ommlFracs = [];
+    const stashOmmlFrac = function (numStr, denStr, leadSign) {
+      const idx = ommlFracs.length;
+      ommlFracs.push({ num: String(numStr || '').trim(), den: String(denStr || '').trim(), sign: leadSign || '' });
+      return '___OMMLFRAC' + idx + '___';
+    };
+    const _extractBalancedTexFracs = function (texStr) {
+      let s = String(texStr || '');
+      let guard = 0;
+      while (/\\d?frac\s*\{/.test(s) && guard < 20) {
+        guard++;
+        const m = /(-)?\\d?frac\s*\{/.exec(s);
+        if (!m) break;
+        const startIdx = m.index;
+        const sign = m[1] || '';
+        let p = startIdx + m[0].length;
+        let depth = 1;
+        const numStart = p;
+        while (p < s.length && depth > 0) {
+          if (s[p] === '{') depth++;
+          else if (s[p] === '}') depth--;
+          p++;
+        }
+        if (depth !== 0) break;
+        const numRaw = s.slice(numStart, p - 1);
+        while (p < s.length && /\s/.test(s[p])) p++;
+        if (s[p] !== '{') break;
+        p++;
+        depth = 1;
+        const denStart = p;
+        while (p < s.length && depth > 0) {
+          if (s[p] === '{') depth++;
+          else if (s[p] === '}') depth--;
+          p++;
+        }
+        if (depth !== 0) break;
+        const denRaw = s.slice(denStart, p - 1);
+        const numClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(numRaw) : numRaw;
+        const denClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(denRaw) : denRaw;
+        const tok = stashOmmlFrac(numClean, denClean, sign);
+        s = s.slice(0, startIdx) + tok + s.slice(p);
+      }
+      return s;
+    };
     // Convert $...$ LaTeX blocks (3S calculus/logs/trig/conics) cleanly to Unicode math before DOCX XML run building
     if (utils && utils.latexToReadableUnicode && (textStr.indexOf('$') !== -1 || textStr.indexOf('\\(') !== -1 || textStr.indexOf('\\[') !== -1)) {
       const fmtWordTex = function (tex) {
-        const u = utils.latexToReadableUnicode(tex);
+        const preFrac = _extractBalancedTexFracs(tex);
+        const u = utils.latexToReadableUnicode(preFrac);
         return o.isSecondary
           ? ('<span class="sec-math ltr-math" dir="ltr">' + u + '</span>')
           : utils.toEasternDigits(u);
@@ -873,7 +919,10 @@
     }
     if (!o.isSecondary) {
       textStr = textStr.replace(/<span\s+class=["']ar-mixed["'][^>]*>\s*<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>\s*<span\s+class=["']ar-mixed-whole["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d, w) {
-        return String(n || '').replace(/<[^>]+>/g, '').trim() + '/' + String(d || '').replace(/<[^>]+>/g, '').trim() + '\u200F ' + String(w || '').replace(/<[^>]+>/g, '').trim();
+        return stashOmmlFrac(String(n || '').replace(/<[^>]+>/g, ''), String(d || '').replace(/<[^>]+>/g, ''), '') + '\u200F ' + String(w || '').replace(/<[^>]+>/g, '').trim();
+      });
+      textStr = textStr.replace(/(-)?<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, neg, n, d) {
+        return stashOmmlFrac(String(n || '').replace(/<[^>]+>/g, ''), String(d || '').replace(/<[^>]+>/g, ''), neg || '');
       });
       if (utils && utils.toEasternDigits) {
         const eastStr = utils.toEasternDigits(textStr);
@@ -881,17 +930,48 @@
           const before = str.slice(0, offset);
           if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
           if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
-          return n + '/' + d + '\u200F ' + whole;
+          return stashOmmlFrac(n, d, '') + '\u200F ' + whole;
+        });
+        textStr = textStr.replace(/(?<![٠-٩٫\/])(-)?([٠-٩]+(?:٫[٠-٩]+)?|□|[سصلنعت])\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, neg, n, d) {
+          if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+          return stashOmmlFrac(n, d, neg || '');
         });
       }
     }
 
+    function _buildOmmlFracXml(fracObj, fontXml, useBold, useItalic, runColor, sz) {
+      const normPart = function (val) {
+        const str = String(val || '').replace(/<[^>]+>/g, '');
+        return escXml(o.isSecondary
+          ? (utils && utils.toWesternDigits ? utils.toWesternDigits(str) : str)
+          : (utils && utils.toEasternDigits ? utils.toEasternDigits(str) : str));
+      };
+      const rPrInner =
+        '<w:rPr>' +
+        fontXml +
+        (useBold ? '<w:b/><w:bCs/>' : '') +
+        (useItalic ? '<w:i/><w:iCs/>' : '') +
+        '<w:color w:val="' + runColor + '"/>' +
+        '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
+        '</w:rPr>';
+      const makeMathRun = function (txt) {
+        return '<m:r><m:rPr><m:nor/></m:rPr>' + rPrInner + '<m:t xml:space="preserve">' + txt + '</m:t></m:r>';
+      };
+      const signRun = fracObj.sign ? makeMathRun('−') : '';
+      return (
+        '<m:oMath>' +
+        signRun +
+        '<m:f>' +
+        '<m:fPr><m:type m:val="bar"/></m:fPr>' +
+        '<m:num>' + makeMathRun(normPart(fracObj.num)) + '</m:num>' +
+        '<m:den>' + makeMathRun(normPart(fracObj.den)) + '</m:den>' +
+        '</m:f>' +
+        '</m:oMath>'
+      );
+    }
+
     function _buildSingleRunXml(t, vAlignMode, isLtr, isMathSpan) {
       const cleanText = String(t || '').replace(/<[^>]+>/g, '');
-      const digitsNorm = o.isSecondary
-        ? (utils && utils.toWesternDigits ? utils.toWesternDigits(cleanText) : cleanText)
-        : utils.toEasternDigits(cleanText);
-      const clean = escXml(digitsNorm);
       const isScript = (vAlignMode === 'sup' || vAlignMode === 'sub' || vAlignMode === true);
       const mCfg = o.mathFontCfg;
       const applyMathCfg = !!(mCfg && (mCfg.mathFontScope === 'all' || isMathSpan || o.ltr || isScript));
@@ -925,20 +1005,39 @@
       const vAlignXml = (vAlignMode === 'sup' || vAlignMode === true)
         ? '<w:vertAlign w:val="superscript"/>'
         : (vAlignMode === 'sub' ? '<w:vertAlign w:val="subscript"/>' : '');
-      return (
-        '<w:r>' +
-        '<w:rPr>' +
-        fontXml +
-        (useBold ? '<w:b/><w:bCs/>' : '') +
-        (useItalic ? '<w:i/><w:iCs/>' : '') +
-        '<w:color w:val="' + runColor + '"/>' +
-        '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
-        vAlignXml +
-        (useLtr ? '' : '<w:rtl/>') +
-        '</w:rPr>' +
-        '<w:t xml:space="preserve">' + clean + '</w:t>' +
-        '</w:r>'
-      );
+
+      const emitTextRun = function (seg) {
+        if (!seg) return '';
+        const digitsNorm = o.isSecondary
+          ? (utils && utils.toWesternDigits ? utils.toWesternDigits(seg) : seg)
+          : utils.toEasternDigits(seg);
+        return (
+          '<w:r>' +
+          '<w:rPr>' +
+          fontXml +
+          (useBold ? '<w:b/><w:bCs/>' : '') +
+          (useItalic ? '<w:i/><w:iCs/>' : '') +
+          '<w:color w:val="' + runColor + '"/>' +
+          '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
+          vAlignXml +
+          (useLtr ? '' : '<w:rtl/>') +
+          '</w:rPr>' +
+          '<w:t xml:space="preserve">' + escXml(digitsNorm) + '</w:t>' +
+          '</w:r>'
+        );
+      };
+
+      if (ommlFracs.length && cleanText.indexOf('___OMMLFRAC') !== -1) {
+        return cleanText.split(/(___OMMLFRAC\d+___)/).map(function (part) {
+          const fm = /^___OMMLFRAC(\d+)___$/.exec(part);
+          if (fm) {
+            const fObj = ommlFracs[parseInt(fm[1], 10)];
+            return fObj ? _buildOmmlFracXml(fObj, fontXml, useBold, useItalic, runColor, sz) : '';
+          }
+          return emitTextRun(part);
+        }).join('');
+      }
+      return emitTextRun(cleanText);
     }
 
     function _emitInlineScripts(segText, baseLtr, isMathSpan) {
@@ -1628,6 +1727,7 @@
     const documentXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+      'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" ' +
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +

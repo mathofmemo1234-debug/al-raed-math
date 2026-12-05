@@ -794,11 +794,15 @@
       // 1. كسور بأقواس مشرقية مثل (١ + ١) / (٢ + ٢) أو (٤٥÷١٥)/(٦٠÷١٥)
       seg = seg.replace(/\(([٠-٩□]+(?:\s*[+\-×÷]\s*[٠-٩□]+)+)\)\s*\/\s*\(([٠-٩□]+(?:\s*[+\-×÷]\s*[٠-٩□]+)+)\)/g,
         '<span class="ar-frac"><span class="ar-frac-num">$1</span><span class="ar-frac-den">$2</span></span>');
-      // 2. كسور مشرقية بسيطة مثل ١/٢ ، ٤/١٢ ، ٥٦٫٢٥ / ١٠٠ ، □/٢١
-      seg = seg.replace(/(?<![٠-٩٫\/])([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, n, d) {
+      // 2. كسور مشرقية بسيطة مثل ١/٢ ، -١/٤ ، ٤/١٢ ، ٥٦٫٢٥ / ١٠٠ ، □/٢١ ، س/٤
+      seg = seg.replace(/(?<![٠-٩٫\/])(-)?([٠-٩]+(?:٫[٠-٩]+)?|□|[سصلنعت])\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, neg, n, d) {
         // استثناء التواريخ الهجرية والميلادية (١٤٤٨ / ٢٠٢٦)
         if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
-        return '<span class="ar-frac"><span class="ar-frac-num">' + n + '</span><span class="ar-frac-den">' + d + '</span></span>';
+        const fracHtml = '<span class="ar-frac"><span class="ar-frac-num">' + n + '</span><span class="ar-frac-den">' + d + '</span></span>';
+        if (neg) {
+          return '<span class="ar-neg-frac" dir="rtl" style="display:inline-flex;align-items:center;gap:2px;vertical-align:middle;white-space:nowrap;"><span>-</span>' + fracHtml + '</span>';
+        }
+        return fracHtml;
       });
       return seg;
     }).join('');
@@ -1304,12 +1308,25 @@
     });
     s = s.split(/(<[^>]+>)/).map(function (seg) {
       if (!seg || seg.charAt(0) === '<' || seg.indexOf('/') === -1) return seg;
-      return seg.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
+      const makeStackedWordFrac = function (n, d, neg) {
+        const tbl =
+          '<span style="display:inline-table; vertical-align:middle; text-align:center; line-height:1.05; margin:0 2pt; border-collapse:collapse;">' +
+          '<span style="display:table-row;"><span style="display:table-cell; border-bottom:1.2pt solid #000; padding:0 3pt 1pt 3pt; font-weight:bold;">' + n + '</span></span>' +
+          '<span style="display:table-row;"><span style="display:table-cell; padding:1pt 3pt 0 3pt; font-weight:bold;">' + d + '</span></span>' +
+          '</span>';
+        return neg ? ('<span dir="rtl" style="white-space:nowrap;">-' + tbl + '</span>') : tbl;
+      };
+      seg = seg.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
         const before = str.slice(0, offset);
         if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
         if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
-        return '<span dir="rtl" style="direction:rtl; unicode-bidi:isolate; white-space:nowrap; font-weight:bold;">' + n + '/' + d + '\u200F ' + whole + '</span>';
+        return '<span dir="rtl" style="direction:rtl; unicode-bidi:isolate; white-space:nowrap; font-weight:bold;">' + makeStackedWordFrac(n, d, false) + '\u200F ' + whole + '</span>';
       });
+      seg = seg.replace(/(?<![٠-٩٫\/])(-)?([٠-٩]+(?:٫[٠-٩]+)?|□|[سصلنعت])\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, neg, n, d) {
+        if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+        return makeStackedWordFrac(n, d, !!neg);
+      });
+      return seg;
     }).join('');
     return restoreWordMats(s);
   }

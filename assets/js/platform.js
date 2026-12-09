@@ -24,7 +24,7 @@
     termFilter: 'all',
     searchQuery: '',
     quizScores: {}, // lessonId -> { answeredCount, correctCount, userAnswers: {} }
-    expandedNodes: new Set(['elementary', 'g6', 'g6-term1', 'g6-t1-c1', 'intermediate', 'g1m', 'g1m-term1', 'g1m-t1-c1', 'g3m', 'g3m-term1', 'secondary', 'g1s', 'g1s-term1', 'g2s', 'g2s-term1', 'g3s', 'g3s-term1'])
+    expandedNodes: new Set(['elementary', 'g6', 'g6-term1', 'g6-t1-c1', 'intermediate', 'g1m', 'g1m-term1', 'g1m-t1-c1', 'g2m', 'g2m-term1', 'g3m', 'g3m-term1', 'secondary', 'g1s', 'g1s-term1', 'g2s', 'g2s-term1', 'g3s', 'g3s-term1'])
   };
 
   function getCurrentScrollY() {
@@ -315,7 +315,7 @@
   }
 
   function isFullBookLesson(lesson) {
-    return !!(lesson && lesson.id && (lesson.id.startsWith('g6') || lesson.id.startsWith('g1m') || lesson.id.startsWith('g3m') || lesson.id.startsWith('g1s') || lesson.id.startsWith('g2s') || lesson.id.startsWith('g3s')));
+    return !!(lesson && lesson.id && (lesson.id.startsWith('g6') || lesson.id.startsWith('g1m') || lesson.id.startsWith('g2m') || lesson.id.startsWith('g3m') || lesson.id.startsWith('g1s') || lesson.id.startsWith('g2s') || lesson.id.startsWith('g3s')));
   }
 
   function isAssessmentLesson(lesson) {
@@ -383,6 +383,10 @@
     if (window.GRADE1M_BOOK_DATA && window.GRADE1M_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE1M_BOOK_DATA.lessons);
       syncBookIntoStageTree(window.GRADE1M_BOOK_DATA, 'intermediate', 'g1m');
+    }
+    if (window.GRADE2M_BOOK_DATA && window.GRADE2M_BOOK_DATA.lessons) {
+      Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE2M_BOOK_DATA.lessons);
+      syncBookIntoStageTree(window.GRADE2M_BOOK_DATA, 'intermediate', 'g2m');
     }
     if (window.GRADE3M_BOOK_DATA && window.GRADE3M_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE3M_BOOK_DATA.lessons);
@@ -1182,7 +1186,7 @@
   function buildLessonQuestionPayload(lesson, type, idx) {
     const utils = window.ArabicUtils;
     if (!lesson) return null;
-    const inferredGradeId = lesson.gradeId || (lesson.id && lesson.id.startsWith('g3s') ? 'g3s' : (lesson.id && lesson.id.startsWith('g2s') ? 'g2s' : (lesson.id && lesson.id.startsWith('g1s') ? 'g1s' : (lesson.id && lesson.id.startsWith('g3m') ? 'g3m' : (lesson.id && lesson.id.startsWith('g1m') ? 'g1m' : 'g6')))));
+    const inferredGradeId = lesson.gradeId || (lesson.id && lesson.id.startsWith('g3s') ? 'g3s' : (lesson.id && lesson.id.startsWith('g2s') ? 'g2s' : (lesson.id && lesson.id.startsWith('g1s') ? 'g1s' : (lesson.id && lesson.id.startsWith('g3m') ? 'g3m' : (lesson.id && lesson.id.startsWith('g2m') ? 'g2m' : (lesson.id && lesson.id.startsWith('g1m') ? 'g1m' : 'g6'))))));
     if (type === 'mcq') {
       const m = lesson.quiz.mcq[idx];
       if (!m) return null;

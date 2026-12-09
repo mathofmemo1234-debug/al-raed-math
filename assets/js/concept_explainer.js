@@ -1592,7 +1592,7 @@
     if (global.CURRICULUM_DATA && global.CURRICULUM_DATA.lessons && global.CURRICULUM_DATA.lessons[lessonId]) {
       return global.CURRICULUM_DATA.lessons[lessonId];
     }
-    const books = [global.GRADE3S_BOOK_DATA, global.GRADE2S_BOOK_DATA, global.GRADE1S_BOOK_DATA, global.GRADE3M_BOOK_DATA, global.GRADE1M_BOOK_DATA, global.GRADE6_BOOK_DATA];
+    const books = [global.GRADE3S_BOOK_DATA, global.GRADE2S_BOOK_DATA, global.GRADE1S_BOOK_DATA, global.GRADE3M_BOOK_DATA, global.GRADE2M_BOOK_DATA, global.GRADE1M_BOOK_DATA, global.GRADE6_BOOK_DATA];
     for (let i = 0; i < books.length; i++) {
       if (books[i] && books[i].lessons && books[i].lessons[lessonId]) {
         return books[i].lessons[lessonId];

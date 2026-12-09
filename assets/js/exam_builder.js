@@ -92,6 +92,18 @@
       periodChapters: ['g3m-t1-c1', 'g3m-t1-c2'],
       finalChapters: ['g3m-t1-c1', 'g3m-t1-c2', 'g3m-t1-c3', 'g3m-t1-c4', 'g3m-t1-c5']
     },
+    g2m: {
+      id: 'g2m',
+      label: 'الثاني المتوسط (٢ م)',
+      heroTitle: '📝 منشئ الاختبارات التفاعلي (اختبار فترة / اختبار نهائي) — الصف الثاني المتوسط',
+      autogenTitle: '⚡ التوليد المتوازن التلقائي من فصول كتاب «٢ م»',
+      grade: 'الثاني المتوسط',
+      stage: 'المرحلة المتوسطة',
+      periodTitle: 'اختبار الفترة الأولى — رياضيات الثاني المتوسط',
+      finalTitle: 'الاختبار النهائي للفصل الدراسي الأول — رياضيات الثاني المتوسط',
+      periodChapters: ['g2m-t1-c1', 'g2m-t1-c2'],
+      finalChapters: ['g2m-t1-c1', 'g2m-t1-c2', 'g2m-t1-c3', 'g2m-t1-c4', 'g2m-t1-c5']
+    },
     g1m: {
       id: 'g1m',
       label: 'الأول المتوسط (١ م)',
@@ -308,12 +320,13 @@
           if (savedBook === 'g2s' && global.GRADE2S_BOOK_DATA) return 'g2s';
           if (savedBook === 'g1s' && global.GRADE1S_BOOK_DATA) return 'g1s';
           if (savedBook === 'g3m' && global.GRADE3M_BOOK_DATA) return 'g3m';
+          if (savedBook === 'g2m' && global.GRADE2M_BOOK_DATA) return 'g2m';
           if (savedBook === 'g1m' && global.GRADE1M_BOOK_DATA) return 'g1m';
           if (savedBook === 'g6' && global.GRADE6_BOOK_DATA) return 'g6';
         }
       }
     } catch (e) { /* ignore */ }
-    return global.GRADE3S_BOOK_DATA ? 'g3s' : (global.GRADE2S_BOOK_DATA ? 'g2s' : (global.GRADE1S_BOOK_DATA ? 'g1s' : (global.GRADE3M_BOOK_DATA ? 'g3m' : (global.GRADE1M_BOOK_DATA ? 'g1m' : 'g6'))));
+    return global.GRADE3S_BOOK_DATA ? 'g3s' : (global.GRADE2S_BOOK_DATA ? 'g2s' : (global.GRADE1S_BOOK_DATA ? 'g1s' : (global.GRADE3M_BOOK_DATA ? 'g3m' : (global.GRADE2M_BOOK_DATA ? 'g2m' : (global.GRADE1M_BOOK_DATA ? 'g1m' : 'g6')))));
   })();
 
   const state = {
@@ -374,12 +387,14 @@
     if (bid === 'g2s' && global.GRADE2S_BOOK_DATA) return global.GRADE2S_BOOK_DATA;
     if (bid === 'g1s' && global.GRADE1S_BOOK_DATA) return global.GRADE1S_BOOK_DATA;
     if (bid === 'g3m' && global.GRADE3M_BOOK_DATA) return global.GRADE3M_BOOK_DATA;
+    if (bid === 'g2m' && global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (bid === 'g1m' && global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
     if (bid === 'g6' && global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     if (global.GRADE3S_BOOK_DATA) return global.GRADE3S_BOOK_DATA;
     if (global.GRADE2S_BOOK_DATA) return global.GRADE2S_BOOK_DATA;
     if (global.GRADE1S_BOOK_DATA) return global.GRADE1S_BOOK_DATA;
     if (global.GRADE3M_BOOK_DATA) return global.GRADE3M_BOOK_DATA;
+    if (global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
     if (global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     return { chapters: [], flatQuestionBank: [] };
@@ -398,6 +413,9 @@
     }
     if (q.gradeId === 'g3m' || (q.lessonId && q.lessonId.indexOf('g3m') === 0) || (q.chapterId && q.chapterId.indexOf('g3m') === 0)) {
       return 'g3m';
+    }
+    if (q.gradeId === 'g2m' || (q.lessonId && q.lessonId.indexOf('g2m') === 0) || (q.chapterId && q.chapterId.indexOf('g2m') === 0)) {
+      return 'g2m';
     }
     if (q.gradeId === 'g1m' || (q.lessonId && q.lessonId.indexOf('g1m') === 0) || (q.chapterId && q.chapterId.indexOf('g1m') === 0)) {
       return 'g1m';
@@ -2664,7 +2682,7 @@
         <div class="eb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار الصف الدراسي للاختبار">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g1m', 'g6'].map(function (bid) {
+              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6'].map(function (bid) {
                 const cfg = BOOK_PRESETS[bid];
                 const hasData = bid === 'g3s'
                   ? !!global.GRADE3S_BOOK_DATA
@@ -2672,7 +2690,9 @@
                   ? !!global.GRADE2S_BOOK_DATA
                   : (bid === 'g1s'
                   ? !!global.GRADE1S_BOOK_DATA
-                  : (bid === 'g3m' ? !!global.GRADE3M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA))));
+                  : (bid === 'g3m'
+                  ? !!global.GRADE3M_BOOK_DATA
+                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))));
                 if (!hasData) return '';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
                   '" onclick="window.ExamBuilder.setBook(\'' + bid + '\')">📘 ' + utils.escapeHtml(cfg.label) + '</button>';

@@ -301,7 +301,8 @@
       : (lid.startsWith('g2s') || gid === 'g2s' ? 'الصف الثاني الثانوي'
       : (isSec ? 'الصف الأول الثانوي'
       : (lid.startsWith('g3m') || gid === 'g3m' ? 'الصف الثالث المتوسط'
-      : (lid.startsWith('g1m') || gid === 'g1m' ? 'الصف الأول المتوسط' : 'الصف السادس الابتدائي'))));
+      : (lid.startsWith('g2m') || gid === 'g2m' ? 'الصف الثاني المتوسط'
+      : (lid.startsWith('g1m') || gid === 'g1m' ? 'الصف الأول المتوسط' : 'الصف السادس الابتدائي')))));
     const defaultStage = isSec ? 'المرحلة الثانوية'
       : ((lid.startsWith('g1m') || lid.startsWith('g2m') || lid.startsWith('g3m') || gid === 'g1m' || gid === 'g2m' || gid === 'g3m') ? 'المرحلة المتوسطة' : 'المرحلة الابتدائية');
     const n = function (v) { return dNum(v, mode); };

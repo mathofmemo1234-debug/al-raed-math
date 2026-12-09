@@ -856,6 +856,469 @@ window.CURRICULUM_DATA = {
           ]
         },
         {
+          "id": "g2m",
+          "name": "الصف الثاني المتوسط",
+          "badge": "مكتمل بالكامل (٥ فصول • ٣٧ درساً + ١٠ اختبارات)",
+          "terms": [
+            {
+              "id": "term1",
+              "name": "الفصل الدراسي الأول",
+              "chapters": [
+                {
+                  "id": "g2m-t1-c1",
+                  "number": "الفصل ١",
+                  "title": "الجبر: الأعداد النسبية",
+                  "pages": "ص ١٢ – ٥٩",
+                  "lessons_count": 11,
+                  "status": "completed",
+                  "badge": "مكتمل بالكامل (ص ١٢ – ٥٩)",
+                  "lessons": [
+                    {
+                      "id": "g2m-t1-c1-l1",
+                      "number": "١-١",
+                      "title": "الأعداد النسبية",
+                      "pages": "ص ١٢-١٧",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l2",
+                      "number": "١-٢",
+                      "title": "مقارنة الأعداد النسبية وترتيبها",
+                      "pages": "ص ١٨-٢٢",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l3",
+                      "number": "١-٣",
+                      "title": "ضرب الأعداد النسبية",
+                      "pages": "ص ٢٣-٢٨",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l4",
+                      "number": "١-٤",
+                      "title": "قسمة الأعداد النسبية",
+                      "pages": "ص ٢٩-٣٤",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-mid",
+                      "number": "منتصف ١",
+                      "title": "اختبار منتصف الفصل ١: الأعداد النسبية",
+                      "pages": "ص ٣٥",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2m-t1-c1-l5",
+                      "number": "١-٥",
+                      "title": "جمع الأعداد النسبية ذات المقامات المتشابهة وطرحها",
+                      "pages": "ص ٣٦-٤٠",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l6",
+                      "number": "١-٦",
+                      "title": "جمع الأعداد النسبية ذات المقامات المختلفة وطرحها",
+                      "pages": "ص ٤١-٤٥",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l7",
+                      "number": "١-٧",
+                      "title": "استراتيجية حل المسألة: البحث عن نمط",
+                      "pages": "ص ٤٦-٤٧",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l8",
+                      "number": "١-٨",
+                      "title": "القوى والأسس",
+                      "pages": "ص ٤٨-٥٢",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-l9",
+                      "number": "١-٩",
+                      "title": "الصيغة العلمية",
+                      "pages": "ص ٥٣-٥٦",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c1-test",
+                      "number": "اختبار ١",
+                      "title": "اختبار الفصل ١: الأعداد النسبية",
+                      "pages": "ص ٥٧",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
+                  ]
+                },
+                {
+                  "id": "g2m-t1-c2",
+                  "number": "الفصل ٢",
+                  "title": "الأعداد الحقيقية ونظرية فيثاغورس",
+                  "pages": "ص ٦٢ – ١٠١",
+                  "lessons_count": 9,
+                  "status": "completed",
+                  "badge": "مكتمل بالكامل (ص ٦٢ – ١٠١)",
+                  "lessons": [
+                    {
+                      "id": "g2m-t1-c2-l1",
+                      "number": "٢-١",
+                      "title": "الجذور التربيعية",
+                      "pages": "ص ٦٢-٦٥",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-l2",
+                      "number": "٢-٢",
+                      "title": "تقدير الجذور التربيعية",
+                      "pages": "ص ٦٦-٦٩",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-l3",
+                      "number": "٢-٣",
+                      "title": "استراتيجية حل المسألة: استعمال أشكال فن",
+                      "pages": "ص ٧٠-٧١",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-l4",
+                      "number": "٢-٤",
+                      "title": "الأعداد الحقيقية",
+                      "pages": "ص ٧٢-٧٦",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-mid",
+                      "number": "منتصف ٢",
+                      "title": "اختبار منتصف الفصل ٢: الأعداد الحقيقية ونظرية فيثاغورس",
+                      "pages": "ص ٧٧",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2m-t1-c2-l5",
+                      "number": "٢-٥",
+                      "title": "نظرية فيثاغورس",
+                      "pages": "ص ٧٩-٨٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-l6",
+                      "number": "٢-٦",
+                      "title": "تطبيقات على نظرية فيثاغورس",
+                      "pages": "ص ٨٤-٨٨",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-l7",
+                      "number": "٢-٧",
+                      "title": "هندسة: الأبعاد في المستوى الإحداثي",
+                      "pages": "ص ٩٠-٩٨",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c2-test",
+                      "number": "اختبار ٢",
+                      "title": "اختبار الفصل ٢: الأعداد الحقيقية ونظرية فيثاغورس",
+                      "pages": "ص ٩٩",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
+                  ]
+                },
+                {
+                  "id": "g2m-t1-c3",
+                  "number": "الفصل ٣",
+                  "title": "التناسب والتشابه",
+                  "pages": "ص ١٠٤ – ١٤٧",
+                  "lessons_count": 10,
+                  "status": "completed",
+                  "badge": "مكتمل بالكامل (ص ١٠٤ – ١٤٧)",
+                  "lessons": [
+                    {
+                      "id": "g2m-t1-c3-l1",
+                      "number": "٣-١",
+                      "title": "العلاقات المتناسبة وغير المتناسبة",
+                      "pages": "ص ١٠٤-١٠٧",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-l2",
+                      "number": "٣-٢",
+                      "title": "معدل التغيّر",
+                      "pages": "ص ١٠٨-١١٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-l3",
+                      "number": "٣-٣",
+                      "title": "المعدل الثابت للتغيّر",
+                      "pages": "ص ١١٤-١١٩",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-l4",
+                      "number": "٣-٤",
+                      "title": "حل التناسب",
+                      "pages": "ص ١٢٠-١٢٤",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-mid",
+                      "number": "منتصف ٣",
+                      "title": "اختبار منتصف الفصل ٣: التناسب والتشابه",
+                      "pages": "ص ١٢٥",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2m-t1-c3-l5",
+                      "number": "٣-٥",
+                      "title": "استراتيجية حل المسألة: الرسم",
+                      "pages": "ص ١٢٦-١٢٧",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-l6",
+                      "number": "٣-٦",
+                      "title": "تشابه المضلعات",
+                      "pages": "ص ١٢٨-١٣٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-l7",
+                      "number": "٣-٧",
+                      "title": "التكبير والتصغير",
+                      "pages": "ص ١٣٤-١٣٩",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-l8",
+                      "number": "٣-٨",
+                      "title": "القياس غير المباشر",
+                      "pages": "ص ١٤١-١٤٤",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c3-test",
+                      "number": "اختبار ٣",
+                      "title": "اختبار الفصل ٣: التناسب والتشابه",
+                      "pages": "ص ١٤٥",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
+                  ]
+                },
+                {
+                  "id": "g2m-t1-c4",
+                  "number": "الفصل ٤",
+                  "title": "النسبة المئوية",
+                  "pages": "ص ١٥٠ – ١٧٥",
+                  "lessons_count": 7,
+                  "status": "completed",
+                  "badge": "مكتمل بالكامل (ص ١٥٠ – ١٧٥)",
+                  "lessons": [
+                    {
+                      "id": "g2m-t1-c4-l1",
+                      "number": "٤-١",
+                      "title": "إيجاد النسب المئوية ذهنياً",
+                      "pages": "ص ١٥٠-١٥٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c4-l2",
+                      "number": "٤-٢",
+                      "title": "النسبة المئوية والتقدير",
+                      "pages": "ص ١٥٤-١٥٨",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c4-l3",
+                      "number": "٤-٣",
+                      "title": "استراتيجية حل المسألة: التحقق من معقولية الإجابة",
+                      "pages": "ص ١٥٩-١٦٠",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c4-mid",
+                      "number": "منتصف ٤",
+                      "title": "اختبار منتصف الفصل ٤: النسبة المئوية",
+                      "pages": "ص ١٦١",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2m-t1-c4-l4",
+                      "number": "٤-٤",
+                      "title": "الجبر: المعادلة المئوية",
+                      "pages": "ص ١٦٢-١٦٦",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c4-l5",
+                      "number": "٤-٥",
+                      "title": "التغير المئوي",
+                      "pages": "ص ١٦٧-١٧٢",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c4-test",
+                      "number": "اختبار ٤",
+                      "title": "اختبار الفصل ٤: النسبة المئوية",
+                      "pages": "ص ١٧٣",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
+                  ]
+                },
+                {
+                  "id": "g2m-t1-c5",
+                  "number": "الفصل ٥",
+                  "title": "الهندسة والاستدلال المكاني",
+                  "pages": "ص ١٧٨ – ٢٢٣",
+                  "lessons_count": 10,
+                  "status": "completed",
+                  "badge": "مكتمل بالكامل (ص ١٧٨ – ٢٢٣)",
+                  "lessons": [
+                    {
+                      "id": "g2m-t1-c5-l1",
+                      "number": "٥-١",
+                      "title": "علاقات الزوايا والمستقيمات",
+                      "pages": "ص ١٧٨-١٨٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-l2",
+                      "number": "٥-٢",
+                      "title": "استراتيجية حل المسألة: التبرير المنطقي",
+                      "pages": "ص ١٨٦-١٨٧",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-l3",
+                      "number": "٥-٣",
+                      "title": "المضلعات والزوايا",
+                      "pages": "ص ١٨٨-١٩١",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-l4",
+                      "number": "٥-٤",
+                      "title": "تطابق المضلعات",
+                      "pages": "ص ١٩٢-١٩٥",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-mid",
+                      "number": "منتصف ٥",
+                      "title": "اختبار منتصف الفصل ٥: الهندسة والاستدلال المكاني",
+                      "pages": "ص ١٩٨",
+                      "status": "completed",
+                      "lessonType": "mid-chapter-test",
+                      "isAssessment": true
+                    },
+                    {
+                      "id": "g2m-t1-c5-l5",
+                      "number": "٥-٥",
+                      "title": "التماثل",
+                      "pages": "ص ١٩٩-٢٠٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-l6",
+                      "number": "٥-٦",
+                      "title": "الانعكاس",
+                      "pages": "ص ٢٠٤-٢٠٨",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-l7",
+                      "number": "٥-٧",
+                      "title": "الانسحاب",
+                      "pages": "ص ٢٠٩-٢١٣",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-l8",
+                      "number": "٥-٨",
+                      "title": "الدوران",
+                      "pages": "ص ٢١٤-٢٢٠",
+                      "status": "completed"
+                    },
+                    {
+                      "id": "g2m-t1-c5-test",
+                      "number": "اختبار ٥",
+                      "title": "اختبار الفصل ٥: الهندسة والاستدلال المكاني",
+                      "pages": "ص ٢٢١",
+                      "status": "completed",
+                      "lessonType": "chapter-test",
+                      "isAssessment": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "term2",
+              "name": "الفصل الدراسي الثاني",
+              "chapters": [
+                {
+                  "id": "g2m-t2-c6",
+                  "number": "الفصل ٦",
+                  "title": "القياس: المساحة والحجم",
+                  "status": "roadmap",
+                  "term_id": "term2",
+                  "term": "الفصل الدراسي الثاني"
+                },
+                {
+                  "id": "g2m-t2-c7",
+                  "number": "الفصل ٧",
+                  "title": "الجبر: المعادلات والمتباينات",
+                  "status": "roadmap",
+                  "term_id": "term2",
+                  "term": "الفصل الدراسي الثاني"
+                },
+                {
+                  "id": "g2m-t2-c8",
+                  "number": "الفصل ٨",
+                  "title": "الجبر: الدوال الخطية",
+                  "status": "roadmap",
+                  "term_id": "term2",
+                  "term": "الفصل الدراسي الثاني"
+                },
+                {
+                  "id": "g2m-t2-c9",
+                  "number": "الفصل ٩",
+                  "title": "الإحصاء",
+                  "status": "roadmap",
+                  "term_id": "term2",
+                  "term": "الفصل الدراسي الثاني"
+                },
+                {
+                  "id": "g2m-t2-c10",
+                  "number": "الفصل ١٠",
+                  "title": "الاحتمالات",
+                  "status": "roadmap",
+                  "term_id": "term2",
+                  "term": "الفصل الدراسي الثاني"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "id": "g3m",
           "name": "الصف الثالث المتوسط",
           "badge": "مكتمل بالكامل (٥ فصول • ٢٥ درساً + ١٠ اختبارات)",

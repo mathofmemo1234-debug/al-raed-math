@@ -52,6 +52,12 @@
       label: 'السادس الابتدائي (٦ ب)',
       heading: '🏦 بنك أسئلة الصف السادس الابتدائي (الفصل الدراسي الأول)',
       subtitle: 'مستخرج ومنقح بالكامل من كتاب الرياضيات «٦ ب» • ٥ فصول • ٣٥ درساً + ١٠ اختبارات فصول ومنتصفات فصول • ٨١٠ أسئلة • أرقام عربية مشرقية ١٠٠٪ وجاهز للنسخ المباشر إلى Word'
+    },
+    g6_nafis: {
+      id: 'g6_nafis',
+      label: '🏆 نافس — سادس (٦ ب)',
+      heading: '🏆 بنك أسئلة حقيبة واختبارات نافس الوطنية — الصف السادس الابتدائي',
+      subtitle: 'قسم منفصل بالكامل لحقيبة نافس الوطنية • ٦ مجالات • ٢٦ درساً للنواتج التعليمية + ٤ نماذج محاكاة شاملة • ٤٠٦ أسئلة (٢٧٦ اختيار من متعدد + ٧٨ صواب وخطأ + ٥٢ مقالي) • ٦٨ شكلاً وصورة تعليمية • أرقام عربية مشرقية ١٠٠٪ وكسور رأسية مكدسة'
     }
   };
 
@@ -135,6 +141,7 @@
     if (id === 'g3m' && global.GRADE3M_BOOK_DATA) return global.GRADE3M_BOOK_DATA;
     if (id === 'g2m' && global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (id === 'g1m' && global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
+    if (id === 'g6_nafis' && global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     if (id === 'g6' && global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     if (global.GRADE3S_BOOK_DATA) return global.GRADE3S_BOOK_DATA;
     if (global.GRADE2S_BOOK_DATA) return global.GRADE2S_BOOK_DATA;
@@ -143,6 +150,7 @@
     if (global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
     if (global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
+    if (global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     return { bookMeta: {}, chapters: [], lessons: {}, flatQuestionBank: [] };
   }
 
@@ -247,7 +255,7 @@
         <div class="qb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار المرحلة الدراسية">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6'].map(function (bid) {
+              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis'].map(function (bid) {
                 const cfg = BOOKS_CONFIG[bid];
                 const hasData = bid === 'g3s'
                   ? !!global.GRADE3S_BOOK_DATA
@@ -257,10 +265,11 @@
                   ? !!global.GRADE1S_BOOK_DATA
                   : (bid === 'g3m'
                   ? !!global.GRADE3M_BOOK_DATA
-                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))));
+                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : !!global.GRADE6_BOOK_DATA))))));
                 if (!hasData) return '';
+                const btnPrefix = bid === 'g6_nafis' ? '' : '📘 ';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
-                  '" onclick="window.QuestionBank.setBook(\'' + bid + '\')">📘 ' + utils.escapeHtml(cfg.label) + '</button>';
+                  '" onclick="window.QuestionBank.setBook(\'' + bid + '\')">' + btnPrefix + utils.escapeHtml(cfg.label) + '</button>';
               }).join('')}
             </div>
             <h2>${utils.escapeHtml(bookInfo.heading)}</h2>

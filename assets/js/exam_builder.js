@@ -127,6 +127,18 @@
       finalTitle: 'الاختبار النهائي للفصل الدراسي الأول — مادة الرياضيات',
       periodChapters: ['g6-t1-c1', 'g6-t1-c2'],
       finalChapters: ['g6-t1-c1', 'g6-t1-c2', 'g6-t1-c3', 'g6-t1-c4', 'g6-t1-c5']
+    },
+    g6_nafis: {
+      id: 'g6_nafis',
+      label: '🏆 نافس — سادس (٦ ب)',
+      heroTitle: '🏆 منشئ اختبارات نافس الوطنية التفاعلي — الصف السادس الابتدائي',
+      autogenTitle: '⚡ التوليد المتوازن التلقائي من مجالات ونماذج «نافس — ٦ ب»',
+      grade: 'السادس الابتدائي — نافس',
+      stage: 'المرحلة الابتدائية',
+      periodTitle: 'اختبار تدريبي (نافس) — رياضيات الصف السادس الابتدائي',
+      finalTitle: 'الاختبار المحاكي الشامل (نافس) — رياضيات الصف السادس الابتدائي',
+      periodChapters: ['g6-nafis-c1', 'g6-nafis-c2', 'g6-nafis-c3', 'g6-nafis-c4'],
+      finalChapters: ['g6-nafis-c1', 'g6-nafis-c2', 'g6-nafis-c3', 'g6-nafis-c4', 'g6-nafis-c5', 'g6-nafis-c6']
     }
   };
 
@@ -322,6 +334,7 @@
           if (savedBook === 'g3m' && global.GRADE3M_BOOK_DATA) return 'g3m';
           if (savedBook === 'g2m' && global.GRADE2M_BOOK_DATA) return 'g2m';
           if (savedBook === 'g1m' && global.GRADE1M_BOOK_DATA) return 'g1m';
+          if (savedBook === 'g6_nafis' && global.GRADE6_NAFIS_DATA) return 'g6_nafis';
           if (savedBook === 'g6' && global.GRADE6_BOOK_DATA) return 'g6';
         }
       }
@@ -389,6 +402,7 @@
     if (bid === 'g3m' && global.GRADE3M_BOOK_DATA) return global.GRADE3M_BOOK_DATA;
     if (bid === 'g2m' && global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (bid === 'g1m' && global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
+    if (bid === 'g6_nafis' && global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     if (bid === 'g6' && global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     if (global.GRADE3S_BOOK_DATA) return global.GRADE3S_BOOK_DATA;
     if (global.GRADE2S_BOOK_DATA) return global.GRADE2S_BOOK_DATA;
@@ -397,6 +411,7 @@
     if (global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
     if (global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
+    if (global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     return { chapters: [], flatQuestionBank: [] };
   }
 
@@ -419,6 +434,9 @@
     }
     if (q.gradeId === 'g1m' || (q.lessonId && q.lessonId.indexOf('g1m') === 0) || (q.chapterId && q.chapterId.indexOf('g1m') === 0)) {
       return 'g1m';
+    }
+    if (q.gradeId === 'g6_nafis' || (q.lessonId && q.lessonId.indexOf('g6-nafis') === 0) || (q.chapterId && q.chapterId.indexOf('g6-nafis') === 0)) {
+      return 'g6_nafis';
     }
     if (q.gradeId === 'g6' || (q.lessonId && q.lessonId.indexOf('g6') === 0) || (q.chapterId && q.chapterId.indexOf('g6') === 0)) {
       return 'g6';
@@ -2682,7 +2700,7 @@
         <div class="eb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار الصف الدراسي للاختبار">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6'].map(function (bid) {
+              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis'].map(function (bid) {
                 const cfg = BOOK_PRESETS[bid];
                 const hasData = bid === 'g3s'
                   ? !!global.GRADE3S_BOOK_DATA
@@ -2692,10 +2710,11 @@
                   ? !!global.GRADE1S_BOOK_DATA
                   : (bid === 'g3m'
                   ? !!global.GRADE3M_BOOK_DATA
-                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))));
+                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : !!global.GRADE6_BOOK_DATA))))));
                 if (!hasData) return '';
+                const btnPrefix = bid === 'g6_nafis' ? '' : '📘 ';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
-                  '" onclick="window.ExamBuilder.setBook(\'' + bid + '\')">📘 ' + utils.escapeHtml(cfg.label) + '</button>';
+                  '" onclick="window.ExamBuilder.setBook(\'' + bid + '\')">' + btnPrefix + utils.escapeHtml(cfg.label) + '</button>';
               }).join('')}
             </div>
             <h2>${utils.escapeHtml(preset.heroTitle)}</h2>

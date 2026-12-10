@@ -24,7 +24,7 @@
     termFilter: 'all',
     searchQuery: '',
     quizScores: {}, // lessonId -> { answeredCount, correctCount, userAnswers: {} }
-    expandedNodes: new Set(['elementary', 'g6', 'g6-term1', 'g6-t1-c1', 'intermediate', 'g1m', 'g1m-term1', 'g1m-t1-c1', 'g2m', 'g2m-term1', 'g3m', 'g3m-term1', 'secondary', 'g1s', 'g1s-term1', 'g2s', 'g2s-term1', 'g3s', 'g3s-term1'])
+    expandedNodes: new Set(['elementary', 'g6', 'g6-term1', 'g6-nafis', 'g6-t1-c1', 'intermediate', 'g1m', 'g1m-term1', 'g1m-t1-c1', 'g2m', 'g2m-term1', 'g3m', 'g3m-term1', 'secondary', 'g1s', 'g1s-term1', 'g2s', 'g2s-term1', 'g3s', 'g3s-term1'])
   };
 
   function getCurrentScrollY() {
@@ -159,7 +159,7 @@
       if (saved.activeLessonTab && VALID_TABS.has(saved.activeLessonTab)) {
         state.activeLessonTab = saved.activeLessonTab;
       }
-      if (saved.termFilter && (saved.termFilter === 'all' || saved.termFilter === 'term1' || saved.termFilter === 'term2')) {
+      if (saved.termFilter && (saved.termFilter === 'all' || saved.termFilter === 'term1' || saved.termFilter === 'term2' || saved.termFilter === 'nafis')) {
         state.termFilter = saved.termFilter;
       }
       if (Array.isArray(saved.expandedNodes) && saved.expandedNodes.length) {
@@ -320,13 +320,13 @@
 
   function isAssessmentLesson(lesson) {
     if (!lesson) return false;
-    return !!(lesson.isAssessment || lesson.lessonType === 'mid-chapter-test' || lesson.lessonType === 'chapter-test' || /-(mid|test)$/.test(String(lesson.id || '')));
+    return !!(lesson.isAssessment || lesson.lessonType === 'mid-chapter-test' || lesson.lessonType === 'chapter-test' || lesson.lessonType === 'nafis-mock-test' || /-(mid|test)$/.test(String(lesson.id || '')));
   }
 
   function getAssessmentIcon(lesson) {
     if (!lesson) return '';
     if (lesson.lessonType === 'mid-chapter-test' || /-mid$/.test(String(lesson.id || ''))) return '📝';
-    if (lesson.lessonType === 'chapter-test' || /-test$/.test(String(lesson.id || ''))) return '🏆';
+    if (lesson.lessonType === 'chapter-test' || lesson.lessonType === 'nafis-mock-test' || /-test$/.test(String(lesson.id || ''))) return '🏆';
     return '';
   }
 
@@ -340,16 +340,21 @@
     return `الدرس ${fmtStageDigits(lesson.number, sec)}: ${fmtStageDigits(lesson.title || '', sec)}`;
   }
 
-  function syncBookIntoStageTree(bookData, stageId, gradeId) {
+  function syncBookIntoStageTree(bookData, stageId, gradeId, termId) {
     if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.stages || !bookData || !bookData.chapters) return;
+    const targetTermId = termId || 'term1';
     const stage = window.CURRICULUM_DATA.stages.find(s => s.id === stageId);
     if (!stage || !stage.grades) return;
     const grade = stage.grades.find(g => g.id === gradeId);
     if (!grade || !grade.terms) return;
-    if (bookData.bookMeta && bookData.bookMeta.badge) {
+    if (targetTermId === 'term1' && bookData.bookMeta && bookData.bookMeta.badge) {
       grade.badge = bookData.bookMeta.badge;
     }
-    const t1 = grade.terms.find(t => t.id === 'term1');
+    let t1 = grade.terms.find(t => t.id === targetTermId);
+    if (!t1 && targetTermId === 'nafis') {
+      t1 = { id: 'nafis', name: '🏆 حقيبة واختبارات نافس الوطنية (منفصلة)', chapters: [] };
+      grade.terms.push(t1);
+    }
     if (!t1) return;
     t1.chapters = bookData.chapters.map(ch => ({
       id: ch.id,
@@ -378,7 +383,16 @@
     if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.lessons) return;
     if (window.GRADE6_BOOK_DATA && window.GRADE6_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE6_BOOK_DATA.lessons);
-      syncBookIntoStageTree(window.GRADE6_BOOK_DATA, 'elementary', 'g6');
+      syncBookIntoStageTree(window.GRADE6_BOOK_DATA, 'elementary', 'g6', 'term1');
+    }
+    if (window.GRADE6_NAFIS_DATA && window.GRADE6_NAFIS_DATA.lessons) {
+      Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE6_NAFIS_DATA.lessons);
+      syncBookIntoStageTree(window.GRADE6_NAFIS_DATA, 'elementary', 'g6', 'nafis');
+      const elStage = window.CURRICULUM_DATA.stages && window.CURRICULUM_DATA.stages.find(s => s.id === 'elementary');
+      const g6Grade = elStage && elStage.grades && elStage.grades.find(g => g.id === 'g6');
+      if (g6Grade) {
+        g6Grade.badge = 'مكتمل ١٠٠٪ (٥ فصول + 🏆 حقيبة نافس الوطنية)';
+      }
     }
     if (window.GRADE1M_BOOK_DATA && window.GRADE1M_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE1M_BOOK_DATA.lessons);
@@ -1001,7 +1015,7 @@
                 const lessonNum = lesson.number || (fullLesson && fullLesson.number) || '';
                 const mergedLesson = fullLesson || lesson;
                 const isAssess = isAssessmentLesson(mergedLesson);
-                const assessType = (mergedLesson.lessonType === 'chapter-test' || /-test$/.test(lesson.id)) ? 'is-chapter-test' : (isAssess ? 'is-mid-test' : '');
+                const assessType = (mergedLesson.lessonType === 'chapter-test' || mergedLesson.lessonType === 'nafis-mock-test' || /-test$/.test(lesson.id)) ? 'is-chapter-test' : (isAssess ? 'is-mid-test' : '');
                 const assessIcon = getAssessmentIcon(mergedLesson);
                 const dispTitle = fmtTree(title || '');
                 const dispNum = fmtTree(lessonNum);
@@ -1186,7 +1200,7 @@
   function buildLessonQuestionPayload(lesson, type, idx) {
     const utils = window.ArabicUtils;
     if (!lesson) return null;
-    const inferredGradeId = lesson.gradeId || (lesson.id && lesson.id.startsWith('g3s') ? 'g3s' : (lesson.id && lesson.id.startsWith('g2s') ? 'g2s' : (lesson.id && lesson.id.startsWith('g1s') ? 'g1s' : (lesson.id && lesson.id.startsWith('g3m') ? 'g3m' : (lesson.id && lesson.id.startsWith('g2m') ? 'g2m' : (lesson.id && lesson.id.startsWith('g1m') ? 'g1m' : 'g6'))))));
+    const inferredGradeId = lesson.gradeId || (lesson.id && lesson.id.startsWith('g6-nafis') ? 'g6_nafis' : (lesson.id && lesson.id.startsWith('g3s') ? 'g3s' : (lesson.id && lesson.id.startsWith('g2s') ? 'g2s' : (lesson.id && lesson.id.startsWith('g1s') ? 'g1s' : (lesson.id && lesson.id.startsWith('g3m') ? 'g3m' : (lesson.id && lesson.id.startsWith('g2m') ? 'g2m' : (lesson.id && lesson.id.startsWith('g1m') ? 'g1m' : 'g6')))))));
     if (type === 'mcq') {
       const m = lesson.quiz.mcq[idx];
       if (!m) return null;

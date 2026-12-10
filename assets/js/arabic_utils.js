@@ -77,8 +77,8 @@
       if (val.isSecondary === false || val.secondary === false) return true;
       if (val.stageId === 'elementary' || val.stageId === 'intermediate') return true;
       if (val.id && (val.id.startsWith('g6') || val.id.startsWith('g1m') || val.id.startsWith('g2m') || val.id.startsWith('g3m'))) return true;
-      if (val.gradeId && (val.gradeId === 'g6' || val.gradeId === 'g1m' || val.gradeId === 'g2m' || val.gradeId === 'g3m' || val.gradeId === '6b' || val.gradeId === '1m' || val.gradeId === '2m' || val.gradeId === '3m')) return true;
-      if (val.bookId && (val.bookId === 'g6' || val.bookId === 'g1m' || val.bookId === 'g2m' || val.bookId === 'g3m' || val.bookId === '6b' || val.bookId === '1m' || val.bookId === '2m' || val.bookId === '3m')) return true;
+      if (val.gradeId && (val.gradeId === 'g6' || val.gradeId === 'g6_nafis' || val.gradeId === 'g1m' || val.gradeId === 'g2m' || val.gradeId === 'g3m' || val.gradeId === '6b' || val.gradeId === '1m' || val.gradeId === '2m' || val.gradeId === '3m')) return true;
+      if (val.bookId && (val.bookId === 'g6' || val.bookId === 'g6_nafis' || val.bookId === 'g1m' || val.bookId === 'g2m' || val.bookId === 'g3m' || val.bookId === '6b' || val.bookId === '1m' || val.bookId === '2m' || val.bookId === '3m')) return true;
       if (val.lessonId && (val.lessonId.startsWith('g6') || val.lessonId.startsWith('g1m') || val.lessonId.startsWith('g2m') || val.lessonId.startsWith('g3m'))) return true;
       if (val.chapterId && (val.chapterId.startsWith('g6') || val.chapterId.startsWith('g1m') || val.chapterId.startsWith('g2m') || val.chapterId.startsWith('g3m'))) return true;
       if (val.uid && (val.uid.startsWith('g6') || val.uid.startsWith('g1m') || val.uid.startsWith('g2m') || val.uid.startsWith('g3m'))) return true;

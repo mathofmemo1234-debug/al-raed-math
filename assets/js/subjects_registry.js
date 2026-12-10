@@ -1,0 +1,432 @@
+/**
+ * ==========================================================================
+ * سجل المواد والمراحل والصفوف والفصول الدراسية الموحّد
+ * منصة الرائد التعليمية الذكية | أ. محمد عبدالله جمعة
+ * يدعم جميع المواد الدراسية والمراحل الثلاث (١٢ صفاً × فصلين دراسيين + مسارات نافس)
+ * ==========================================================================
+ */
+
+(function (global) {
+  'use strict';
+
+  const CUSTOM_LESSONS_KEY = 'alraed_custom_lessons_v2';
+
+  // القالب القياسي لجميع المراحل والصفوف والفصلين الدراسيين في التعليم العام السعودي
+  const STANDARD_STAGES_BLUEPRINT = [
+    {
+      id: 'elementary',
+      name: 'المرحلة الابتدائية',
+      icon: '🎒',
+      grades: [
+        { id: 'g1', name: 'الصف الأول الابتدائي', shortName: '١ ب' },
+        { id: 'g2', name: 'الصف الثاني الابتدائي', shortName: '٢ ب' },
+        { id: 'g3', name: 'الصف الثالث الابتدائي', shortName: '٣ ب', hasNafis: true },
+        { id: 'g4', name: 'الصف الرابع الابتدائي', shortName: '٤ ب' },
+        { id: 'g5', name: 'الصف الخامس الابتدائي', shortName: '٥ ب' },
+        { id: 'g6', name: 'الصف السادس الابتدائي', shortName: '٦ ب', hasNafis: true }
+      ]
+    },
+    {
+      id: 'intermediate',
+      name: 'المرحلة المتوسطة',
+      icon: '📐',
+      grades: [
+        { id: 'g1m', name: 'الصف الأول المتوسط', shortName: '١ م' },
+        { id: 'g2m', name: 'الصف الثاني المتوسط', shortName: '٢ م' },
+        { id: 'g3m', name: 'الصف الثالث المتوسط', shortName: '٣ م', hasNafis: true }
+      ]
+    },
+    {
+      id: 'secondary',
+      name: 'المرحلة الثانوية (المسارات)',
+      icon: '🎓',
+      grades: [
+        { id: 'g1s', name: 'الصف الأول الثانوي', shortName: '1 ث' },
+        { id: 'g2s', name: 'الصف الثاني الثانوي', shortName: '2 ث' },
+        { id: 'g3s', name: 'الصف الثالث الثانوي', shortName: '3 ث' }
+      ]
+    }
+  ];
+
+  // القالب المخصص لمسار القدرات والتحصيلي
+  const QUDURAT_STAGES_BLUEPRINT = [
+    {
+      id: 'secondary',
+      name: 'المرحلة الثانوية والاختبارات الوطنية',
+      icon: '🎯',
+      grades: [
+        { id: 'qud_quant', name: 'القدرات العامة — القسم الكمي', shortName: 'كمي' },
+        { id: 'qud_verbal', name: 'القدرات العامة — القسم اللفظي', shortName: 'لفظي' },
+        { id: 'tahsili_sci', name: 'التحصيلي العلمي الشامل', shortName: 'تحصيلي' }
+      ]
+    }
+  ];
+
+  const SUBJECTS = [
+    {
+      id: 'math',
+      name: 'الرياضيات',
+      shortName: 'الرياضيات',
+      icon: '📐',
+      accent: '#2563eb',
+      tagline: 'مناهج الرياضيات لجميع المراحل + حقيبة نافس',
+      status: 'active',
+      statusLabel: 'متاحة ومكتملة',
+      hasQuestionBank: true,
+      hasExamBuilder: true,
+      hasNafisTrack: true,
+      supportsMathTools: true,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'science',
+      name: 'العلوم',
+      shortName: 'العلوم',
+      icon: '🔬',
+      accent: '#059669',
+      tagline: 'العلوم العامة والفيزياء والكيمياء والأحياء',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: true,
+      supportsMathTools: false,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'arabic',
+      name: 'لغتي',
+      shortName: 'لغتي',
+      icon: '📖',
+      accent: '#b45309',
+      tagline: 'لغتي الجميلة والخالدة والكفايات اللغوية',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: true,
+      supportsMathTools: false,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'english',
+      name: 'اللغة الإنجليزية',
+      shortName: 'الإنجليزية',
+      icon: '🇬🇧',
+      accent: '#4f46e5',
+      tagline: 'We Can • Super Goal • Mega Goal',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'islamic',
+      name: 'الدراسات الإسلامية',
+      shortName: 'الإسلامية',
+      icon: '🕌',
+      accent: '#0f766e',
+      tagline: 'القرآن والتجويد والتوحيد والفقه والحديث والتفسير',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'social',
+      name: 'الدراسات الاجتماعية',
+      shortName: 'الاجتماعيات',
+      icon: '🌍',
+      accent: '#c2410c',
+      tagline: 'التاريخ والجغرافيا والمواطنة لجميع المراحل',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'digital',
+      name: 'المهارات الرقمية',
+      shortName: 'الرقمية',
+      icon: '💻',
+      accent: '#0284c7',
+      tagline: 'المهارات الرقمية والتقنية الرقمية وعلوم البيانات',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: STANDARD_STAGES_BLUEPRINT
+    },
+    {
+      id: 'qudurat',
+      name: 'القدرات والتحصيلي',
+      shortName: 'القدرات',
+      icon: '🎯',
+      accent: '#7c3aed',
+      tagline: 'تدريبات قياس (الكمي واللفظي والتحصيلي العلمي)',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: true,
+      blueprint: QUDURAT_STAGES_BLUEPRINT
+    }
+  ];
+
+  // بيانات المناهج المخصصة المضافة من استوديو المعلم (محفوظة محلياً)
+  function loadCustomLessons() {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const raw = localStorage.getItem(CUSTOM_LESSONS_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveCustomLessonRecord(record) {
+    try {
+      if (typeof localStorage === 'undefined' || !record || !record.id) return;
+      const list = loadCustomLessons().filter(item => item && item.id !== record.id);
+      list.push(record);
+      localStorage.setItem(CUSTOM_LESSONS_KEY, JSON.stringify(list));
+    } catch (e) { /* ignore quota */ }
+  }
+
+  function getSubject(subjectId) {
+    return SUBJECTS.find(s => s.id === subjectId) || SUBJECTS[0];
+  }
+
+  function getAllSubjects() {
+    return SUBJECTS.slice();
+  }
+
+  function buildEmptyTermsForGrade(subject, gradeMeta) {
+    const terms = [
+      { id: 'term1', name: 'الفصل الدراسي الأول', chapters: [] },
+      { id: 'term2', name: 'الفصل الدراسي الثاني', chapters: [] }
+    ];
+    if (subject.hasNafisTrack && gradeMeta.hasNafis) {
+      terms.push({
+        id: 'nafis',
+        name: '🏆 حقيبة واختبارات نافس الوطنية (منفصلة)',
+        chapters: []
+      });
+    }
+    return terms;
+  }
+
+  /**
+   * إثراء شجرة الرياضيات (CURRICULUM_DATA.stages) بجميع المراحل والصفوف الـ ١٢ والفصلين الدراسيين
+   * مع الحفاظ الكامل على الصفوف والفصول المكتملة (٦ب، نافس ٦ب، ١م، ٢م، ٣م، ١ث، ٢ث، ٣ث)
+   */
+  function enrichMathCurriculumStages(curriculumData) {
+    if (!curriculumData || !Array.isArray(curriculumData.stages)) return;
+    const mathSub = getSubject('math');
+
+    const existingStagesMap = Object.create(null);
+    curriculumData.stages.forEach(st => {
+      existingStagesMap[st.id] = st;
+    });
+
+    const unifiedStages = mathSub.blueprint.map(stBp => {
+      const existingSt = existingStagesMap[stBp.id] || { id: stBp.id, name: stBp.name, icon: stBp.icon, grades: [] };
+      const existingGradesMap = Object.create(null);
+      (existingSt.grades || []).forEach(g => {
+        existingGradesMap[g.id] = g;
+      });
+
+      const unifiedGrades = stBp.grades.map(gBp => {
+        const existingG = existingGradesMap[gBp.id];
+        if (existingG) {
+          // تأكد من وجود الفصلين الدراسيين + نافس عند اللزوم
+          const terms = Array.isArray(existingG.terms) ? existingG.terms : [];
+          if (!terms.some(t => t.id === 'term1')) {
+            terms.unshift({ id: 'term1', name: 'الفصل الدراسي الأول', chapters: [] });
+          }
+          if (!terms.some(t => t.id === 'term2')) {
+            const insertIdx = terms.findIndex(t => t.id === 'nafis');
+            const t2 = { id: 'term2', name: 'الفصل الدراسي الثاني', chapters: [] };
+            if (insertIdx >= 0) terms.splice(insertIdx, 0, t2);
+            else terms.push(t2);
+          }
+          if (gBp.hasNafis && !terms.some(t => t.id === 'nafis')) {
+            terms.push({ id: 'nafis', name: '🏆 حقيبة واختبارات نافس الوطنية (منفصلة)', chapters: [] });
+          }
+          existingG.terms = terms;
+          existingG.shortName = existingG.shortName || gBp.shortName;
+          existingG.hasContent = terms.some(t => (t.chapters || []).some(ch => (ch.lessons || []).length > 0));
+          return existingG;
+        }
+        return {
+          id: gBp.id,
+          name: gBp.name,
+          shortName: gBp.shortName,
+          badge: 'جاهز لإدراج المنهج',
+          status: 'planned',
+          hasContent: false,
+          terms: buildEmptyTermsForGrade(mathSub, gBp)
+        };
+      });
+
+      return {
+        id: stBp.id,
+        name: existingSt.name || stBp.name,
+        icon: existingSt.icon || stBp.icon,
+        grades: unifiedGrades
+      };
+    });
+
+    curriculumData.stages = unifiedStages;
+  }
+
+  /**
+   * بناء شجرة المراحل والصفوف والفصول لأي مادة (بما فيها الدروس المخصصة المضافة)
+   */
+  function getStagesForSubject(subjectId) {
+    const sub = getSubject(subjectId);
+    const customList = loadCustomLessons().filter(item => (item.subjectId || 'math') === sub.id);
+
+    if (sub.id === 'math' && global.CURRICULUM_DATA && Array.isArray(global.CURRICULUM_DATA.stages)) {
+      const stages = global.CURRICULUM_DATA.stages;
+      attachCustomLessonsToStages(stages, customList, 'math');
+      return stages;
+    }
+
+    // للمواد الأخرى: نبني شجرة كاملة بجميع المراحل والصفوف والفصلين الدراسيين
+    const stages = sub.blueprint.map(stBp => ({
+      id: stBp.id,
+      name: stBp.name,
+      icon: stBp.icon,
+      grades: stBp.grades.map(gBp => ({
+        id: sub.id + '-' + gBp.id,
+        rawGradeId: gBp.id,
+        name: gBp.name,
+        shortName: gBp.shortName,
+        badge: 'مهيأ لإدراج المحتوى',
+        status: 'planned',
+        hasContent: false,
+        terms: buildEmptyTermsForGrade(sub, gBp)
+      }))
+    }));
+
+    attachCustomLessonsToStages(stages, customList, sub.id);
+    return stages;
+  }
+
+  function attachCustomLessonsToStages(stages, customList, subjectId) {
+    if (!Array.isArray(customList) || !customList.length) return;
+    customList.forEach(item => {
+      if (!item || !item.lesson || !item.id) return;
+      if (global.CURRICULUM_DATA && global.CURRICULUM_DATA.lessons) {
+        global.CURRICULUM_DATA.lessons[item.id] = item.lesson;
+      }
+      const targetGradeId = subjectId === 'math' ? item.gradeId : (subjectId + '-' + item.gradeId);
+      const targetTermId = item.termId || 'term1';
+      for (let s = 0; s < stages.length; s++) {
+        const grade = (stages[s].grades || []).find(g => g.id === targetGradeId || g.rawGradeId === item.gradeId);
+        if (!grade) continue;
+        let term = (grade.terms || []).find(t => t.id === targetTermId);
+        if (!term) {
+          term = { id: targetTermId, name: targetTermId === 'term2' ? 'الفصل الدراسي الثاني' : (targetTermId === 'nafis' ? '🏆 نافس' : 'الفصل الدراسي الأول'), chapters: [] };
+          grade.terms.push(term);
+        }
+        const chId = targetGradeId + '-' + targetTermId + '-custom';
+        let ch = (term.chapters || []).find(c => c.id === chId);
+        if (!ch) {
+          ch = {
+            id: chId,
+            number: 'دروس مضافة',
+            title: 'الدروس المضافة بواسطة المعلم',
+            status: 'completed',
+            lessons: []
+          };
+          term.chapters.push(ch);
+        }
+        if (!ch.lessons.some(l => l.id === item.id)) {
+          ch.lessons.push({
+            id: item.id,
+            number: item.lesson.number || 'جديد',
+            title: item.lesson.title || 'درس مضاف',
+            pages: item.lesson.pages || '',
+            status: 'completed'
+          });
+        }
+        grade.hasContent = true;
+        if (grade.status === 'planned') {
+          grade.status = 'active';
+          grade.badge = 'يحتوي دروساً مضافة';
+        }
+        break;
+      }
+    });
+  }
+
+  function getFlatGradesList(subjectId) {
+    const sub = getSubject(subjectId || 'math');
+    const out = [];
+    sub.blueprint.forEach(st => {
+      st.grades.forEach(g => {
+        out.push({
+          stageId: st.id,
+          stageName: st.name,
+          stageIcon: st.icon,
+          id: g.id,
+          name: g.name,
+          shortName: g.shortName,
+          hasNafis: !!g.hasNafis
+        });
+      });
+    });
+    return out;
+  }
+
+  function getSubjectStats(subjectId) {
+    const stages = getStagesForSubject(subjectId);
+    let totalGrades = 0;
+    let activeGrades = 0;
+    let totalChapters = 0;
+    let totalLessons = 0;
+    stages.forEach(st => {
+      (st.grades || []).forEach(g => {
+        totalGrades++;
+        let gLessons = 0;
+        (g.terms || []).forEach(t => {
+          (t.chapters || []).forEach(ch => {
+            const cnt = (ch.lessons || []).length;
+            if (cnt > 0) totalChapters++;
+            gLessons += cnt;
+          });
+        });
+        if (gLessons > 0) activeGrades++;
+        totalLessons += gLessons;
+      });
+    });
+    return { totalGrades, activeGrades, totalChapters, totalLessons };
+  }
+
+  global.SubjectsRegistry = {
+    getAllSubjects,
+    getSubject,
+    getStagesForSubject,
+    getFlatGradesList,
+    getSubjectStats,
+    enrichMathCurriculumStages,
+    loadCustomLessons,
+    saveCustomLessonRecord
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

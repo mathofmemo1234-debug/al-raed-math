@@ -10,21 +10,24 @@
 
   const NAV_STORAGE_KEY = 'alraed_platform_nav_v1';
   const QUIZ_SESSION_KEY = 'alraed_platform_quiz_v1';
-  const VALID_VIEWS = new Set(['cockpit', 'question-bank', 'exam-builder', 'visual-tree', 'suites', 'vault', 'builder']);
-  const VALID_TABS = new Set(['prep', 'summary', 'explain', 'worksheet', 'socratic', 'tools', 'quiz', 'downloads']);
+  const VALID_VIEWS = new Set(['cockpit', 'question-bank', 'exam-builder', 'visual-tree', 'suites', 'vault', 'builder', 'subject-hub']);
+  const VALID_TABS = new Set(['prep', 'summary', 'explain', 'worksheet', 'tools', 'quiz', 'downloads']);
 
   let pendingScrollRestore = null;
   let scrollSaveTimer = null;
 
   // Global State
   const state = {
+    activeSubject: 'math',
     currentLessonId: 'g6-t1-c1-l1',
-    activeView: 'cockpit', // 'cockpit' | 'question-bank' | 'exam-builder' | 'visual-tree' | 'suites' | 'vault' | 'builder'
-    activeLessonTab: 'prep', // 'prep' | 'summary' | 'explain' | 'worksheet' | 'socratic' | 'tools' | 'quiz' | 'downloads'
+    selectedPlaceholder: null, // { subjectId, gradeId, termId }
+    builderPrefill: null, // { subjectId, gradeId, termId }
+    activeView: 'cockpit', // 'cockpit' | 'question-bank' | 'exam-builder' | 'visual-tree' | 'suites' | 'vault' | 'builder' | 'subject-hub'
+    activeLessonTab: 'prep', // 'prep' | 'summary' | 'explain' | 'worksheet' | 'tools' | 'quiz' | 'downloads'
     termFilter: 'all',
     searchQuery: '',
     quizScores: {}, // lessonId -> { answeredCount, correctCount, userAnswers: {} }
-    expandedNodes: new Set(['elementary', 'g6', 'g6-term1', 'g6-nafis', 'g6-t1-c1', 'intermediate', 'g1m', 'g1m-term1', 'g1m-t1-c1', 'g2m', 'g2m-term1', 'g3m', 'g3m-term1', 'secondary', 'g1s', 'g1s-term1', 'g2s', 'g2s-term1', 'g3s', 'g3s-term1'])
+    expandedNodes: new Set(['elementary', 'g6', 'g6-term1', 'g6-nafis', 'g6-t1-c1'])
   };
 
   function getCurrentScrollY() {
@@ -46,12 +49,15 @@
       const raw = String(window.location.hash || '').replace(/^#/, '').trim();
       if (!raw || raw.indexOf('=') === -1) return out;
       const params = new URLSearchParams(raw);
+      const sub = params.get('subject');
       const v = params.get('view');
       const l = params.get('lesson');
       const t = params.get('tab');
+      if (sub && window.SubjectsRegistry) out.activeSubject = window.SubjectsRegistry.getSubject(sub).id;
       if (v && VALID_VIEWS.has(v)) out.activeView = v;
       if (l) out.currentLessonId = l;
       if (t && VALID_TABS.has(t)) out.activeLessonTab = t;
+      else if (t === 'socratic') out.activeLessonTab = 'prep';
     } catch (e) {}
     return out;
   }
@@ -60,6 +66,7 @@
     try {
       if (typeof window === 'undefined' || !window.location) return;
       const params = new URLSearchParams();
+      if (state.activeSubject && state.activeSubject !== 'math') params.set('subject', state.activeSubject);
       params.set('view', state.activeView || 'cockpit');
       if (state.activeView === 'cockpit') {
         if (state.currentLessonId) params.set('lesson', state.currentLessonId);
@@ -82,6 +89,7 @@
         const y = typeof options.scrollY === 'number' ? options.scrollY : getCurrentScrollY();
         const isDark = (typeof document !== 'undefined' && document.body && document.body.getAttribute('data-theme') === 'dark');
         const payload = {
+          activeSubject: state.activeSubject || 'math',
           activeView: state.activeView,
           currentLessonId: state.currentLessonId,
           activeLessonTab: state.activeLessonTab,
@@ -150,6 +158,9 @@
     const lessonsMap = (window.CURRICULUM_DATA && window.CURRICULUM_DATA.lessons) || {};
 
     if (saved) {
+      if (saved.activeSubject && window.SubjectsRegistry) {
+        state.activeSubject = window.SubjectsRegistry.getSubject(saved.activeSubject).id;
+      }
       if (saved.activeView && VALID_VIEWS.has(saved.activeView)) {
         state.activeView = saved.activeView;
       }
@@ -158,6 +169,8 @@
       }
       if (saved.activeLessonTab && VALID_TABS.has(saved.activeLessonTab)) {
         state.activeLessonTab = saved.activeLessonTab;
+      } else if (saved.activeLessonTab === 'socratic') {
+        state.activeLessonTab = 'prep';
       }
       if (saved.termFilter && (saved.termFilter === 'all' || saved.termFilter === 'term1' || saved.termFilter === 'term2' || saved.termFilter === 'nafis')) {
         state.termFilter = saved.termFilter;
@@ -177,6 +190,9 @@
     if (hashState.activeView && VALID_VIEWS.has(hashState.activeView)) {
       if (saved && saved.activeView !== hashState.activeView) hashChangedLocation = true;
       state.activeView = hashState.activeView;
+    }
+    if (hashState.activeSubject) {
+      state.activeSubject = hashState.activeSubject;
     }
     if (hashState.currentLessonId && lessonsMap[hashState.currentLessonId]) {
       if (saved && saved.currentLessonId !== hashState.currentLessonId) hashChangedLocation = true;
@@ -418,6 +434,156 @@
       Object.assign(window.CURRICULUM_DATA.lessons, window.GRADE3S_BOOK_DATA.lessons);
       syncBookIntoStageTree(window.GRADE3S_BOOK_DATA, 'secondary', 'g3s');
     }
+    if (window.SubjectsRegistry && typeof window.SubjectsRegistry.enrichMathCurriculumStages === 'function') {
+      window.SubjectsRegistry.enrichMathCurriculumStages(window.CURRICULUM_DATA);
+    }
+    // Load any locally saved custom teacher lessons into CURRICULUM_DATA.lessons
+    if (window.SubjectsRegistry && typeof window.SubjectsRegistry.loadCustomLessons === 'function') {
+      window.SubjectsRegistry.loadCustomLessons().forEach(rec => {
+        if (rec && rec.id && rec.lesson) {
+          window.CURRICULUM_DATA.lessons[rec.id] = rec.lesson;
+        }
+      });
+    }
+  }
+
+  function getActiveSubjectObj() {
+    if (window.SubjectsRegistry) {
+      return window.SubjectsRegistry.getSubject(state.activeSubject || 'math');
+    }
+    return { id: 'math', name: 'الرياضيات', shortName: 'الرياضيات', icon: '📐', accent: '#2563eb', status: 'active' };
+  }
+
+  function getActiveStages() {
+    if (window.SubjectsRegistry) {
+      return window.SubjectsRegistry.getStagesForSubject(state.activeSubject || 'math');
+    }
+    return (window.CURRICULUM_DATA && window.CURRICULUM_DATA.stages) || [];
+  }
+
+  function updateSubjectSwitcherUI() {
+    if (typeof document === 'undefined') return;
+    const sub = getActiveSubjectObj();
+    const iconEl = document.getElementById('nav-subject-icon');
+    const nameEl = document.getElementById('nav-subject-name');
+    if (iconEl) iconEl.textContent = sub.icon || '📐';
+    if (nameEl) nameEl.textContent = sub.name || 'الرياضيات';
+
+    const menuEl = document.getElementById('nav-subject-menu');
+    if (menuEl && window.SubjectsRegistry) {
+      const allSubs = window.SubjectsRegistry.getAllSubjects();
+      menuEl.innerHTML = `
+        <div class="nav-subject-menu-head">
+          <span>📚 اختر المادة الدراسية</span>
+          <span class="nav-subject-menu-sub">جميع المراحل × فصلين دراسيين</span>
+        </div>
+        <div class="nav-subject-grid">
+          ${allSubs.map(s => {
+            const st = window.SubjectsRegistry.getSubjectStats(s.id);
+            const isAct = s.id === sub.id;
+            const statusPill = st.totalLessons > 0
+              ? `<span class="sub-pill active-pill">${fmtStageDigits(st.activeGrades, false)} صفوف</span>`
+              : `<span class="sub-pill ready-pill">مهيأة</span>`;
+            return `
+              <button type="button" class="nav-subject-option ${isAct ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}')">
+                <span class="sub-opt-icon" style="--sub-accent:${s.accent}">${s.icon}</span>
+                <span class="sub-opt-info">
+                  <span class="sub-opt-name">${escHtml(s.name)}</span>
+                  <span class="sub-opt-tag">${escHtml(s.tagline)}</span>
+                </span>
+                ${statusPill}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    const mobileSubList = document.getElementById('mobile-subject-pills');
+    if (mobileSubList && window.SubjectsRegistry) {
+      mobileSubList.innerHTML = window.SubjectsRegistry.getAllSubjects().map(s => `
+        <button type="button" class="mobile-sub-pill ${s.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}'); window.Platform.closeMobileNav();">
+          <span>${s.icon}</span>
+          <span>${escHtml(s.shortName)}</span>
+        </button>
+      `).join('');
+    }
+  }
+
+  function toggleSubjectMenu(event) {
+    if (event) event.stopPropagation();
+    const moreMenu = document.getElementById('nav-more-menu');
+    if (moreMenu) moreMenu.classList.remove('open');
+    const menu = document.getElementById('nav-subject-menu');
+    if (menu) {
+      updateSubjectSwitcherUI();
+      menu.classList.toggle('open');
+    }
+  }
+
+  function selectSubject(subjectId) {
+    const sub = window.SubjectsRegistry ? window.SubjectsRegistry.getSubject(subjectId) : { id: 'math' };
+    state.activeSubject = sub.id;
+    state.selectedPlaceholder = null;
+    const menu = document.getElementById('nav-subject-menu');
+    if (menu) menu.classList.remove('open');
+
+    const stages = getActiveStages();
+    state.expandedNodes.clear();
+    if (stages.length) {
+      state.expandedNodes.add(stages[0].id);
+      if (sub.id === 'math') {
+        state.expandedNodes.add('g6');
+        state.expandedNodes.add('g6-term1');
+        state.expandedNodes.add('g6-nafis');
+      } else if (stages[0].grades && stages[0].grades.length) {
+        state.expandedNodes.add(stages[0].grades[0].id);
+      }
+    }
+
+    // Find first available lesson in this subject, otherwise open clean Subject Hub
+    const lessons = getAllLessonsList();
+    if (lessons.length > 0) {
+      if (!lessons.some(l => l.id === state.currentLessonId)) {
+        state.currentLessonId = lessons[0].id;
+      }
+      if (state.activeView === 'subject-hub') {
+        state.activeView = 'cockpit';
+      }
+    } else {
+      state.activeView = 'subject-hub';
+    }
+
+    updateSubjectSwitcherUI();
+    syncNavDomClasses();
+    savePlatformState({ scrollY: 0, updateHash: true });
+    renderTree();
+    triggerFlashTransition();
+    renderCurrentView();
+  }
+
+  function openEmptyTerm(gradeId, termId) {
+    state.selectedPlaceholder = {
+      subjectId: state.activeSubject || 'math',
+      gradeId: gradeId || '',
+      termId: termId || 'term1'
+    };
+    state.activeView = 'subject-hub';
+    syncNavDomClasses();
+    savePlatformState({ scrollY: 0, updateHash: true });
+    renderTree();
+    triggerFlashTransition();
+    renderCurrentView();
+    closeSidebarMobile();
+  }
+
+  function openBuilderFor(subjectId, gradeId, termId) {
+    state.builderPrefill = {
+      subjectId: subjectId || state.activeSubject || 'math',
+      gradeId: (gradeId || 'g6').replace(/^[a-z]+-/, ''),
+      termId: termId || 'term1'
+    };
+    switchView('builder');
   }
 
   function openImageLightbox(src, caption, isSec) {
@@ -516,6 +682,7 @@
       }
 
       setupEventListeners();
+      updateSubjectSwitcherUI();
       renderTree();
       renderCurrentView();
       applyPendingScrollRestore(true);
@@ -669,21 +836,28 @@
         const moreMenu = document.getElementById('nav-more-menu');
         if (moreMenu) moreMenu.classList.remove('open');
       }
+      if (!e.target.closest('#nav-subject-wrap')) {
+        const subMenu = document.getElementById('nav-subject-menu');
+        if (subMenu) subMenu.classList.remove('open');
+      }
     });
   }
 
   function toggleMoreMenu(event) {
     if (event) event.stopPropagation();
+    const subMenu = document.getElementById('nav-subject-menu');
+    if (subMenu) subMenu.classList.remove('open');
     const menu = document.getElementById('nav-more-menu');
     if (menu) menu.classList.toggle('open');
   }
 
   // Find ancestor IDs for a lesson: [stage, grade, term, termKey, chapter, lesson]
   function findLessonPath(lessonId) {
-    if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.stages) return null;
-    for (const stage of window.CURRICULUM_DATA.stages) {
-      for (const grade of stage.grades) {
-        for (const term of grade.terms) {
+    const stages = getActiveStages();
+    if (!stages || !stages.length) return null;
+    for (const stage of stages) {
+      for (const grade of (stage.grades || [])) {
+        for (const term of (grade.terms || [])) {
           const termKey = grade.id + '-' + term.id;
           for (const chapter of (term.chapters || [])) {
             for (const l of (chapter.lessons || [])) {
@@ -707,10 +881,11 @@
 
   function getAllLessonsList() {
     const list = [];
-    if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.stages) return list;
-    window.CURRICULUM_DATA.stages.forEach(stage => {
-      stage.grades.forEach(grade => {
-        grade.terms.forEach(term => {
+    const stages = getActiveStages();
+    if (!stages || !stages.length) return list;
+    stages.forEach(stage => {
+      (stage.grades || []).forEach(grade => {
+        (grade.terms || []).forEach(term => {
           (term.chapters || []).forEach(ch => {
             (ch.lessons || []).forEach(l => {
               list.push({
@@ -749,7 +924,7 @@
   }
 
   function selectFirstLessonOfStage(stageId) {
-    const stages = (window.CURRICULUM_DATA && window.CURRICULUM_DATA.stages) || [];
+    const stages = getActiveStages();
     const stage = stages.find(s => s.id === stageId);
     if (stage) {
       for (const grade of stage.grades) {
@@ -766,7 +941,7 @@
   }
 
   function selectFirstLessonOfGrade(gradeId) {
-    const stages = (window.CURRICULUM_DATA && window.CURRICULUM_DATA.stages) || [];
+    const stages = getActiveStages();
     for (const stage of stages) {
       const grade = stage.grades.find(g => g.id === gradeId);
       if (grade) {
@@ -783,7 +958,7 @@
   }
 
   function selectFirstLessonOfTerm(gradeId, termId) {
-    const stages = (window.CURRICULUM_DATA && window.CURRICULUM_DATA.stages) || [];
+    const stages = getActiveStages();
     for (const stage of stages) {
       const grade = stage.grades.find(g => g.id === gradeId);
       if (grade) {
@@ -801,7 +976,7 @@
   }
 
   function selectFirstLessonOfChapter(chapterId) {
-    const stages = (window.CURRICULUM_DATA && window.CURRICULUM_DATA.stages) || [];
+    const stages = getActiveStages();
     for (const stage of stages) {
       for (const grade of stage.grades) {
         for (const term of grade.terms) {
@@ -816,9 +991,10 @@
   }
 
   function expandAll() {
-    if (!window.CURRICULUM_DATA || !window.CURRICULUM_DATA.stages) return;
+    const stages = getActiveStages();
+    if (!stages.length) return;
     state.expandedNodes.clear();
-    window.CURRICULUM_DATA.stages.forEach(stage => {
+    stages.forEach(stage => {
       state.expandedNodes.add(stage.id);
       (stage.grades || []).forEach(grade => {
         state.expandedNodes.add(grade.id);
@@ -919,8 +1095,21 @@
         }, 200);
         return;
       }
-      const stages = window.CURRICULUM_DATA.stages || [];
-      let html = '';
+      const stages = getActiveStages();
+      const activeSub = getActiveSubjectObj();
+      const subStats = window.SubjectsRegistry ? window.SubjectsRegistry.getSubjectStats(activeSub.id) : { totalGrades: 12, activeGrades: 0, totalLessons: 0 };
+      let html = `
+        <div class="sidebar-subject-strip" onclick="window.Platform.toggleSubjectMenu(event)" title="انقر لتبديل المادة الدراسية">
+          <div class="sss-left">
+            <span class="sss-icon">${activeSub.icon}</span>
+            <div>
+              <div class="sss-name">${escHtml(activeSub.name)}</div>
+              <div class="sss-meta">${fmtStageDigits(subStats.totalGrades, false)} صفوف • الفصلان الدراسيان${subStats.totalLessons ? (' • ' + fmtStageDigits(subStats.totalLessons, false) + ' درساً') : ''}</div>
+            </div>
+          </div>
+          <span class="sss-switch">تبديل ▾</span>
+        </div>
+      `;
 
     const isApproved = window.FirebaseAuthManager && typeof window.FirebaseAuthManager.isApproved === 'function' && window.FirebaseAuthManager.isApproved();
     const isAdmin = window.FirebaseAuthManager && typeof window.FirebaseAuthManager.isAdmin === 'function' && window.FirebaseAuthManager.isAdmin();
@@ -1064,15 +1253,27 @@
           if (termMatches || !state.searchQuery) {
             const termKey = grade.id + '-' + term.id;
             const isTermOpen = state.expandedNodes.has(termKey) || !!state.searchQuery;
+            const hasChapters = (term.chapters || []).length > 0;
+            const isNafisTerm = term.id === 'nafis';
+            const emptyTermHtml = `
+              <div class="tree-empty-term" onclick="window.Platform.openEmptyTerm('${grade.id}', '${term.id}')">
+                <span>✨ مهيأ لإدراج الدروس</span>
+                <span class="tree-empty-cta">فتح ◂</span>
+              </div>
+            `;
             termsHtml += `
-              <div class="tree-term-node">
-                <div class="tree-term-header" onclick="window.Platform.toggleNode('${termKey}')">
-                  <span>${term.icon || '📅'} ${escHtml(fmtTree(term.name))}</span>
-                  <span class="node-arrow ${isTermOpen ? 'open' : ''}">◀</span>
+              <div class="tree-term-node ${isNafisTerm ? 'is-nafis-term' : ''}">
+                <div class="tree-term-header" onclick="${hasChapters ? `window.Platform.toggleNode('${termKey}')` : `window.Platform.openEmptyTerm('${grade.id}', '${term.id}')`}">
+                  <span>${term.icon || (isNafisTerm ? '' : '📅 ')}${escHtml(fmtTree(term.name))}</span>
+                  ${hasChapters
+                    ? `<span class="node-arrow ${isTermOpen ? 'open' : ''}">◀</span>`
+                    : `<span class="tree-ready-dot" title="مهيأ لإدراج المحتوى">مهيأ</span>`}
                 </div>
-                <div class="tree-term-children" style="display:${isTermOpen ? 'block' : 'none'};">
-                  ${chaptersHtml}
-                </div>
+                ${hasChapters ? `
+                  <div class="tree-term-children" style="display:${isTermOpen ? 'block' : 'none'};">
+                    ${chaptersHtml}
+                  </div>
+                ` : (isTermOpen ? `<div class="tree-term-children">${emptyTermHtml}</div>` : '')}
               </div>
             `;
           }
@@ -1080,16 +1281,17 @@
 
         if (gradeMatches || !state.searchQuery) {
           const isGradeOpen = state.expandedNodes.has(grade.id) || !!state.searchQuery;
-          const badgeShort = grade.badge ? fmtTree(grade.badge.split('(')[0].trim()) : '';
+          const hasAnyLessons = (grade.terms || []).some(t => (t.chapters || []).some(c => (c.lessons || []).length > 0));
+          const badgeShort = hasAnyLessons ? 'مكتمل' : 'مهيأ';
           gradesHtml += `
-            <div class="tree-grade-node">
+            <div class="tree-grade-node ${hasAnyLessons ? 'has-content' : 'is-planned'}">
               <div class="tree-grade-header" onclick="window.Platform.toggleNode('${grade.id}')">
                 <div class="tree-grade-title">
                   <span>${isGradeOpen ? '📂' : '📁'}</span>
                   <span>${escHtml(fmtTree(grade.name))}</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:5px;">
-                  <span class="grade-badge">${escHtml(badgeShort)}</span>
+                  <span class="grade-badge ${hasAnyLessons ? '' : 'planned'}">${escHtml(badgeShort)}</span>
                   <span class="node-arrow ${isGradeOpen ? 'open' : ''}">◀</span>
                 </div>
               </div>
@@ -1103,11 +1305,15 @@
 
       if (stageMatches || !state.searchQuery) {
         const isStageOpen = state.expandedNodes.has(stage.id) || !!state.searchQuery;
+        const gCount = (stage.grades || []).length;
         html += `
           <div class="tree-stage-group">
             <div class="tree-stage-header" onclick="window.Platform.toggleNode('${stage.id}')">
               <span>${stage.icon} ${escHtml(fmtTree(stage.name))}</span>
-              <span class="node-arrow ${isStageOpen ? 'open' : ''}">◀</span>
+              <span style="display:inline-flex; align-items:center; gap:6px;">
+                <span class="tree-stage-count">${fmtTree(gCount)} صفوف</span>
+                <span class="node-arrow ${isStageOpen ? 'open' : ''}">◀</span>
+              </span>
             </div>
             <div class="tree-stage-children" style="display:${isStageOpen ? 'block' : 'none'};">
               ${gradesHtml}
@@ -1182,6 +1388,8 @@
 
     if (state.activeView === 'cockpit') {
       renderLessonCockpit();
+    } else if (state.activeView === 'subject-hub') {
+      renderSubjectHubView();
     } else if (state.activeView === 'question-bank') {
       if (window.QuestionBank) window.QuestionBank.render(viewportArea);
     } else if (state.activeView === 'exam-builder') {
@@ -1314,35 +1522,6 @@
         numbered: false,
         isSecondary: isSec
       });
-    }
-  }
-
-  function copySocraticStudentLink(lessonId) {
-    const base = window.location.href.split('?')[0].split('#')[0].replace(/index\.html$/, '');
-    const cleanBase = base.endsWith('/') ? base : (base + '/');
-    const fullUrl = cleanBase + 'socratic_session.html?lesson=' + encodeURIComponent(lessonId);
-    const isSec = isSecondaryLesson(lessonId);
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(fullUrl).then(() => {
-        if (window.ArabicUtils && window.ArabicUtils.showToast) {
-          window.ArabicUtils.showToast('✓ تم نسخ رابط الجلسة السقراطية التفاعلية للطالب بنجاح!', 'success', isSec);
-        }
-      }).catch(() => fallbackCopyText(fullUrl));
-    } else {
-      fallbackCopyText(fullUrl);
-    }
-  }
-
-  function fallbackCopyText(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    if (window.ArabicUtils && window.ArabicUtils.showToast) {
-      window.ArabicUtils.showToast('✓ تم نسخ رابط الجلسة السقراطية التفاعلية للطالب بنجاح!', 'success', isCurrentSecondary());
     }
   }
 
@@ -1717,9 +1896,6 @@
         <button class="lesson-tab-button ${state.activeLessonTab === 'worksheet' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('worksheet')" title="ورقة العمل الاستقصائية">
           📄 ورقة العمل
         </button>
-        <button class="lesson-tab-button ${state.activeLessonTab === 'socratic' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('socratic')" title="منصة سقراط التوليدية للحوار والاستقصاء المعرفي">
-          🏛️ منصة سقراط التوليدية
-        </button>
         <button class="lesson-tab-button ${state.activeLessonTab === 'tools' ? 'active' : ''}" onclick="window.Platform.switchLessonTab('tools')" title="${escHtml(dN((lesson.lesson_tools && lesson.lesson_tools.title) || 'المختبر والأدوات التفاعلية'))}">
           🖥️ المختبر التفاعلي
         </button>
@@ -1817,12 +1993,7 @@
         </div>
       </div>
 
-      <!-- Tab 5: Socratic Inquiry Platform (منصة سقراط التوليدية المخصصة للدرس) -->
-      <div class="tab-pane-content ${state.activeLessonTab === 'socratic' ? 'active' : ''}" id="tab-socratic">
-        ${renderSocraticPane(lesson, isSec)}
-      </div>
-
-      <!-- Tab 6: Interactive Tools & Smart Boards (المختبر والأدوات التفاعلية المخصصة) -->
+      <!-- Tab 5: Interactive Tools & Smart Boards (المختبر والأدوات التفاعلية المخصصة) -->
       <div class="tab-pane-content ${state.activeLessonTab === 'tools' ? 'active' : ''}" id="tab-tools">
         ${renderLessonToolsPane(lesson, isSec)}
       </div>
@@ -2076,136 +2247,7 @@
     `;
   }
 
-  // ================= Socratic Platform & Interactive Tools Panes =================
-  function renderSocraticPane(lesson, isSecFlag) {
-    const isSec = typeof isSecFlag === 'boolean' ? isSecFlag : isSecondaryLesson(lesson);
-    const dN = (v) => fmtStageDigits(v, isSec);
-    const mH = (v) => fmtStageMath(v, isSec);
-    const s = lesson.socratic || {};
-    const dialogue = s.dialogue || [];
-    const probing = s.probing_questions || [];
-    const mb = s.misconception_buster || {};
-
-    return `
-      <div class="socratic-container">
-        <!-- Header Banner -->
-        <div class="socratic-header-card">
-          <div class="socratic-badge-pill">🏛️ منصة سقراط التوليدية • الحوار والاستقصاء المعرفي</div>
-          <h3 class="socratic-main-title">${formatLessonHeading(lesson, isSec)}</h3>
-          <p class="socratic-lead">حوار فلسفي استقصائي يقود المتعلم لاكتشاف المفهوم وتصحيح التصورات البديلة عبر التفكير الناقد والبرهان المنطقي.</p>
-        </div>
-
-        <!-- Generating Inquiry Question -->
-        <div class="socratic-card inquiry-box">
-          <div class="socratic-card-header">
-            <span class="socratic-icon">❓</span>
-            <h4>السؤال التوليدي الاستقصائي للدرس</h4>
-          </div>
-          <div class="socratic-card-body inquiry-text">
-            ${mH(s.inquiry_question || 'كيف يمثل هذا الدرس مدخلاً لفهم النماذج الرياضية في واقع الحياة؟')}
-          </div>
-        </div>
-
-        <!-- Conceptual Dilemma -->
-        ${s.conceptual_dilemma ? `
-          <div class="socratic-card dilemma-box">
-            <div class="socratic-card-header">
-              <span class="socratic-icon">⚡</span>
-              <h4>المأزق المفاهيمي (Cognitive Dissonance)</h4>
-            </div>
-            <div class="socratic-card-body dilemma-text">
-              ${mH(s.conceptual_dilemma)}
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Multi-Turn Socratic Dialogue -->
-        <div class="socratic-card dialogue-box">
-          <div class="socratic-card-header">
-            <span class="socratic-icon">💬</span>
-            <h4>الحوار السقراطي المعياري الموجه</h4>
-          </div>
-          <div class="socratic-dialogue-list">
-            ${dialogue.map(turn => `
-              <div class="dialogue-turn ${turn.role || 'teacher'}">
-                <div class="turn-avatar">${turn.avatar || (turn.role === 'teacher' ? '🏛️' : '🎓')}</div>
-                <div class="turn-bubble">
-                  <div class="turn-speaker">${escHtml(dN(turn.speaker || ''))}</div>
-                  <div class="turn-content">${mH(turn.text)}</div>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Probing Questions -->
-        ${probing.length ? `
-          <div class="socratic-card probing-box">
-            <div class="socratic-card-header">
-              <span class="socratic-icon">🔍</span>
-              <h4>أسئلة السبر والتعميق المعرفي للحوار الصفي</h4>
-            </div>
-            <div class="socratic-probing-list">
-              ${probing.map((q, idx) => `
-                <div class="probing-item">
-                  <span class="probing-num">${dN(idx + 1)}</span>
-                  <span>${mH(q)}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Misconception Buster -->
-        ${mb.misconception ? `
-          <div class="socratic-card buster-box">
-            <div class="socratic-card-header">
-              <span class="socratic-icon">🛡️</span>
-              <h4>مفكك المفاهيم الخاطئة (Misconception Buster)</h4>
-            </div>
-            <div class="socratic-card-body buster-grid">
-              <div class="buster-side wrong">
-                <div class="buster-title">❌ الفهم الخاطئ الشائع:</div>
-                <div>${mH(mb.misconception)}</div>
-              </div>
-              <div class="buster-side right">
-                <div class="buster-title">✓ التصحيح والبرهان الرياضي:</div>
-                <div>${mH(mb.correction)}</div>
-              </div>
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Standalone Interactive Socratic Session Link for Students -->
-        <div class="socratic-card socratic-student-share-card">
-          <div class="socratic-card-header" style="align-items:flex-start;">
-            <span class="socratic-icon" style="background:#eff6ff; font-size:1.8rem; padding:8px; border-radius:10px; border:1px solid #bfdbfe;">🚀</span>
-            <div style="flex:1;">
-              <h4 style="font-size:1.15rem; font-weight:800; color:#1e3a8a; margin-bottom:4px;">رابط جلسة التعلّم السقراطي التفاعلية للطالب</h4>
-              <p style="font-size:0.86rem; color:var(--text-muted); line-height:1.6;">رابط تفاعلي مستقل وخاص بهذا الدرس يمكن نسخه وإرساله للطالب (عبر واتساب / كلاس روم / تيمز / منصة مدرستي) لدراسة الدرس ذاتياً عبر الحوار السقراطي وتفكيك المفاهيم الخاطئة والحصول على بطاقة إتقان معتمدة.</p>
-            </div>
-          </div>
-          <div class="socratic-share-actions-row">
-            <div class="socratic-url-display" title="رابط جلسة الطالب التفاعلية">
-              <span>socratic_session.html?lesson=${encodeURIComponent(lesson.id)}</span>
-            </div>
-            <div class="socratic-share-btns">
-              <button type="button" class="nav-btn primary" onclick="window.Platform.copySocraticStudentLink('${lesson.id}')">
-                📋 <span>نسخ رابط الطالب للمشاركة</span>
-              </button>
-              <button type="button" class="nav-btn success" onclick="window.Platform.openCurrentLessonHtmlGenerator()">
-                🌐 <span>مولد صفحة HTML التفاعلية</span>
-              </button>
-              <a href="socratic_session.html?lesson=${encodeURIComponent(lesson.id)}" target="_blank" class="nav-btn" style="background:#ffffff; border:1.5px solid #cbd5e1; color:#0f172a; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                🔗 <span>فتح الجلسة التفاعلية ↗</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
+  // ================= Interactive Tools Pane =================
   function renderLessonToolsPane(lesson, isSecFlag) {
     const isSec = typeof isSecFlag === 'boolean' ? isSecFlag : isSecondaryLesson(lesson);
     const dN = (v) => fmtStageDigits(v, isSec);
@@ -2220,9 +2262,9 @@
         <div class="tools-header-card" style="background:var(--bg-card); border:1px solid var(--border-light); border-radius:12px; padding:18px 20px; margin-bottom:16px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
             <div>
-              <div class="socratic-badge-pill" style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe;">🛠️ ${escHtml(dN(tools.widget_badge || 'بيئة التعلم الرقمية والمختبر النشط'))}</div>
+              <div class="tools-badge-pill">🛠️ ${escHtml(dN(tools.widget_badge || 'بيئة التعلم الرقمية والمختبر النشط'))}</div>
               <h3 style="font-size:1.25rem; font-weight:800; margin:6px 0; color:var(--text-main);">${escHtml(dN(tools.title || ('مختبر ' + lesson.title)))}</h3>
-              <p style="color:var(--text-muted); font-size:0.92rem; max-width:700px;">${escHtml(dN(tools.description || 'أداة تفاعلية مخصصة تدمج النمذجة البصرية بالاستقصاء الرياضي النشط.'))}</p>
+              <p style="color:var(--text-muted); font-size:0.92rem; max-width:700px;">${escHtml(dN(tools.description || 'أداة تفاعلية مخصصة تدمج النمذجة البصرية بالتطبيق العملي المباشر.'))}</p>
             </div>
             <div>
               <a href="${toolUrl}" target="_blank" class="nav-btn primary">
@@ -2267,14 +2309,17 @@
   function runToolAction(actionId, lessonId) {
     const lesson = window.CURRICULUM_DATA.lessons[lessonId];
     if (!lesson) return;
-    const tools = lesson.lesson_tools || {};
     if (actionId === 'whiteboard') {
       window.open('عرض_السبورة_التفاعلي_الشامل_المثلثات_SSS_SAS.html', '_blank');
     } else if (actionId === 'simulate') {
       const url = getRelevantToolFile(lessonId);
       window.open(url, '_blank');
     } else if (actionId === 'generate') {
-      alert(`🎯 تم توليد مسألة استقصائية جديدة لدرس: ${lesson.title}!\nيمكنك الآن استكشاف الحل ومناقشته في منصة سقراط.`);
+      if (window.ArabicUtils && window.ArabicUtils.showToast) {
+        window.ArabicUtils.showToast(`🎯 تم تجهيز نشاط تطبيقي إضافي لدرس: ${lesson.title}`, 'info', isSecondaryLesson(lesson));
+      } else {
+        alert(`🎯 تم تجهيز نشاط تطبيقي إضافي لدرس: ${lesson.title}`);
+      }
     } else {
       const url = getRelevantToolFile(lessonId);
       window.open(url, '_blank');
@@ -2283,10 +2328,13 @@
 
   // Determine relevant micro-app file based on lesson ID
   function getRelevantToolFile(lessonId) {
-    if (lessonId.startsWith('g6')) return 'منصة_سقراط_للرياضيات_سادس_ابتدائي.html';
-    if (lessonId.startsWith('g1s')) return 'عرض_السبورة_التفاعلي_الشامل_المثلثات_SSS_SAS.html';
-    if (lessonId.startsWith('g3m')) return 'صيغ_معادلة_المستقيم_حقيبة_تفاعلية.html';
-    return 'منصة_سقراط_للرياضيات_سادس_ابتدائي.html';
+    if (lessonId.startsWith('g1s') || lessonId.startsWith('g2s') || lessonId.startsWith('g3s')) {
+      return 'عرض_السبورة_التفاعلي_الشامل_المثلثات_SSS_SAS.html';
+    }
+    if (lessonId.startsWith('g3m') || lessonId.startsWith('g2m') || lessonId.startsWith('g1m')) {
+      return 'صيغ_معادلة_المستقيم_حقيبة_تفاعلية.html';
+    }
+    return 'عرض_السبورة_التفاعلي_الشامل_المثلثات_SSS_SAS.html';
   }
 
   // ================= Quiz Logic =================
@@ -2415,18 +2463,132 @@
     renderCurrentView();
   }
 
+  // ================= Subject Hub & Ready-to-Populate View =================
+  function renderSubjectHubView() {
+    const sub = getActiveSubjectObj();
+    const stages = getActiveStages();
+    const ph = state.selectedPlaceholder;
+    const allSubs = window.SubjectsRegistry ? window.SubjectsRegistry.getAllSubjects() : [sub];
+
+    let focusedBannerHtml = '';
+    if (ph && ph.gradeId) {
+      let targetGradeName = ph.gradeId;
+      let targetTermName = ph.termId === 'term2' ? 'الفصل الدراسي الثاني' : (ph.termId === 'nafis' ? 'حقيبة نافس الوطنية' : 'الفصل الدراسي الأول');
+      stages.forEach(st => {
+        (st.grades || []).forEach(g => {
+          if (g.id === ph.gradeId) targetGradeName = g.name;
+        });
+      });
+      focusedBannerHtml = `
+        <div class="hub-focus-card">
+          <div class="hub-focus-info">
+            <span class="hub-focus-pill">${sub.icon} ${escHtml(sub.name)} • ${escHtml(targetTermName)}</span>
+            <h3>${escHtml(targetGradeName)}</h3>
+            <p>هذا القسم منظّم ومهيأ بالكامل لاستقبال دروس وملفات وأسئلة <strong>${escHtml(sub.name)}</strong> (${escHtml(targetGradeName)} — ${escHtml(targetTermName)}).</p>
+          </div>
+          <div class="hub-focus-actions">
+            <button type="button" class="nav-btn primary" onclick="window.Platform.openBuilderFor('${sub.id}', '${ph.gradeId}', '${ph.termId}')">➕ إضافة درس لهذا الفصل الآن</button>
+            ${sub.id !== 'math' ? `<button type="button" class="nav-btn" onclick="window.Platform.selectSubject('math')">📐 العودة إلى الرياضيات</button>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    const html = `
+      <div class="subject-hub-container">
+        <div class="subject-hub-hero" style="--sub-accent:${sub.accent || '#2563eb'}">
+          <div class="subject-hub-hero-main">
+            <div class="subject-hub-icon">${sub.icon}</div>
+            <div>
+              <h2>مادة ${escHtml(sub.name)}</h2>
+              <p>${escHtml(sub.tagline || '')} — منظّمة لجميع المراحل الدراسية والفصلين الدراسيين</p>
+            </div>
+          </div>
+          <div class="subject-hub-hero-actions">
+            <button type="button" class="nav-btn primary" onclick="window.Platform.openBuilderFor('${sub.id}', '', 'term1')">➕ إضافة درس جديد</button>
+            <button type="button" class="nav-btn" onclick="window.Platform.switchView('visual-tree')">🗺️ خريطة المناهج</button>
+          </div>
+        </div>
+
+        <div class="subject-pills-bar" aria-label="التنقل السريع بين المواد">
+          ${allSubs.map(s => `
+            <button type="button" class="subject-pill-btn ${s.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}')">
+              <span>${s.icon}</span>
+              <span>${escHtml(s.name)}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        ${focusedBannerHtml}
+
+        <div class="subject-stages-stack">
+          ${stages.map(stage => {
+            const stageIsSec = stage.id === 'secondary';
+            const f = (v) => escHtml(fmtStageDigits(v, stageIsSec));
+            return `
+              <section class="subject-stage-card">
+                <div class="subject-stage-head">
+                  <h3>${stage.icon} ${f(stage.name)}</h3>
+                  <span class="subject-stage-badge">${f((stage.grades || []).length)} صفوف</span>
+                </div>
+                <div class="subject-grades-grid">
+                  ${(stage.grades || []).map(grade => {
+                    return `
+                      <div class="subject-grade-card">
+                        <div class="sgc-title">${f(grade.name)}</div>
+                        <div class="sgc-terms">
+                          ${(grade.terms || []).map(term => {
+                            const lessonCount = (term.chapters || []).reduce((acc, c) => acc + ((c.lessons || []).length), 0);
+                            const hasLessons = lessonCount > 0;
+                            const firstLessonId = hasLessons ? ((term.chapters.find(c => (c.lessons || []).length > 0) || {}).lessons[0].id) : '';
+                            return `
+                              <button type="button" class="sgc-term-chip ${hasLessons ? 'has-data' : ''} ${term.id === 'nafis' ? 'is-nafis' : ''}"
+                                onclick="${hasLessons ? `window.Platform.selectLesson('${firstLessonId}')` : `window.Platform.openBuilderFor('${sub.id}', '${grade.id}', '${term.id}')`}">
+                                <span>${f(term.name)}</span>
+                                <span class="sgc-term-stat">${hasLessons ? (f(lessonCount) + ' درساً ◂') : '+ إضافة'}</span>
+                              </button>
+                            `;
+                          }).join('')}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </section>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    viewportArea.innerHTML = html;
+  }
+
   // ================= Visual Tree View =================
   function renderVisualTree() {
-    const stages = window.CURRICULUM_DATA.stages || [];
+    const sub = getActiveSubjectObj();
+    const stages = getActiveStages();
+    const allSubs = window.SubjectsRegistry ? window.SubjectsRegistry.getAllSubjects() : [sub];
+
     let html = `
       <div class="visual-tree-container">
         <div class="tree-canvas-header">
           <div>
-            <h2 style="font-size:1.4rem; font-weight:800; color:var(--text-main);">🗺️ خريطة المناهج الدراسية التفاعلية الكاملة</h2>
-            <p style="color:var(--text-muted); font-size:0.9rem;">استعراض هيكلي شامل لكافة المراحل والصفوف الدراسية والفصول الثلاثة والأبواب والدروس:</p>
+            <h2 style="font-size:1.35rem; font-weight:800; color:var(--text-main);">🗺️ خريطة المناهج الشاملة — ${sub.icon} ${escHtml(sub.name)}</h2>
+            <p style="color:var(--text-muted); font-size:0.88rem;">جميع المراحل الدراسية والصفوف والفصلين الدراسيين ومسارات نافس في نظرة واحدة منظمة:</p>
           </div>
-          <button class="nav-btn primary" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint('tree') : window.print()">🖨️ طباعة المخطط الهيكلي</button>
+          <button class="nav-btn primary" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint('tree') : window.print()">🖨️ طباعة الخريطة</button>
         </div>
+
+        <div class="subject-pills-bar" style="margin-bottom:18px;">
+          ${allSubs.map(s => `
+            <button type="button" class="subject-pill-btn ${s.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}'); window.Platform.switchView('visual-tree');">
+              <span>${s.icon}</span>
+              <span>${escHtml(s.name)}</span>
+            </button>
+          `).join('')}
+        </div>
+
         <div class="tree-chart-wrapper">
     `;
 
@@ -2434,26 +2596,29 @@
       const stageIsSec = stage.id === 'secondary';
       const f = (v) => escHtml(fmtStageDigits(v, stageIsSec));
       html += `
-        <div style="margin-bottom:32px; background:var(--bg-page); border:1px solid var(--border-light); border-radius:var(--radius-lg); padding:20px;">
-          <h3 style="font-size:1.2rem; font-weight:800; color:#1e3a8a; margin-bottom:16px;">${stage.icon} ${f(stage.name)}</h3>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+        <div style="margin-bottom:24px; background:var(--bg-page); border:1px solid var(--border-light); border-radius:var(--radius-lg); padding:18px;">
+          <h3 style="font-size:1.12rem; font-weight:800; color:var(--primary); margin-bottom:14px;">${stage.icon} ${f(stage.name)}</h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
       `;
 
-      stage.grades.forEach(grade => {
+      (stage.grades || []).forEach(grade => {
         html += `
           <div class="tree-node-card">
-            <h4 style="font-size:1.05rem; font-weight:800; color:var(--text-main); margin-bottom:8px;">🎓 ${f(grade.name)}</h4>
+            <h4 style="font-size:0.98rem; font-weight:800; color:var(--text-main); margin-bottom:8px;">🎓 ${f(grade.name)}</h4>
             <div style="display:flex; flex-direction:column; gap:6px;">
         `;
 
-        grade.terms.forEach(term => {
+        (grade.terms || []).forEach(term => {
           if (state.termFilter !== 'all' && term.id !== state.termFilter) return;
           const chapters = term.chapters || [];
+          const hasCh = chapters.length > 0;
           html += `
-            <div style="background:var(--bg-card); border-right:3px solid #3b82f6; padding:8px 12px; border-radius:6px;">
-              <div style="font-weight:700; font-size:0.85rem; color:#1e40af; margin-bottom:4px;">${term.icon || '📅'} ${f(term.name)}</div>
-              <div style="font-size:0.78rem; color:var(--text-muted);">
-                ${chapters.map(ch => `<span style="display:block; padding:2px 0;">• ${f(ch.number)}: ${f(ch.title)}</span>`).join('')}
+            <div style="background:var(--bg-card); border-right:3px solid ${term.id === 'nafis' ? '#d97706' : (hasCh ? '#2563eb' : '#cbd5e1')}; padding:8px 12px; border-radius:6px;">
+              <div style="font-weight:700; font-size:0.83rem; color:${term.id === 'nafis' ? '#b45309' : 'var(--text-main)'}; margin-bottom:3px;">${term.icon || (term.id === 'nafis' ? '' : '📅 ')}${f(term.name)}</div>
+              <div style="font-size:0.76rem; color:var(--text-muted);">
+                ${hasCh
+                  ? chapters.map(ch => `<span style="display:block; padding:1.5px 0;">• ${f(ch.number)}: ${f(ch.title)}</span>`).join('')
+                  : `<span style="opacity:0.75;">مهيأ لإدراج الوحدات والدروس</span>`}
               </div>
             </div>
           `;
@@ -2481,13 +2646,14 @@
 
   // ================= Specialized Suites View =================
   function renderSuitesView() {
-    const tools = window.CURRICULUM_DATA.tools || [];
+    const rawTools = window.CURRICULUM_DATA.tools || [];
+    const tools = rawTools.filter(t => !/سقراط|socratic/i.test(((t && t.title) || '') + ' ' + ((t && t.file) || '') + ' ' + ((t && t.desc) || '')));
     let html = `
       <div class="visual-tree-container">
         <div class="tree-canvas-header">
           <div>
-            <h2 style="font-size:1.4rem; font-weight:800; color:var(--text-main);">🌟 الأجنحة والأدوات التفاعلية المدمجة</h2>
-            <p style="color:var(--text-muted); font-size:0.9rem;">مختبرات الذكاء الاصطناعي والسبورات الذكية وميادين المسابقات وسجلات المتابعة:</p>
+            <h2 style="font-size:1.35rem; font-weight:800; color:var(--text-main);">🌟 الأجنحة والأدوات التفاعلية المدمجة</h2>
+            <p style="color:var(--text-muted); font-size:0.88rem;">السبورات الذكية وميادين المسابقات وسجلات المتابعة:</p>
           </div>
         </div>
         <div class="vault-grid">
@@ -2498,9 +2664,9 @@
             <div class="vault-item-card">
               <div>
                 <div style="font-size:2.2rem; margin-bottom:10px;">${tool.icon}</div>
-                <h3 style="font-size:1.15rem; font-weight:800; color:var(--text-main); margin-bottom:6px;">${f(tool.title)}</h3>
+                <h3 style="font-size:1.1rem; font-weight:800; color:var(--text-main); margin-bottom:6px;">${f(tool.title)}</h3>
                 <span class="meta-badge" style="margin-bottom:10px;">${f(tool.target)}</span>
-                <p style="color:var(--text-muted); font-size:0.88rem; line-height:1.6;">${f(tool.desc)}</p>
+                <p style="color:var(--text-muted); font-size:0.86rem; line-height:1.6;">${f(tool.desc)}</p>
               </div>
               <div style="display:flex; gap:8px;">
                 <a href="${tool.file}" target="_blank" class="nav-btn primary" style="flex:1; justify-content:center;">
@@ -2518,13 +2684,14 @@
 
   // ================= Vault & PDF Downloads View =================
   function renderVaultView() {
-    const downloads = window.CURRICULUM_DATA.vault_downloads || [];
+    const rawDownloads = window.CURRICULUM_DATA.vault_downloads || [];
+    const downloads = rawDownloads.filter(d => !/سقراط|socratic/i.test(((d && d.title) || '') + ' ' + ((d && d.html) || '') + ' ' + ((d && d.pdf) || '')));
     let html = `
       <div class="visual-tree-container">
         <div class="tree-canvas-header">
           <div>
-            <h2 style="font-size:1.4rem; font-weight:800; color:var(--text-main);">📥 مركز التحميل والطباعة (PDF Vault)</h2>
-            <p style="color:var(--text-muted); font-size:0.9rem;">تحميل وتصفح الحقائب الشاملة وسجلات المتابعة والشهادات الرسمية بجودة طباعة كاملة:</p>
+            <h2 style="font-size:1.35rem; font-weight:800; color:var(--text-main);">📥 مركز التحميل والطباعة (PDF Vault)</h2>
+            <p style="color:var(--text-muted); font-size:0.88rem;">تحميل وتصفح الحقائب الشاملة وسجلات المتابعة والشهادات الرسمية بجودة طباعة كاملة:</p>
           </div>
         </div>
         <div class="vault-grid">
@@ -2535,7 +2702,7 @@
             <div class="vault-item-card">
               <div>
                 <span class="meta-badge green" style="margin-bottom:8px;">${f(item.badge)}</span>
-                <h3 style="font-size:1.05rem; font-weight:800; color:var(--text-main); line-height:1.5;">${f(item.title)}</h3>
+                <h3 style="font-size:1.02rem; font-weight:800; color:var(--text-main); line-height:1.5;">${f(item.title)}</h3>
               </div>
               <div style="display:flex; gap:8px;">
                 <a href="${item.pdf}" download class="nav-btn primary" style="flex:1; justify-content:center;">
@@ -2554,93 +2721,116 @@
     viewportArea.innerHTML = html;
   }
 
-  // ================= Builder View =================
+  // ================= Builder View (Multi-Subject × All 12 Grades × Both Terms) =================
   function renderBuilderView() {
+    const pre = state.builderPrefill || { subjectId: state.activeSubject || 'math', gradeId: 'g6', termId: 'term1' };
+    const allSubs = window.SubjectsRegistry ? window.SubjectsRegistry.getAllSubjects() : [getActiveSubjectObj()];
+    const gradesList = window.SubjectsRegistry ? window.SubjectsRegistry.getFlatGradesList(pre.subjectId) : [];
+
     let html = `
       <div class="objectives-card">
         <div class="card-section-title">
-          <span>➕ استوديو توسيع المناهج وإدراج الدروس الجديدة</span>
+          <span>➕ استوديو إضافة الدروس لجميع المواد والمراحل</span>
         </div>
-        <p style="color:var(--text-muted); font-size:0.92rem; margin-bottom:20px;">
-          يتيح هذا الاستوديو للمعلم (أ. محمد عبدالله جمعة) إدراج وحدات ودروس جديدة في الخطة الدراسية مع خططها وأسئلتها وحفظها محلياً:
+        <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:20px;">
+          أضف درساً جديداً لأي مادة دراسية ولأي صف من المراحل الثلاث وفي أي فصل دراسي ليظهر مباشرة في دليل المناهج:
         </p>
-        <form onsubmit="window.Platform.saveNewLesson(event)" style="display:flex; flex-direction:column; gap:16px; max-width:700px;">
-          <div>
-            <label style="display:block; font-weight:700; font-size:0.88rem; margin-bottom:6px;">الصف والمرحلة الدراسية:</label>
-            <select id="new-lesson-grade" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light);">
-              <option value="g6">الصف السادس الابتدائي</option>
-              <option value="g1m">الصف الأول المتوسط</option>
-              <option value="g2m">الصف الثاني المتوسط</option>
-              <option value="g3m">الصف الثالث المتوسط</option>
-              <option value="g1s">الصف الأول الثانوي (مسارات)</option>
-              <option value="g2s">الصف الثاني الثانوي (مسارات)</option>
-              <option value="g3s">الصف الثالث الثانوي (مسارات)</option>
-            </select>
+        <form onsubmit="window.Platform.saveNewLesson(event)" style="display:flex; flex-direction:column; gap:14px; max-width:720px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+            <div>
+              <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:6px;">المادة الدراسية:</label>
+              <select id="new-lesson-subject" onchange="window.Platform.syncBuilderGrades(this.value)" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--text-main);">
+                ${allSubs.map(s => `<option value="${s.id}" ${s.id === pre.subjectId ? 'selected' : ''}>${s.icon} ${escHtml(s.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:6px;">الصف والمرحلة الدراسية:</label>
+              <select id="new-lesson-grade" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--text-main);">
+                ${gradesList.map(g => `<option value="${g.id}" ${g.id === pre.gradeId ? 'selected' : ''}>${g.stageIcon} ${escHtml(g.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:6px;">الفصل الدراسي / المسار:</label>
+              <select id="new-lesson-term" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--text-main);">
+                <option value="term1" ${pre.termId === 'term1' ? 'selected' : ''}>الفصل الدراسي الأول</option>
+                <option value="term2" ${pre.termId === 'term2' ? 'selected' : ''}>الفصل الدراسي الثاني</option>
+                <option value="nafis" ${pre.termId === 'nafis' ? 'selected' : ''}>🏆 حقيبة نافس الوطنية</option>
+              </select>
+            </div>
           </div>
           <div>
-            <label style="display:block; font-weight:700; font-size:0.88rem; margin-bottom:6px;">الفصل الدراسي:</label>
-            <select id="new-lesson-term" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light);">
-              <option value="term1">الفصل الدراسي الأول</option>
-              <option value="term2">الفصل الدراسي الثاني</option>
-            </select>
+            <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:6px;">عنوان الدرس الجديد:</label>
+            <input id="new-lesson-title" type="text" placeholder="مثال: الدرس ١-١: العنوان الرئيسي للدرس" required style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--text-main);">
           </div>
           <div>
-            <label style="display:block; font-weight:700; font-size:0.88rem; margin-bottom:6px;">عنوان الدرس الجديد:</label>
-            <input id="new-lesson-title" type="text" placeholder="مثال: الدرس ٥-١: مساحة المثلث" required style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light);">
+            <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:6px;">أهداف الدرس (كل هدف في سطر):</label>
+            <textarea id="new-lesson-objectives" rows="4" placeholder="الهدف الأول...&#10;الهدف الثاني..." style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--text-main);"></textarea>
           </div>
-          <div>
-            <label style="display:block; font-weight:700; font-size:0.88rem; margin-bottom:6px;">أهداف الدرس (كل هدف في سطر):</label>
-            <textarea id="new-lesson-objectives" rows="4" placeholder="الهدف الأول...&#10;الهدف الثاني..." style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-light);"></textarea>
-          </div>
-          <button type="submit" class="nav-btn primary" style="padding:12px; font-size:1rem; justify-content:center;">
-            💾 حفظ الدرس وإدراجه في الخطة
+          <button type="submit" class="nav-btn primary" style="padding:12px; font-size:0.96rem; justify-content:center;">
+            💾 حفظ الدرس وإدراجه مباشرة في شجرة المنهج
           </button>
         </form>
       </div>
     `;
     viewportArea.innerHTML = html;
+    state.builderPrefill = null;
+  }
+
+  function syncBuilderGrades(subjectId) {
+    const sel = document.getElementById('new-lesson-grade');
+    if (!sel || !window.SubjectsRegistry) return;
+    const gradesList = window.SubjectsRegistry.getFlatGradesList(subjectId);
+    sel.innerHTML = gradesList.map(g => `<option value="${g.id}">${g.stageIcon} ${escHtml(g.name)}</option>`).join('');
   }
 
   function saveNewLesson(e) {
     e.preventDefault();
+    const subjectId = (document.getElementById('new-lesson-subject') && document.getElementById('new-lesson-subject').value) || 'math';
     const rawTitle = document.getElementById('new-lesson-title').value.trim();
     const grade = document.getElementById('new-lesson-grade').value;
     const term = document.getElementById('new-lesson-term').value;
     const objsText = document.getElementById('new-lesson-objectives').value.trim();
     const isSec = isSecondaryLesson(grade);
+    const subObj = window.SubjectsRegistry ? window.SubjectsRegistry.getSubject(subjectId) : { name: 'الرياضيات' };
+    const gradesList = window.SubjectsRegistry ? window.SubjectsRegistry.getFlatGradesList(subjectId) : [];
+    const gMeta = gradesList.find(g => g.id === grade) || { name: grade, stageId: isSec ? 'secondary' : (grade.endsWith('m') ? 'intermediate' : 'elementary'), stageName: '' };
     const title = fmtStageDigits(rawTitle, isSec);
     const objs = objsText.split('\n').map(o => fmtStageDigits(o.trim(), isSec)).filter(Boolean);
 
-    const newId = `${grade}-custom-${Date.now()}`;
+    const newId = `${subjectId}-${grade}-custom-${Date.now()}`;
     const newLessonObj = {
       id: newId,
+      subjectId: subjectId,
+      subjectName: subObj.name,
       gradeId: grade,
-      stageId: isSec ? 'secondary' : (grade.endsWith('m') ? 'intermediate' : 'elementary'),
+      stageId: gMeta.stageId,
       number: 'جديد',
       title: title,
-      grade: grade,
-      term: term,
-      chapter: 'وحدة مضافة حديثاً',
-      pages: 'ص مخصصة',
+      grade: gMeta.name,
+      stage: gMeta.stageName || '',
+      term: term === 'term2' ? 'الفصل الدراسي الثاني' : (term === 'nafis' ? 'حقيبة نافس الوطنية' : 'الفصل الدراسي الأول'),
+      term_id: term,
+      chapter: 'الدروس المضافة بواسطة المعلم',
+      pages: 'درس مضاف',
       status: 'completed',
       badge: 'مضاف حديثاً',
-      objectives: objs.length ? objs : ['تحقيق إتقان المفاهيم الرياضية المستهدفة.'],
+      objectives: objs.length ? objs : ['تحقيق إتقان نواتج التعلم المستهدفة في الدرس.'],
       plan_5es: {
-        engage: 'تهيئة جاذبة لربط المفاهيم.',
-        explore: 'استقصاء تعاوني.',
-        explain: 'تفسير القوانين.',
-        elaborate: 'ربط حياتي وتطبيقات.',
-        evaluate: 'تقويم ختامي.'
+        engage: 'تهيئة جاذبة لربط مفاهيم الدرس بالواقع.',
+        explore: 'نشاط استقصائي تعاوني للمتعلمين.',
+        explain: 'عرض وشرح المفاهيم والأفكار الرئيسة.',
+        elaborate: 'تطبيقات حياتية وتدريبات متدرجة.',
+        evaluate: 'تقويم ختامي للتحقق من الفهم.'
       },
       summary: {
         concept: title,
-        methods: ['مراجعة القوانين والتمارين'],
-        golden_rule: 'الدقة والتدريب المستمر يصنعان التميز الرياضي.',
-        solved_example: 'تطبيق تدريبي مباشر.'
+        methods: ['استيعاب المفاهيم الأساسية', 'التطبيق العملي على الأمثلة'],
+        golden_rule: 'الممارسة المنظمة والتدريب المتدرج يرسخان الفهم.',
+        solved_example: 'مثال تطبيقي مباشر على فكرة الدرس.'
       },
       worksheet: {
         title: `ورقة عمل: ${title}`,
-        questions: [{"q": "مسألة تدريبية أولى", "ans": "إجابة المسألة الأولى"}]
+        questions: [{ "q": "سؤال تدريبي أول", "ans": "إجابة السؤال الأول" }]
       },
       quiz: {
         mcq: [
@@ -2648,21 +2838,34 @@
             "q": `السؤال الأول حول ${title}:`,
             "options": ["خيار أ", "خيار ب", "خيار ج", "خيار د"],
             "correct": 0,
-            "explanation": "الشرح والتفسير الرياضي."
+            "explanation": "التفسير التعليمي للإجابة الصحيحة."
           }
         ],
         tf: [
           {
-            "statement": "هذه العبارة الرياضية صحيحة.",
+            "statement": "عبارة تقويمية مرتبطة بمفهوم الدرس.",
             "is_true": true,
-            "explanation": "تفسير الصواب والخطأ."
+            "explanation": "تفسير الإجابة."
           }
         ]
       }
     };
 
     window.CURRICULUM_DATA.lessons[newId] = newLessonObj;
-    alert('تم حفظ وإدراج الدرس الجديد بنجاح في الخطة الدراسية!');
+    if (window.SubjectsRegistry && typeof window.SubjectsRegistry.saveCustomLessonRecord === 'function') {
+      window.SubjectsRegistry.saveCustomLessonRecord({
+        id: newId,
+        subjectId: subjectId,
+        gradeId: grade,
+        termId: term,
+        lesson: newLessonObj
+      });
+    }
+    state.activeSubject = subjectId;
+    updateSubjectSwitcherUI();
+    if (window.ArabicUtils && window.ArabicUtils.showToast) {
+      window.ArabicUtils.showToast('✓ تم حفظ وإدراج الدرس الجديد بنجاح في شجرة المنهج!', 'success', isSec);
+    }
     selectLesson(newId);
   }
 
@@ -2691,6 +2894,11 @@
     toggleMobileNav,
     closeMobileNav,
     toggleMoreMenu,
+    toggleSubjectMenu,
+    selectSubject,
+    openEmptyTerm,
+    openBuilderFor,
+    syncBuilderGrades,
     openCurrentLessonHtmlGenerator,
     toggleTheme,
     goToPrevLesson,
@@ -2709,7 +2917,6 @@
     toggleAllSolutions,
     saveNewLesson,
     copyLessonQuestionToWord,
-    copySocraticStudentLink,
     toggleLessonQuestionInExam,
     addAllLessonQuestionsToExam,
     openImageLightbox,
@@ -2721,6 +2928,7 @@
     savePlatformState,
     syncUrlHash,
     getState: () => ({
+      activeSubject: state.activeSubject,
       activeView: state.activeView,
       currentLessonId: state.currentLessonId,
       activeLessonTab: state.activeLessonTab,

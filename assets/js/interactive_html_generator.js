@@ -124,7 +124,7 @@
         showRoadmap: true,
         sections: {
           objectives: true,
-          socratic: true,
+          socratic: false,
           explanation: true,
           pitfalls: true,
           quiz: true,
@@ -1457,7 +1457,7 @@
     const qOpts = hx.quizOptions || {};
 
     const showObj = secs.objectives !== false;
-    const showSoc = secs.socratic !== false;
+    const showSoc = false;
     const showExp = secs.explanation !== false;
     const showPit = secs.pitfalls !== false;
     const showQuiz = secs.quiz !== false;
@@ -2666,7 +2666,7 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
       printSolutionsInHtml: getChk('hm_print_sols', false),
       sections: {
         objectives: getChk('hm_sec_obj', true),
-        socratic: getChk('hm_sec_soc', true),
+        socratic: false,
         explanation: getChk('hm_sec_exp', true),
         pitfalls: getChk('hm_sec_pit', true),
         quiz: getChk('hm_sec_quiz', true),
@@ -2777,11 +2777,10 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
           <div class="html-admin-group">
             <div class="html-admin-group-title">📚 أقسام الدرس</div>
             <label><input type="checkbox" id="hm_sec_obj" ${hx.sections.objectives ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ١. الأهداف والمفاهيم</label>
-            <label><input type="checkbox" id="hm_sec_soc" ${hx.sections.socratic ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٢. المحاورة السقراطية</label>
-            <label><input type="checkbox" id="hm_sec_exp" ${hx.sections.explanation ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٣. الشرح والأمثلة</label>
-            <label><input type="checkbox" id="hm_sec_pit" ${hx.sections.pitfalls ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٤. فخاخ التفكير</label>
-            <label><input type="checkbox" id="hm_sec_quiz" ${hx.sections.quiz ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٥. الاختبار التفاعلي</label>
-            <label><input type="checkbox" id="hm_sec_cls" ${hx.sections.closure ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٦. الغلق والواجب</label>
+            <label><input type="checkbox" id="hm_sec_exp" ${hx.sections.explanation ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٢. الشرح والأمثلة</label>
+            <label><input type="checkbox" id="hm_sec_pit" ${hx.sections.pitfalls ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٣. فخاخ التفكير</label>
+            <label><input type="checkbox" id="hm_sec_quiz" ${hx.sections.quiz ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٤. الاختبار التفاعلي</label>
+            <label><input type="checkbox" id="hm_sec_cls" ${hx.sections.closure ? 'checked' : ''} onchange="window.InteractiveHtmlGenerator._refreshModalPreview()"> ٥. الغلق والواجب</label>
           </div>
           <div class="html-admin-group">
             <div class="html-admin-group-title">🏛️ الترويسة والواجهة</div>
@@ -2837,8 +2836,8 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
             <button class="nav-chip-btn" onclick="window.InteractiveHtmlGenerator.copyLessonHtmlCode('${lessonId}')" title="نسخ الكود البرمجي HTML">
               <span>📋 نسخ كود HTML</span>
             </button>
-            <button class="nav-chip-btn" onclick="window.InteractiveHtmlGenerator.copyDirectStudentLink('${lessonId}')" title="نسخ رابط الطالب التفاعلي بالمنهج السقراطي">
-              <span>🔗 رابط الطالب السقراطي</span>
+            <button class="nav-chip-btn" onclick="window.InteractiveHtmlGenerator.copyDirectStudentLink('${lessonId}')" title="نسخ رابط الدرس التفاعلي المباشر للطالب">
+              <span>🔗 رابط الدرس للطالب</span>
             </button>
             <button class="nav-chip-btn" style="background:#eef2ff; color:#3730a3; border-color:#818cf8;" onclick="var lid='${lessonId}'; window.InteractiveHtmlGenerator._closeGeneratorModal(); window.InteractiveHtmlGenerator.showMultiLessonModal([lid]);" title="اختيار عدة دروس وتصديرها في صفحة HTML تفاعلية واحدة">
               <span>📚 تجميع عدة دروس</span>
@@ -2867,13 +2866,13 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
 
   function copyDirectStudentLink(lessonId) {
     const origin = (typeof window !== 'undefined' && window.location) ? window.location.origin + window.location.pathname : '';
-    const url = `${origin}?lesson=${encodeURIComponent(lessonId)}&view=socratic`;
+    const url = `${origin}#view=cockpit&lesson=${encodeURIComponent(lessonId)}&tab=summary`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(() => {
-        alert(`✓ تم نسخ رابط الدرس التفاعلي بالمنهج السقراطي:\n\n${url}\n\nيمكنك إرساله مباشرة للطلاب عبر المنصة أو البريد أو وسائل التواصل.`);
+        alert(`✓ تم نسخ رابط الدرس التفاعلي للطالب:\n\n${url}\n\nيمكنك إرساله مباشرة للطلاب عبر المنصة أو البريد أو وسائل التواصل.`);
       });
     } else {
-      prompt('رابط الطالب التفاعلي المباشر بالمنهج السقراطي:', url);
+      prompt('رابط الطالب التفاعلي المباشر:', url);
     }
   }
 
@@ -3041,7 +3040,7 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
     _multiStudioState.printSolutionsInHtml = chk('ml_print_sols', _multiStudioState.printSolutionsInHtml);
     _multiStudioState.sections = {
       objectives: chk('ml_sec_obj', true),
-      socratic: chk('ml_sec_soc', true),
+      socratic: false,
       explanation: chk('ml_sec_exp', true),
       pitfalls: chk('ml_sec_pit', true),
       quiz: chk('ml_sec_quiz', true),
@@ -3389,7 +3388,7 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
       search: '',
       activeTab: 'builder',
       bundleTitle: defaultTitle,
-      bundleSubtitle: 'مراجعة تفاعلية متدرجة بالمنهج السقراطي مع اختبار تجميعي وتتبع تقدم الطالب',
+      bundleSubtitle: 'مراجعة تفاعلية شاملة ومتدرجة مع اختبار تجميعي وتتبع تقدم الطالب',
       viewMode: 'tabs',
       includeCombinedQuiz: true,
       combinedPerLesson: 2,
@@ -3400,7 +3399,7 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
       printSolutionsInHtml: !!hx.printSolutionsInHtml,
       sections: {
         objectives: secs.objectives !== false,
-        socratic: secs.socratic !== false,
+        socratic: false,
         explanation: secs.explanation !== false,
         pitfalls: secs.pitfalls !== false,
         quiz: secs.quiz !== false,
@@ -3518,7 +3517,6 @@ ${buildStandaloneHeadHtml(bundleTitle, printSolutionsInHtml, true)}
                   <div class="multi-sec-checks">
                     <span>الأقسام:</span>
                     <label><input type="checkbox" id="ml_sec_obj" ${st.sections.objectives ? 'checked' : ''}> الأهداف</label>
-                    <label><input type="checkbox" id="ml_sec_soc" ${st.sections.socratic ? 'checked' : ''}> سقراط</label>
                     <label><input type="checkbox" id="ml_sec_exp" ${st.sections.explanation ? 'checked' : ''}> الشرح</label>
                     <label><input type="checkbox" id="ml_sec_pit" ${st.sections.pitfalls ? 'checked' : ''}> الفخاخ</label>
                     <label><input type="checkbox" id="ml_sec_quiz" ${st.sections.quiz ? 'checked' : ''}> الاختبار</label>

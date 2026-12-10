@@ -45,7 +45,6 @@
         summary: true,
         explain: true,
         worksheet: true,
-        socratic: false,
         tools: false,
         quiz: true
       }
@@ -62,7 +61,7 @@
       showRoadmap: true,
       sections: {
         objectives: true,
-        socratic: true,
+        socratic: false,
         explanation: true,
         pitfalls: true,
         quiz: true,
@@ -318,7 +317,7 @@
     if (p.showBorderFrame) body.classList.add('raed-print-border-frame');
 
     // Mark individual lesson tab panes for print inclusion/exclusion
-    const tabIds = ['prep', 'summary', 'explain', 'worksheet', 'socratic', 'tools', 'quiz'];
+    const tabIds = ['prep', 'summary', 'explain', 'worksheet', 'tools', 'quiz'];
     tabIds.forEach(function (t) {
       const el = document.getElementById('tab-' + t);
       if (!el) return;
@@ -447,7 +446,6 @@
               <label class="raed-ctrl-check"><input type="checkbox" id="qp_sec_summary" ${p.sections.summary ? 'checked' : ''}><span>📚 الملخص والمفاهيم</span></label>
               <label class="raed-ctrl-check"><input type="checkbox" id="qp_sec_explain" ${p.sections.explain ? 'checked' : ''}><span>🧠 الشارح بالأمثلة</span></label>
               <label class="raed-ctrl-check"><input type="checkbox" id="qp_sec_worksheet" ${p.sections.worksheet ? 'checked' : ''}><span>📄 ورقة العمل</span></label>
-              <label class="raed-ctrl-check"><input type="checkbox" id="qp_sec_socratic" ${p.sections.socratic ? 'checked' : ''}><span>🏛️ منصة سقراط التوليدية</span></label>
               <label class="raed-ctrl-check"><input type="checkbox" id="qp_sec_tools" ${p.sections.tools ? 'checked' : ''}><span>🖥️ المختبر التفاعلي</span></label>
               <label class="raed-ctrl-check"><input type="checkbox" id="qp_sec_quiz" ${p.sections.quiz ? 'checked' : ''}><span>📝 الاختبار المقنن</span></label>
             </div>
@@ -553,7 +551,6 @@
           summary: !!(document.getElementById('qp_sec_summary') && document.getElementById('qp_sec_summary').checked),
           explain: !!(document.getElementById('qp_sec_explain') && document.getElementById('qp_sec_explain').checked),
           worksheet: !!(document.getElementById('qp_sec_worksheet') && document.getElementById('qp_sec_worksheet').checked),
-          socratic: !!(document.getElementById('qp_sec_socratic') && document.getElementById('qp_sec_socratic').checked),
           tools: !!(document.getElementById('qp_sec_tools') && document.getElementById('qp_sec_tools').checked),
           quiz: !!(document.getElementById('qp_sec_quiz') && document.getElementById('qp_sec_quiz').checked)
         }
@@ -674,7 +671,6 @@
             <label class="raed-ctrl-check"><input type="checkbox" id="dir_p_summary" ${p.sections.summary ? 'checked' : ''}><span>📚 الملخص والمفاهيم</span></label>
             <label class="raed-ctrl-check"><input type="checkbox" id="dir_p_explain" ${p.sections.explain ? 'checked' : ''}><span>🧠 الشارح بالأمثلة</span></label>
             <label class="raed-ctrl-check"><input type="checkbox" id="dir_p_worksheet" ${p.sections.worksheet ? 'checked' : ''}><span>📄 ورقة العمل</span></label>
-            <label class="raed-ctrl-check"><input type="checkbox" id="dir_p_socratic" ${p.sections.socratic ? 'checked' : ''}><span>🏛️ منصة سقراط</span></label>
             <label class="raed-ctrl-check"><input type="checkbox" id="dir_p_tools" ${p.sections.tools ? 'checked' : ''}><span>🖥️ المختبر التفاعلي</span></label>
             <label class="raed-ctrl-check"><input type="checkbox" id="dir_p_quiz" ${p.sections.quiz ? 'checked' : ''}><span>📝 الاختبار المقنن</span></label>
           </div>
@@ -731,11 +727,10 @@
           <div class="raed-ctrl-card-title">📚 الأقسام والمحطات التي تظهر للطالب في ملف HTML</div>
           <div class="raed-ctrl-checks-grid">
             <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_obj" ${x.sections.objectives ? 'checked' : ''}><span>🎯 ١. نواتج التعلم والمفاهيم الأساسية</span></label>
-            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_soc" ${x.sections.socratic ? 'checked' : ''}><span>🏛️ ٢. المحاورة السقراطية التفاعلية</span></label>
-            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_exp" ${x.sections.explanation ? 'checked' : ''}><span>📖 ٣. الشرح والأمثلة المحلولة</span></label>
-            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_pit" ${x.sections.pitfalls ? 'checked' : ''}><span>⚠️ ٤. فخاخ التفكير والأخطاء الشائعة</span></label>
-            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_quiz" ${x.sections.quiz ? 'checked' : ''}><span>📝 ٥. الاختبار الذاتي التفاعلي</span></label>
-            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_cls" ${x.sections.closure ? 'checked' : ''}><span>🏁 ٦. الغلق والواجب المنزلي</span></label>
+            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_exp" ${x.sections.explanation ? 'checked' : ''}><span>📖 ٢. الشرح والأمثلة المحلولة</span></label>
+            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_pit" ${x.sections.pitfalls ? 'checked' : ''}><span>⚠️ ٣. فخاخ التفكير والأخطاء الشائعة</span></label>
+            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_quiz" ${x.sections.quiz ? 'checked' : ''}><span>📝 ٤. الاختبار الذاتي التفاعلي</span></label>
+            <label class="raed-ctrl-check"><input type="checkbox" id="dir_h_sec_cls" ${x.sections.closure ? 'checked' : ''}><span>🏁 ٥. الغلق والواجب المنزلي</span></label>
           </div>
         </div>
 
@@ -844,7 +839,6 @@
           summary: !!(document.getElementById('dir_p_summary') && document.getElementById('dir_p_summary').checked),
           explain: !!(document.getElementById('dir_p_explain') && document.getElementById('dir_p_explain').checked),
           worksheet: !!(document.getElementById('dir_p_worksheet') && document.getElementById('dir_p_worksheet').checked),
-          socratic: !!(document.getElementById('dir_p_socratic') && document.getElementById('dir_p_socratic').checked),
           tools: !!(document.getElementById('dir_p_tools') && document.getElementById('dir_p_tools').checked),
           quiz: !!(document.getElementById('dir_p_quiz') && document.getElementById('dir_p_quiz').checked)
         }
@@ -869,7 +863,7 @@
         printSolutionsInHtml: !!(document.getElementById('dir_h_print_sols') && document.getElementById('dir_h_print_sols').checked),
         sections: {
           objectives: !!(document.getElementById('dir_h_sec_obj') && document.getElementById('dir_h_sec_obj').checked),
-          socratic: !!(document.getElementById('dir_h_sec_soc') && document.getElementById('dir_h_sec_soc').checked),
+          socratic: false,
           explanation: !!(document.getElementById('dir_h_sec_exp') && document.getElementById('dir_h_sec_exp').checked),
           pitfalls: !!(document.getElementById('dir_h_sec_pit') && document.getElementById('dir_h_sec_pit').checked),
           quiz: !!(document.getElementById('dir_h_sec_quiz') && document.getElementById('dir_h_sec_quiz').checked),

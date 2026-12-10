@@ -5,13 +5,14 @@
  * ==========================================================================
  */
 
-const CACHE_NAME = 'alraed-platform-v31';
+const CACHE_NAME = 'alraed-platform-v32';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './assets/css/platform.css',
   './assets/js/arabic_utils.js',
+  './assets/js/subjects_registry.js',
   './assets/js/pwa_manager.js',
   './assets/js/platform.js',
   './assets/js/concept_explainer.js',

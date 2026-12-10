@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="bingbot" content="noindex, nofollow">
-  <title>منصة الرائد التعليمية الذكية للرياضيات | أ. محمد عبدالله جمعة</title>
+  <title>منصة الرائد التعليمية الذكية | أ. محمد عبدالله جمعة</title>
   
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
   <script src="assets/vendor/katex/auto-render.min.js?v=20261202_v16"></script>
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="assets/css/platform.css?v=20261205_v25">
+  <link rel="stylesheet" href="assets/css/platform.css?v=20261210_v32">
   
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -36,16 +36,28 @@
 </head>
 <body>
 
-  <!-- ================= Top Navigation Bar ================= -->
+  <!-- ================= Top Navigation Bar (Unified & Clutter-Free) ================= -->
   <header class="platform-navbar">
-    <div class="nav-brand" onclick="window.Platform.switchView('cockpit')">
-      <img src="assets/img/my_logo.png" alt="شعار المنصة" class="nav-logo" onerror="this.style.display='none'">
-      <div class="nav-titles">
-        <div class="nav-title-row">
-          <span class="nav-title-text">منصة الرائد التعليمية</span>
-          <span class="nav-badge-pill">الإصدار ٢.٠</span>
+    <div class="nav-brand-group">
+      <div class="nav-brand" onclick="window.Platform.switchView('cockpit')" title="العودة إلى مركز الدرس">
+        <img src="assets/img/my_logo.png" alt="شعار المنصة" class="nav-logo" onerror="this.style.display='none'">
+        <div class="nav-titles">
+          <div class="nav-title-row">
+            <span class="nav-title-text">منصة الرائد</span>
+            <span class="nav-badge-pill">٢.٥</span>
+          </div>
+          <p class="nav-teacher-tag">أ. محمد عبدالله جمعة</p>
         </div>
-        <p class="nav-teacher-tag">أ. محمد عبدالله جمعة • خبير تدريس الرياضيات</p>
+      </div>
+
+      <!-- Active Subject Switcher -->
+      <div class="nav-subject-wrap" id="nav-subject-wrap">
+        <button type="button" class="nav-subject-trigger" onclick="window.Platform.toggleSubjectMenu(event)" title="تبديل المادة الدراسية (جميع المراحل والفصلين)">
+          <span class="nav-sub-icon" id="nav-subject-icon">📐</span>
+          <span class="nav-sub-name" id="nav-subject-name">الرياضيات</span>
+          <span class="nav-sub-caret">▾</span>
+        </button>
+        <div class="nav-subject-dropdown" id="nav-subject-menu" role="menu"></div>
       </div>
     </div>
 
@@ -55,56 +67,50 @@
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
-      <input type="text" id="nav-search" class="nav-search-input" placeholder="ابحث في المناهج والمسائل (Ctrl + K)...">
+      <input type="text" id="nav-search" class="nav-search-input" placeholder="ابحث في المناهج والدروس (Ctrl + K)...">
       <span class="nav-search-kbd">Ctrl K</span>
     </div>
 
-    <!-- Quick Navigation Actions (Streamlined: Core Actions + Organized Dropdown) -->
+    <!-- Unified Primary Actions (Zero Duplication) -->
     <div class="nav-actions">
-      <button class="nav-chip-btn" id="btn-theme-toggle" title="تبديل الوضع الليلي والنهاري">
-        <span class="nav-chip-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
-        </span>
-        <span class="nav-chip-label">الوضع الليلي</span>
+      <button type="button" class="nav-chip-btn view-tab-btn active" data-view="cockpit" title="مركز الدرس التفاعلي">
+        <span class="nav-chip-icon">🎯</span>
+        <span class="nav-chip-label">الدرس</span>
       </button>
 
-      <button class="nav-chip-btn" onclick="window.Platform.switchView('question-bank')" title="بنك الأسئلة الشامل">
-        <span class="nav-chip-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v4M12 14v4M16 14v4"></path>
-          </svg>
-        </span>
+      <button type="button" class="nav-chip-btn view-tab-btn" data-view="question-bank" title="بنك الأسئلة الشامل">
+        <span class="nav-chip-icon">🏦</span>
         <span class="nav-chip-label">بنك الأسئلة</span>
       </button>
 
-      <button class="nav-chip-btn primary" onclick="window.Platform.switchView('exam-builder')" title="منشئ الاختبارات">
+      <button type="button" class="nav-chip-btn primary view-tab-btn" data-view="exam-builder" title="منشئ الاختبارات">
         <span class="nav-chip-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="9" y1="13" x2="15" y2="13"></line>
-            <line x1="9" y1="17" x2="13" y2="17"></line>
-          </svg>
+          📝
           <span class="exam-count-badge" id="nav-exam-count-badge">٠</span>
         </span>
-        <span class="nav-chip-label">منشئ الاختبارات</span>
+        <span class="nav-chip-label">الاختبارات</span>
       </button>
 
-      <!-- Barcode / QR Code Quick Trigger -->
-      <button class="nav-chip-btn barcode-btn" onclick="window.PWAManager && window.PWAManager.openBarcodeModal()" title="باركود المنصة لمسحه بالجوال">
-        <span class="nav-chip-icon">📱</span>
-        <span class="nav-chip-label">باركود</span>
-      </button>
-
-      <!-- Secondary & Supervisory Tools Dropdown -->
+      <!-- Organized More Tools Dropdown -->
       <div class="nav-more-wrap" id="nav-more-wrap">
-        <button type="button" class="nav-chip-btn nav-more-trigger" onclick="window.Platform.toggleMoreMenu(event)" title="أدوات ومختبرات المنصة الإضافية">
-          <span class="nav-chip-icon">⚡</span>
-          <span class="nav-chip-label">الأدوات ▾</span>
+        <button type="button" class="nav-chip-btn nav-more-trigger" onclick="window.Platform.toggleMoreMenu(event)" title="خريطة المناهج والأدوات الإضافية">
+          <span class="nav-chip-icon">⋯</span>
+          <span class="nav-chip-label">المزيد ▾</span>
         </button>
         <div class="nav-more-dropdown" id="nav-more-menu" role="menu">
+          <button type="button" class="nav-more-item" onclick="window.Platform.switchView('visual-tree'); window.Platform.toggleMoreMenu();">
+            <span>🗺️</span>
+            <span>خريطة المناهج والمراحل الشاملة</span>
+          </button>
+          <button type="button" class="nav-more-item" onclick="window.Platform.switchView('subject-hub'); window.Platform.toggleMoreMenu();">
+            <span>📚</span>
+            <span>دليل المواد والصفوف (١٢ صفاً × فصلين)</span>
+          </button>
+          <button type="button" class="nav-more-item" onclick="window.Platform.switchView('builder'); window.Platform.toggleMoreMenu();">
+            <span>➕</span>
+            <span>استوديو إضافة درس لأي مادة</span>
+          </button>
+          <div class="nav-more-divider"></div>
           <button type="button" class="nav-more-item" onclick="window.Platform.switchView('suites'); window.Platform.toggleMoreMenu();">
             <span>⭐</span>
             <span>الأجنحة والمختبرات التفاعلية</span>
@@ -113,13 +119,18 @@
             <span>📥</span>
             <span>مركز التحميل والطباعة (PDF)</span>
           </button>
-          <button type="button" class="nav-more-item" onclick="window.Platform.switchView('builder'); window.Platform.toggleMoreMenu();">
-            <span>➕</span>
-            <span>استوديو إضافة درس</span>
-          </button>
           <button type="button" class="nav-more-item" onclick="window.InteractiveHtmlGenerator && window.InteractiveHtmlGenerator.showMultiLessonModal(); window.Platform.toggleMoreMenu();">
             <span>🌐</span>
             <span>حقيبة HTML تفاعلية (مجموعة دروس)</span>
+          </button>
+          <div class="nav-more-divider"></div>
+          <button type="button" class="nav-more-item" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint() : window.print(); window.Platform.toggleMoreMenu();">
+            <span>🖨️</span>
+            <span>طباعة الصفحة الحالية</span>
+          </button>
+          <button type="button" class="nav-more-item" onclick="window.PWAManager && window.PWAManager.openBarcodeModal(); window.Platform.toggleMoreMenu();">
+            <span>📱</span>
+            <span>باركود المنصة للجوال</span>
           </button>
           <button type="button" class="nav-more-item pwa-install-btn" onclick="window.PWAManager && window.PWAManager.installPWA(); window.Platform.toggleMoreMenu();">
             <span>📲</span>
@@ -127,6 +138,15 @@
           </button>
         </div>
       </div>
+
+      <button class="nav-chip-btn icon-only-desktop" id="btn-theme-toggle" title="تبديل الوضع الليلي والنهاري">
+        <span class="nav-chip-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </span>
+        <span class="nav-chip-label">الوضع الليلي</span>
+      </button>
 
       <!-- User Profile & Single Active Session Widget -->
       <div id="nav-auth-container" class="nav-auth-container"></div>
@@ -162,7 +182,13 @@
         </div>
         <button class="mobile-nav-close" onclick="window.Platform.closeMobileNav()" title="إغلاق">✕</button>
       </div>
-      
+
+      <!-- Mobile Subjects Quick Switcher -->
+      <div class="mobile-subjects-section">
+        <div class="mobile-subjects-label">📚 المواد الدراسية:</div>
+        <div class="mobile-subject-pills" id="mobile-subject-pills"></div>
+      </div>
+
       <div class="mobile-nav-list">
         <button class="mobile-nav-item active" onclick="window.Platform.switchView('cockpit'); window.Platform.closeMobileNav();">
           <span class="m-icon">🎯</span>
@@ -172,38 +198,38 @@
           <span class="m-icon">📋</span>
           <span class="m-label">التحضير الميداني الشامل</span>
         </button>
-        <button class="mobile-nav-item" onclick="window.Platform.switchView('cockpit'); window.Platform.switchLessonTab('socratic'); window.Platform.closeMobileNav();">
-          <span class="m-icon">🏛️</span>
-          <span class="m-label">منصة سقراط التوليدية</span>
-        </button>
-        <button class="mobile-nav-item" onclick="window.Platform.openCurrentLessonHtmlGenerator(); window.Platform.closeMobileNav();">
-          <span class="m-icon">🌐</span>
-          <span class="m-label">مولد الصفحات التفاعلية (HTML)</span>
-        </button>
         <button class="mobile-nav-item" onclick="window.Platform.switchView('question-bank'); window.Platform.closeMobileNav();">
           <span class="m-icon">🏦</span>
-          <span class="m-label">بنك الأسئلة الشامل (3 ث / 2 ث / 1 ث / ٣ م / ١ م / ٦ ب)</span>
+          <span class="m-label">بنك الأسئلة الشامل</span>
         </button>
         <button class="mobile-nav-item" onclick="window.Platform.switchView('exam-builder'); window.Platform.closeMobileNav();">
           <span class="m-icon">📝</span>
           <span class="m-label">منشئ الاختبارات المدرسية</span>
         </button>
+        <button class="mobile-nav-item" onclick="window.Platform.switchView('visual-tree'); window.Platform.closeMobileNav();">
+          <span class="m-icon">🗺️</span>
+          <span class="m-label">خريطة المناهج والمراحل</span>
+        </button>
+        <button class="mobile-nav-item" onclick="window.Platform.switchView('builder'); window.Platform.closeMobileNav();">
+          <span class="m-icon">➕</span>
+          <span class="m-label">إضافة درس لأي مادة</span>
+        </button>
+        <button class="mobile-nav-item" onclick="window.Platform.openCurrentLessonHtmlGenerator(); window.Platform.closeMobileNav();">
+          <span class="m-icon">🌐</span>
+          <span class="m-label">مولد الصفحات التفاعلية (HTML)</span>
+        </button>
         <button class="mobile-nav-item" onclick="window.Platform.switchView('suites'); window.Platform.closeMobileNav();">
-          <span class="m-icon">🏛️</span>
+          <span class="m-icon">⭐</span>
           <span class="m-label">الأجنحة التفاعلية والمختبرات</span>
         </button>
         <button class="mobile-nav-item" onclick="window.Platform.switchView('vault'); window.Platform.closeMobileNav();">
           <span class="m-icon">💾</span>
-          <span class="m-label">مركز التحميل وحفظ الدروس</span>
-        </button>
-        <button class="mobile-nav-item" onclick="window.Platform.switchView('builder'); window.Platform.closeMobileNav();">
-          <span class="m-icon">➕</span>
-          <span class="m-label">إضافة درس للمنهج</span>
+          <span class="m-label">مركز التحميل (PDF)</span>
         </button>
         <div style="border-top:1px solid rgba(255,255,255,0.1); margin:10px 0;"></div>
         <button class="mobile-nav-item" onclick="window.Platform.toggleSidebar(); window.Platform.closeMobileNav();">
           <span class="m-icon">📚</span>
-          <span class="m-label">دليل المناهج (تصفح الفصول)</span>
+          <span class="m-label">دليل المناهج (المراحل والصفوف)</span>
         </button>
         <button class="mobile-nav-item" onclick="window.PWAManager && window.PWAManager.installPWA(); window.Platform.closeMobileNav();" style="background:rgba(16,185,129,0.2); color:#4ade80; font-weight:800;">
           <span class="m-icon">📥</span>
@@ -253,47 +279,16 @@
       </div>
     </aside>
 
-    <!-- Main Viewport Content Area -->
+    <!-- Main Viewport Content Area (Clean & Uncluttered) -->
     <main class="app-viewport">
-      
-      <!-- Views Navigation Bar -->
-      <div class="viewport-top-tabs">
-        <div class="view-switcher-group">
-          <button type="button" class="sidebar-open-pill" id="sidebar-open-pill" onclick="window.Platform.toggleSidebar()" title="إظهار دليل المناهج" style="display:none;">
-            📚 دليل المناهج ◀
-          </button>
-          <button class="view-tab-btn active" data-view="cockpit">
-            🎯 مركز الدرس التفاعلي
-          </button>
-          <button class="view-tab-btn" data-view="question-bank" title="بنك الأسئلة الشامل لجميع المراحل الدراسية الست">
-            🏦 بنك الأسئلة الشامل
-          </button>
-          <button class="view-tab-btn" data-view="exam-builder" title="منشئ الاختبارات (فترة / نهائي)">
-            📝 منشئ الاختبارات <span class="exam-count-badge" id="exam-count-badge">٠</span>
-          </button>
-          <button class="view-tab-btn" data-view="visual-tree">
-            🗺️ خريطة المناهج
-          </button>
-          <button class="view-tab-btn" data-view="suites">
-            🌟 الأجنحة التفاعلية
-          </button>
-          <button class="view-tab-btn" data-view="vault">
-            📥 مركز التحميل (PDF)
-          </button>
-          <button class="view-tab-btn" data-view="builder">
-            ➕ إضافة درس
-          </button>
-        </div>
-        <div class="viewport-print-wrap">
-          <button class="nav-btn viewport-print-btn" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint() : window.print()">🖨️ طباعة الصفحة الحالية</button>
-        </div>
-      </div>
+      <button type="button" class="sidebar-open-pill floating-open-pill" id="sidebar-open-pill" onclick="window.Platform.toggleSidebar()" title="إظهار دليل المناهج" style="display:none;">
+        📚 دليل المناهج ◀
+      </button>
 
       <!-- Dynamic Content Injection Container -->
       <div id="app-viewport">
         <!-- Content injected dynamically by platform.js -->
       </div>
-
     </main>
 
   </div>
@@ -308,7 +303,7 @@
   <!-- Scripts -->
   <script src="assets/js/arabic_utils.js?v=20261210_v31"></script>
   <script src="assets/js/firebase_auth_manager.js?v=20261202_v17"></script>
-  <script src="assets/js/print_and_html_manager.js?v=20261202_v17"></script>
+  <script src="assets/js/print_and_html_manager.js?v=20261210_v32"></script>
   <script src="assets/js/lesson_prep_manager.js?v=20261209_v30"></script>
   <script src="assets/js/grade6_book_data.js?v=20261202_v16"></script>
   <script src="assets/js/grade6_nafis_data.js?v=20261210_v31"></script>
@@ -319,14 +314,15 @@
   <script src="assets/js/grade2s_book_data.js?v=20261202_v16"></script>
   <script src="assets/js/grade3s_book_data.js?v=20261202_v16"></script>
   <script src="assets/js/curriculum_tree.js?v=20261210_v31"></script>
+  <script src="assets/js/subjects_registry.js?v=20261210_v32"></script>
   <script src="assets/js/exam_exporter.js?v=20261205_v28"></script>
   <script src="assets/js/question_bank.js?v=20261210_v31"></script>
   <script src="assets/js/saved_exams_data.js?v=20261205_v29"></script>
   <script src="assets/js/exam_builder.js?v=20261210_v31"></script>
-  <script src="assets/js/interactive_html_generator.js?v=20261203_v21"></script>
+  <script src="assets/js/interactive_html_generator.js?v=20261210_v32"></script>
   <script src="assets/js/concept_explainer.js?v=20261210_v31"></script>
   <script src="assets/js/pwa_manager.js?v=20261202_v16"></script>
-  <script src="assets/js/platform.js?v=20261210_v31"></script>
+  <script src="assets/js/platform.js?v=20261210_v32"></script>
 
 </body>
 </html>

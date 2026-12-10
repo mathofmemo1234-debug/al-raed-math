@@ -85,10 +85,10 @@
       icon: '🔬',
       accent: '#059669',
       tagline: 'العلوم العامة والفيزياء والكيمياء والأحياء',
-      status: 'ready',
-      statusLabel: 'مهيأة للإدراج',
-      hasQuestionBank: false,
-      hasExamBuilder: false,
+      status: 'active',
+      statusLabel: 'متاحة (أول متوسط ف١)',
+      hasQuestionBank: true,
+      hasExamBuilder: true,
       hasNafisTrack: true,
       supportsMathTools: false,
       blueprint: STANDARD_STAGES_BLUEPRINT
@@ -312,16 +312,55 @@
       id: stBp.id,
       name: stBp.name,
       icon: stBp.icon,
-      grades: stBp.grades.map(gBp => ({
-        id: sub.id + '-' + gBp.id,
-        rawGradeId: gBp.id,
-        name: gBp.name,
-        shortName: gBp.shortName,
-        badge: 'مهيأ لإدراج المحتوى',
-        status: 'planned',
-        hasContent: false,
-        terms: buildEmptyTermsForGrade(sub, gBp)
-      }))
+      grades: stBp.grades.map(gBp => {
+        const terms = buildEmptyTermsForGrade(sub, gBp);
+        let hasContent = false;
+        let badge = 'مهيأ لإدراج المحتوى';
+        let status = 'planned';
+
+        // ربط كتاب العلوم للصف الأول المتوسط — الفصل الأول تلقائياً عند تحميله
+        if (sub.id === 'science' && gBp.id === 'g1m' && global.SCIENCE_GRADE1M_BOOK_DATA && Array.isArray(global.SCIENCE_GRADE1M_BOOK_DATA.chapters)) {
+          const t1 = terms.find(t => t.id === 'term1');
+          if (t1) {
+            const book = global.SCIENCE_GRADE1M_BOOK_DATA;
+            t1.chapters = book.chapters.map(ch => ({
+              id: ch.id,
+              number: ch.number,
+              title: ch.title,
+              pages: ch.pages || '',
+              lessons_count: (ch.lessons || []).length,
+              status: 'completed',
+              badge: ch.badge || 'مكتمل بالكامل',
+              lessons: (ch.lessons || []).map(l => {
+                const fullL = (book.lessons && book.lessons[l.id]) || {};
+                return {
+                  id: l.id,
+                  number: l.number || fullL.number || '',
+                  title: fullL.title || l.title || '',
+                  pages: fullL.pages || l.pages || '',
+                  status: 'completed',
+                  lessonType: l.lessonType || fullL.lessonType || '',
+                  isAssessment: !!(l.isAssessment || fullL.isAssessment)
+                };
+              })
+            }));
+            hasContent = true;
+            status = 'completed';
+            badge = (book.bookMeta && book.bookMeta.badge) || 'مكتمل ١٠٠٪ (٦ فصول)';
+          }
+        }
+
+        return {
+          id: sub.id + '-' + gBp.id,
+          rawGradeId: gBp.id,
+          name: gBp.name,
+          shortName: gBp.shortName,
+          badge,
+          status,
+          hasContent,
+          terms
+        };
+      })
     }));
 
     attachCustomLessonsToStages(stages, customList, sub.id);

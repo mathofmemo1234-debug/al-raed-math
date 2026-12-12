@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بنك الأسئلة التفاعلي — الكفايات اللغوية 1 (أول ثانوي)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #1b4d3e;
+      --primary-light: #276955;
+      --primary-soft: #e8f5ee;
+      --primary-border: #b7dfc8;
+      --accent: #d97706;
+      --accent-soft: #fef3c7;
+      --accent-border: #fcd34d;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --success-border: #86efac;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --danger-border: #fca5a5;
+      --info: #1d4ed8;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.8;
+      padding-bottom: 70px;
+    }
+
+    /* Hero Header */
+    .hero {
+      background: linear-gradient(135deg, #133a2e 0%, #1b4d3e 55%, #276955 100%);
+      color: #fff;
+      padding: 36px 20px 30px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.08), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(255,255,255,0.06), transparent 45%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 4px 16px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .hero p {
+      font-size: 1.02rem;
+      color: rgba(255, 255, 255, 0.9);
+      max-width: 720px;
+      margin: 0 auto 14px;
+    }
+
+    .hero-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(254, 243, 199, 0.16);
+      border: 1px solid rgba(252, 211, 77, 0.45);
+      color: #fef3c7;
+      padding: 6px 16px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    /* Sticky Dashboard */
+    .sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    .sticky-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stats-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .stat-pill.correct {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success);
+    }
+
+    .stat-pill.wrong {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .stat-pill.score {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-light);
+    }
+
+    .btn-accent {
+      background: var(--accent-soft);
+      color: #92400e;
+      border-color: var(--accent-border);
+    }
+
+    .btn-danger-outline {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: #fff;
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--danger-bg);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1b4d3e, #10b981);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Filter Tabs */
+    .tabs-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .tab-btn.extra-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 960px;
+      margin: 26px auto 0;
+      padding: 0 16px;
+    }
+
+    /* Section Header */
+    .section-banner {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 22px;
+      border-radius: var(--radius);
+      margin: 30px 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-banner.extra {
+      background: linear-gradient(135deg, #92400e 0%, #d97706 100%);
+    }
+
+    .section-banner h2 {
+      font-size: 1.28rem;
+      font-weight: 800;
+    }
+
+    .section-banner .sec-sub {
+      font-size: 0.9rem;
+      opacity: 0.92;
+      font-weight: 600;
+    }
+
+    .subsection-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 22px 0 12px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .subsection-title.extra {
+      color: #b45309;
+    }
+
+    .subsection-title::after {
+      content: "";
+      flex: 1;
+      height: 2px;
+      background: linear-gradient(to left, var(--primary-border), transparent);
+    }
+
+    .subsection-title.extra::after {
+      background: linear-gradient(to left, var(--accent-border), transparent);
+    }
+
+    /* Question Card */
+    .q-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .q-card.is-correct {
+      border-color: var(--success-border);
+      border-right: 5px solid var(--success);
+    }
+
+    .q-card.is-wrong {
+      border-color: var(--danger-border);
+      border-right: 5px solid var(--danger);
+    }
+
+    .q-card.is-reviewed {
+      border-color: var(--info-border);
+      border-right: 5px solid var(--info);
+    }
+
+    .q-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .q-num {
+      flex-shrink: 0;
+      min-width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 0.98rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--primary-border);
+    }
+
+    .q-card.extra-card .q-num {
+      background: var(--accent-soft);
+      color: #92400e;
+      border-color: var(--accent-border);
+    }
+
+    .q-text-wrap {
+      flex: 1;
+    }
+
+    .q-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .q-tag {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: var(--muted);
+    }
+
+    .q-tag.extra-tag {
+      background: var(--accent-soft);
+      color: #92400e;
+    }
+
+    .q-tag.unit-tag {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .q-text {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Options Grid */
+    .options-tf {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .options-mcq {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .options-mcq {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .opt-btn {
+      font-family: inherit;
+      text-align: right;
+      background: #f8fafc;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 15px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .opt-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .opt-letter {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: var(--primary);
+    }
+
+    .opt-btn.selected-correct {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: #14532d;
+      font-weight: 700;
+    }
+
+    .opt-btn.selected-correct .opt-letter {
+      background: var(--success);
+      color: #fff;
+      border-color: var(--success);
+    }
+
+    .opt-btn.selected-wrong {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+      color: #7f1d1d;
+      font-weight: 700;
+    }
+
+    .opt-btn.selected-wrong .opt-letter {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .opt-btn.reveal-correct {
+      background: #ecfdf5;
+      border-color: #10b981;
+      border-style: dashed;
+      color: #065f46;
+      font-weight: 700;
+    }
+
+    .opt-btn.reveal-correct .opt-letter {
+      background: #10b981;
+      color: #fff;
+      border-color: #10b981;
+    }
+
+    /* Explanation Box */
+    .explanation-box {
+      display: none;
+      margin-top: 16px;
+      border-radius: 14px;
+      padding: 16px 18px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      animation: fadeSlide 0.28s ease;
+    }
+
+    .explanation-box.show {
+      display: block;
+    }
+
+    .explanation-box.exp-correct {
+      background: #f0fdf4;
+      border-color: var(--success-border);
+    }
+
+    .explanation-box.exp-wrong {
+      background: #fffbeb;
+      border-color: var(--accent-border);
+    }
+
+    .explanation-box.exp-info {
+      background: #f0f9ff;
+      border-color: #bae6fd;
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .exp-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+      padding: 3px 12px;
+      border-radius: 999px;
+    }
+
+    .exp-status.ok {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .exp-status.bad {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .exp-status.model {
+      background: var(--info-bg);
+      color: var(--info);
+    }
+
+    .exp-answer-line {
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 8px;
+      font-size: 0.98rem;
+    }
+
+    .exp-detail {
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+      line-height: 1.85;
+    }
+
+    .exp-detail ul, .exp-detail ol {
+      margin: 6px 20px 6px 0;
+    }
+
+    .exp-detail li {
+      margin-bottom: 4px;
+    }
+
+    .exp-tip {
+      background: #fff;
+      border: 1px solid var(--primary-border);
+      border-right: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      color: #1e293b;
+      margin-top: 8px;
+    }
+
+    .exp-tip strong {
+      color: var(--primary);
+    }
+
+    /* Matching Table */
+    .match-table-wrap {
+      overflow-x: auto;
+      margin-bottom: 14px;
+    }
+
+    .match-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .match-table th {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 800;
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 2px solid var(--primary-border);
+    }
+
+    .match-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .match-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .match-select {
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+      min-width: 92px;
+    }
+
+    .match-select.m-correct {
+      border-color: var(--success);
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .match-select.m-wrong {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .match-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .match-feedback-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .match-fb-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 0.93rem;
+    }
+
+    /* Essay Question */
+    .essay-input {
+      width: 100%;
+      min-height: 82px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      resize: vertical;
+      margin-bottom: 10px;
+      transition: border-color 0.2s;
+    }
+
+    .essay-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .essay-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .self-check {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 0.9rem;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .mini-table th, .mini-table td {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      text-align: right;
+    }
+
+    .mini-table th {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    /* Summary Card */
+    .summary-card {
+      background: #fff;
+      border: 2px solid var(--primary-border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-top: 34px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .summary-card h3 {
+      color: var(--primary);
+      font-size: 1.3rem;
+      margin-bottom: 14px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 16px 0 20px;
+    }
+
+    .sum-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .sum-box .num {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .sum-box .lbl {
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .hidden-el {
+      display: none !important;
+    }
+
+    .empty-filter {
+      text-align: center;
+      background: #fff;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-top: 20px;
+    }
+
+    /* Print Styling */
+    @media print {
+      .sticky-bar, .essay-input, .essay-actions, .match-controls, .self-check, .hero-hint {
+        display: none !important;
+      }
+      body {
+        background: #fff;
+      }
+      .q-card {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+      .explanation-box {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-badge">الصف الأول الثانوي • الفصل الدراسي الأول (1-1) • نظام المسارات</div>
+      <h1>بنك الأسئلة التفاعلي: الكفايات اللغوية 1</h1>
+      <p>الوحدة الثالثة (القراءة المركزة للاستذكار) + الوحدة الرابعة (مهارات الكتابة) + قسم خاص بأسئلة إضافية متوقعة على نفس النسق</p>
+      <div class="hero-hint">💡 اضغط على أي إجابة ليظهر لك التقييم الفوري مع <strong>شرح مستفيض واضح وقاعدة للحفظ</strong></div>
+    </div>
+  </header>
+
+  <nav class="sticky-bar" aria-label="لوحة التحكم والتنقل">
+    <div class="sticky-inner">
+      <div class="stats-row">
+        <div class="stats-pills">
+          <span class="stat-pill" id="stat-answered">تمت الإجابة: 0 / 60</span>
+          <span class="stat-pill correct" id="stat-correct">صحيحة: 0</span>
+          <span class="stat-pill wrong" id="stat-wrong">أخطاء: 0</span>
+          <span class="stat-pill score" id="stat-percent">الإتقان: 0%</span>
+        </div>
+        <div class="actions-row">
+          <button class="btn btn-primary" id="btn-toggle-all" onclick="toggleRevealAll()">👁️ إظهار كل الإجابات والشروحات</button>
+          <button class="btn btn-accent" id="btn-mistakes" onclick="filterSection('mistakes')">🎯 مراجعة أخطائي (<span id="mistakes-count">0</span>)</button>
+          <button class="btn btn-danger-outline" onclick="resetAll()">🔄 إعادة المحاولة</button>
+          <button class="btn" onclick="window.print()">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <div class="tabs-row" id="tabs-row">
+        <button class="tab-btn active" data-filter="all" onclick="filterSection('all')">الكل (60 سؤالاً)</button>
+        <button class="tab-btn" data-filter="unit3" onclick="filterSection('unit3')">الوحدة الثالثة: القراءة المركزة (1–20)</button>
+        <button class="tab-btn" data-filter="unit4" onclick="filterSection('unit4')">الوحدة الرابعة: مهارات الكتابة (21–40)</button>
+        <button class="tab-btn extra-tab" data-filter="extra" onclick="filterSection('extra')">⭐ أسئلة إضافية متوقعة (41–60)</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container" id="quiz-root"></main>
+
+  <div class="container">
+    <section class="summary-card" id="summary-card">
+      <h3>📊 ملخص أدائك في التدريب</h3>
+      <p style="color: var(--muted); font-size: 0.95rem;">يُحدَّث هذا الملخص تلقائياً مع كل سؤال تجيب عنه، ويشمل أسئلة ورقة العمل (1–40) والأسئلة الإضافية المتوقعة (41–60).</p>
+      <div class="summary-grid">
+        <div class="sum-box">
+          <div class="num" id="sum-u3">0 / 20</div>
+          <div class="lbl">الوحدة الثالثة (القراءة المركزة)</div>
+        </div>
+        <div class="sum-box">
+          <div class="num" id="sum-u4">0 / 20</div>
+          <div class="lbl">الوحدة الرابعة (مهارات الكتابة)</div>
+        </div>
+        <div class="sum-box">
+          <div class="num" id="sum-ex">0 / 20</div>
+          <div class="lbl">الأسئلة الإضافية المتوقعة</div>
+        </div>
+        <div class="sum-box">
+          <div class="num" id="sum-total">0%</div>
+          <div class="lbl">نسبة الإتقان الإجمالية</div>
+        </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px;">
+        <button class="btn btn-primary" onclick="window.scrollTo({top:0, behavior:'smooth'})">⬆️ العودة للأعلى</button>
+        <button class="btn btn-accent" onclick="filterSection('extra'); window.scrollTo({top:0, behavior:'smooth'})">⭐ الانتقال للأسئلة المتوقعة</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SECTIONS = [
+      {
+        id: 'unit3',
+        title: 'الوحدة الثالثة: القراءة المركزة للاستذكار (الكفاية القرائية)',
+        subtitle: 'أسئلة ورقة العمل المجابة (1 – 20)',
+        isExtra: false
+      },
+      {
+        id: 'unit4',
+        title: 'الوحدة الرابعة: مهارات الكتابة (كفاية الاتصال الكتابي)',
+        subtitle: 'أسئلة ورقة العمل المجابة (21 – 40)',
+        isExtra: false
+      },
+      {
+        id: 'extra',
+        title: '⭐ قسم خاص: أسئلة إضافية متوقعة في الاختبار على نفس النسق',
+        subtitle: '20 سؤالاً إثرائياً شاملاً لمنهج الكفايات اللغوية 1-1 (الوحدتان الثالثة والرابعة) • (41 – 60)',
+        isExtra: true
+      }
+    ];
+
+    const QUESTIONS = [
+      /* ==================== الوحدة الثالثة: أولاً صح أو خطأ (1 - 8) ==================== */
+      {
+        id: 1, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'عمليات القراءة المركزة خمس عمليات، أولها ما قبل القراءة وآخرها التركيز وزيادة الفهم.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة تماماً؛ فالقراءة المركزة للاستذكار تقوم في منهج الكفايات اللغوية (1-1) على <strong>خمس عمليات متكاملة ومرتبة</strong>:<ol><li><strong>أسئلة ما قبل القراءة</strong> (التخطيط وتحديد الهدف).</li><li><strong>القراءة التمهيدية السريعة</strong> (تصفح الكتاب وأخذ فكرة عامة).</li><li><strong>القراءة المتعمقة</strong> (استيعاب المحتوى في خمس خطوات).</li><li><strong>أسئلة ما بعد القراءة</strong> (التقويم والتأكد من الفهم وتحديد موعد المراجعة).</li><li><strong>استراتيجيات التركيز وزيادة الفهم</strong> (التلخيص، الأسئلة، التسميع، الرسوم، الملحوظات).</li></ol>',
+        tip: 'احفظ الترتيب ببساطة: (ما قبل) ← (تمهيدية سريعة) ← (متعمقة) ← (ما بعد) ← (زيادة التركيز والفهم).'
+      },
+      {
+        id: 2, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'خطوات القراءة المتعمقة أربع خطوات فقط.',
+        answer: false,
+        shortAnswer: 'خطأ — هي خمس خطوات',
+        explanation: 'العبارة خاطئة؛ لأن القراءة المتعمقة تتكون من <strong>خمس خطوات</strong> متسلسلة وليس أربعاً، وهي: <strong>(1) استطلع، (2) اسأل، (3) اقرأ، (4) أجب، (5) راجع</strong>. إغفال أي خطوة منها يُضعف تثبيت المعلومة في الذاكرة طويلة المدى.',
+        tip: 'تذكّرها بصيغة أفعال الأمر الخمسة: استطلع ← اسأل ← اقرأ ← أجب ← راجع.'
+      },
+      {
+        id: 3, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'في خطوة (أجب) يبقى الكتاب مفتوحاً أمام القارئ لينقل الإجابة منه.',
+        answer: false,
+        shortAnswer: 'خطأ — يُغلق الكتاب ويجيب من الذاكرة',
+        explanation: 'العبارة خاطئة؛ فالمقصود الأساسي من خطوة <strong>(أجب)</strong> هو اختبار مدى فهمك وتذكّرك لما قرأته، ولذلك <strong>يُغلق القارئ الكتاب</strong> ويجيب عن الأسئلة التي كتبها سابقاً <strong>من ذاكرته</strong> وبأسلوبه الخاص. أما فتح الكتاب ومقارنة الإجابة بالكتاب فيتم في الخطوة الخامسة وهي خطوة <strong>(راجع)</strong>.',
+        tip: 'فرّق بين الخطوتين: في (أجب) الكتاب مُغلق، وفي (راجع) يُفتح الكتاب للتصحيح والتأكد.'
+      },
+      {
+        id: 4, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'القراءة التمهيدية السريعة تصفح للكتاب كاملاً في خمس عمليات.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فالقراءة التمهيدية السريعة تهدف إلى تكوين صورة شاملة وسريعة عن الكتاب قبل التعمق فيه، وتتم عبر <strong>خمس عمليات</strong>:<ul><li>قراءة مطالع فقرات المقدمة (لمعرفة موضوع الكتاب وأهدافه).</li><li>قراءة العناوين الرئيسة والجانبية (لفهم التنظيم العام).</li><li>فحص الرسوم والجداول التوضيحية.</li><li>أخذ فكرة عن بنية الكتاب (فهرس الموضوعات، الفصول، الوحدات).</li><li>معرفة كيف يساعدك المؤلف (الأهداف، الملخصات، الأسئلة، الألوان والخطوط البارزة).</li></ul>',
+        tip: 'انتبه للتشابه الرقمي في الوحدة الثالثة: عمليات القراءة المركزة = 5، عمليات القراءة التمهيدية = 5، خطوات القراءة المتعمقة = 5، أسئلة ما قبل القراءة = 5، أسئلة ما بعد القراءة = 5، استراتيجيات التركيز = 5!'
+      },
+      {
+        id: 5, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'من أسئلة ما قبل القراءة: ما الهدف من القراءة؟',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فسؤال <strong>«ما الهدف من القراءة؟»</strong> هو السؤال الأول والأهم من <strong>أسئلة ما قبل القراءة الخمسة</strong>؛ لأن تحديد الهدف (هل أقرأ لاختبار؟ أم للبحث عن معلومة؟ أم للاستمتاع؟) يحدد طريقة القراءة ومستوى التركيز المطلوب.',
+        tip: 'أسئلة ما قبل القراءة الخمسة هي: (1) ما الهدف؟ (2) ماذا أعرف عنه؟ (3) أين أجد ما أبحث عنه؟ (4) ما الذي أحتاج إليه لاستوعب بصورة أفضل؟ (5) كيف سأتأكد من الفهم؟'
+      },
+      {
+        id: 6, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'سؤال (هل الإجابات صحيحة؟) من أسئلة ما قبل القراءة.',
+        answer: false,
+        shortAnswer: 'خطأ — هو من أسئلة ما بعد القراءة',
+        explanation: 'العبارة خاطئة؛ إذ لا يمكن أن تسأل نفسك «هل الإجابات صحيحة؟» قبل أن تبدأ القراءة وتجيب عن الأسئلة أصلاً! هذا السؤال يندرج ضمن <strong>أسئلة ما بعد القراءة</strong> التي تقوّم بها نتيجة قراءتك ومدى إتقانك للمادة.',
+        tip: 'قاعدة سريعة للتمييز: أسئلة (ما قبل القراءة) تخطط للمستقبل قبل البدء، بينما أسئلة (ما بعد القراءة) تفحص النتيجة بعد الانتهاء (الإجابات، الملخص، المراجعة اللاحقة).'
+      },
+      {
+        id: 7, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'تدوين الملحوظات والتعليقات إحدى استراتيجيات زيادة التركيز والفهم.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فتدوين الملحوظات والتعليقات على الهوامش (باستخدام الرموز والعبارات المختصرة) يُبقي الذهن نشطاً ويمنع الشرود أثناء القراءة، وهي واحدة من <strong>استراتيجيات زيادة التركيز والفهم الخمس</strong> إلى جانب: <strong>الأسئلة، والتسميع، والرسوم والجداول، وتجميع التلخيص</strong>.',
+        tip: 'استراتيجيات زيادة التركيز والفهم الخمس: (الأسئلة – الرسوم والجداول – تدوين الملحوظات – التلخيص – التسميع).'
+      },
+      {
+        id: 8, section: 'unit3', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'يستخدم مخطط هيكل السمكة وشجرة الذاكرة لتنظيم المعلومات وتلخيصها.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فكلٌّ من <strong>مخطط هيكل السمكة</strong> و<strong>شجرة الذاكرة</strong> و<strong>جداول التصنيف</strong> تُعد من «الرسوم المنظمة للمعلومات» التي تحوّل النص الطويل إلى صورة بصرية واضحة تسهل الفهم والربط والاسترجاع السريع عند المراجعة.',
+        tip: 'في هيكل السمكة: الرأس = الفكرة الكبرى/الموضوع، العظام الرئيسة = الأفكار الرئيسة، العظام الفرعية = التفاصيل. وفي شجرة الذاكرة: الجذع = الموضوع، الأغصان الرئيسة = الأفكار الرئيسة، الفروع/الأسهم = التفاصيل.'
+      },
+
+      /* ==================== الوحدة الثالثة: ثانياً اختيار من متعدد (9 - 16) ==================== */
+      {
+        id: 9, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'عدد أسئلة ما بعد القراءة في الكتاب:',
+        options: ['ثلاثة', 'أربعة', 'خمسة', 'ستة'],
+        answer: 2,
+        explanation: 'الإجابة الصحيحة هي <strong>(ج) خمسة أسئلة</strong>، وهي الأسئلة التي يطرحها القارئ على نفسه بعد الانتهاء من القراءة لتقويم استيعابه:<ol><li>هل أنا بحاجة إلى مزيد من المعلومات؟</li><li>هل أجبت عن جميع الأسئلة؟</li><li>هل الإجابة صحيحة؟</li><li>ما مدى كفاية الملخص (هل الملخص جيد ومنظم)؟</li><li>متى سيكون موعد المراجعة اللاحقة؟</li></ol>',
+        tip: 'الرقم (5) هو الرقم السحري في الوحدة الثالثة (الكفاية القرائية): كل القوائم الرئيسة فيها تتكون من خمسة عناصر!'
+      },
+      {
+        id: 10, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'أول خطوة من خطوات القراءة المتعمقة:',
+        options: ['أجب', 'استطلع', 'راجع', 'اقرأ'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) استطلع</strong>. في خطوة الاستطلاع يقوم القارئ بقراءة <strong>مطالع الفقرات</strong> قراءة سريعة لتحديد الأفكار الرئيسة في الموضوع وتكوين خريطة ذهنية أولية قبل طرح الأسئلة (الخطوة 2) ثم القراءة الفاحصة (الخطوة 3) ثم الإجابة (الخطوة 4) ثم المراجعة (الخطوة 5).',
+        tip: 'أول خطوة = استطلع (اكتشاف الأفكار الرئيسة من مطالع الفقرات)، وآخر خطوة = راجع (التحقق من الإجابات).'
+      },
+      {
+        id: 11, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'يتحقق القارئ من أن إجابته صحيحة ووافية في خطوة:',
+        options: ['اسأل', 'استطلع', 'راجع', 'اقرأ'],
+        answer: 2,
+        explanation: 'الإجابة الصحيحة هي <strong>(ج) راجع</strong>؛ ففي هذه الخطوة الخامسة والأخيرة يفتح القارئ الكتاب مرة أخرى ليقارن إجاباته التي كتبها من ذاكرته (في خطوة «أجب») بما ورد في النص الأصلي، فيصحح أخطاءه ويكمل أي نقص فيها.',
+        tip: 'وظيفة كل خطوة بكلمة مفتاحية: استطلع (مطالع الفقرات) ← اسأل (تحويل لأسئلة) ← اقرأ (بحث عن الإجابة) ← أجب (من الذاكرة والكتاب مغلق) ← راجع (مقارنة بالكتاب).'
+      },
+      {
+        id: 12, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'من عمليات القراءة التمهيدية السريعة:',
+        options: ['حفظ الكتاب كاملاً', 'فحص الرسوم والجداول', 'كتابة ملخص نهائي', 'نسخ الفهرس'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) فحص الرسوم والجداول</strong>؛ لأن الرسوم والجداول تلخص الكثير من المعلومات بصرياً وتمنح القارئ لمحة سريعة عن مضمون الكتاب.<br>أما الخيارات الأخرى فخاطئة لأن الحفظ الكامل والملخص النهائي لا يكونان في التمهيد السريع، ونسخ الفهرس غير مطلوب بل يُكتفى بقراءته لأخذ فكرة عن بنية الكتاب.',
+        tip: 'تذكّر: القراءة التمهيدية السريعة = «تصفح ذكي سريع» وليس حفظاً ولا نسخاً.'
+      },
+      {
+        id: 13, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'السؤال (متى سيكون موعد المراجعة اللاحقة؟) من أسئلة:',
+        options: ['ما قبل القراءة', 'ما بعد القراءة', 'الاستطلاع فقط', 'التسميع'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) ما بعد القراءة</strong>؛ وهو السؤال الخامس والأخير في قائمة أسئلة ما بعد القراءة. تكمن أهميته في أن المعلومات تتعرض للنسيان بمرور الوقت ما لم يحدد الطالب موعداً لمراجعتها وتثبيتها مجدداً.',
+        tip: 'أي سؤال يتعلق بـ (صحة الإجابة، كفاية الملخص، الحاجة لمعلومات إضافية، موعد المراجعة اللاحقة) هو من أسئلة ما بعد القراءة.'
+      },
+      {
+        id: 14, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'الاستراتيجية التي تقوم على حفظ المعلومات والأرقام المهمة وترديدها:',
+        options: ['التسميع', 'الرسوم', 'التلخيص', 'الأسئلة'],
+        answer: 0,
+        explanation: 'الإجابة الصحيحة هي <strong>(أ) التسميع</strong>؛ وهي الاستراتيجية المخصصة لتثبيت المعلومات التي تحتاج إلى استدعاء دقيق مثل: التواريخ، الأرقام، المعادلات، القوانين، المصطلحات، والآيات والأبيات، وذلك بترديدها شفهياً أو كتابياً دون النظر إلى الكتاب (مع نفسك أو مع زميل).',
+        tip: 'كلمة «حفظ وترديد» في السؤال تدلك مباشرة على استراتيجية التسميع.'
+      },
+      {
+        id: 15, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'في خطوة (اسأل) يحوّل القارئ الأفكار الرئيسة إلى:',
+        options: ['رسوم', 'أسئلة', 'ملخص', 'عناوين'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) أسئلة</strong>؛ فبعد أن يحدد القارئ الأفكار الرئيسة في خطوة (استطلع)، يقوم في خطوة (اسأل) بتحويل كل فكرة رئيسة إلى سؤال أو أكثر ويكتبها على هامش الصفحة أو في ورقة خارجية، مما يجعل قراءته في الخطوة التالية قراءة هادفة تبحث عن إجابات محددة.',
+        tip: 'تحويل العنوان أو الفكرة إلى سؤال (مثل: ما أسباب...؟ كيف يحدث...؟) يضاعف تركيز الدماغ أثناء القراءة.'
+      },
+      {
+        id: 16, section: 'unit3', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'الرمز (؟) عند تدوين الملحوظات يدل على:',
+        options: ['الفكرة نفسها', 'لم أفهم أو ماذا يقصد', 'بالإضافة إلى ذلك', 'نقطة مهمة'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) لم أفهم أو ماذا يقصد</strong>؛ فعلامة الاستفهام (؟) يضعها القارئ بجانب الجملة الغامضة ليعود إليها ويسأل عنها المعلم أو يبحث عن معناها.<br>وإليك دلالة بقية الرموز في المنهج:<ul><li><strong>(=)</strong> تدل على: الفكرة نفسها (خيار أ).</li><li><strong>(+)</strong> تدل على: بالإضافة إلى ذلك (خيار ج).</li><li><strong>(!)</strong> تدل على: نقطة مهمة أو مثيرة للانتباه (خيار د).</li></ul>',
+        tip: 'احفظ الرموز الأربعة لأنها متكررة جداً في الاختبارات: (؟) لم أفهم، (!) مهم، (+) إضافة، (=) الفكرة نفسها.'
+      },
+
+      /* ==================== الوحدة الثالثة: ثالثاً المزاوجة (17) ==================== */
+      {
+        id: 17, section: 'unit3', group: 'ثالثاً: المزاوجة', type: 'match',
+        text: 'طابق بين المصطلح في العمود (أ) وما يناسبه في العمود (ب):',
+        leftItems: [
+          { num: 1, label: 'استطلع' },
+          { num: 2, label: 'اسأل' },
+          { num: 3, label: 'أجب' },
+          { num: 4, label: 'راجع' },
+          { num: 5, label: 'شجرة الذاكرة' }
+        ],
+        rightOptions: [
+          { code: 'أ', label: 'قراءة مطالع الفقرات لتحديد الأفكار الرئيسة' },
+          { code: 'ب', label: 'إغلاق الكتاب والإجابة من الذاكرة' },
+          { code: 'ج', label: 'تحويل الأفكار الرئيسة إلى أسئلة' },
+          { code: 'د', label: 'مقارنة الإجابة بالكتاب والتأكد منها' },
+          { code: 'هـ', label: 'فرع جانبي لكل فكرة رئيسة وأسهم للتفاصيل' }
+        ],
+        answers: ['أ', 'ج', 'ب', 'د', 'هـ'],
+        pairExplanations: [
+          '<strong>1 (استطلع) ← أ:</strong> الاستطلاع هو أول خطوة في القراءة المتعمقة، وتتم بقراءة مطالع الفقرات لاكتشاف الأفكار الرئيسة.',
+          '<strong>2 (اسأل) ← ج:</strong> في هذه الخطوة نحول كل فكرة رئيسة استخرجناها إلى سؤال أو أكثر نكتبه على الهامش.',
+          '<strong>3 (أجب) ← ب:</strong> بعد القراءة، نغلق الكتاب ونجيب عن الأسئلة من الذاكرة لقياس الفهم الحقيقي.',
+          '<strong>4 (راجع) ← د:</strong> نعيد فتح الكتاب لنقارن إجاباتنا بالنص ونصحح أي خطأ أو نكمل أي نقص.',
+          '<strong>5 (شجرة الذاكرة) ← هـ:</strong> رسم منظم يشبه الشجرة؛ الجذع يمثل الموضوع، والفرع الجانبي لكل فكرة رئيسة، والأسهم/الأوراق للتفاصيل.'
+        ],
+        tip: 'في أسئلة المزاوجة ابدأ دائماً بالمصطلح الأكثر وضوحاً (مثل شجرة الذاكرة ← فرع جانبي) لتقليل الخيارات المتبقية بسرعة ودقة.'
+      },
+
+      /* ==================== الوحدة الثالثة: رابعاً مقالية وإبداعية (18 - 20) ==================== */
+      {
+        id: 18, section: 'unit3', group: 'رابعاً: أسئلة مقالية وإبداعية', type: 'essay',
+        text: 'اشرح خطوات القراءة المتعمقة الخمس مع مثال تطبيقي على كتاب أو موضوع تدرسه.',
+        modelAnswer: 'الخطوات الخمس بالترتيب: (1) استطلع، (2) اسأل، (3) اقرأ، (4) أجب، (5) راجع.<br><strong>مثال تطبيقي (درس: الخلية في مادة الأحياء/العلوم):</strong><ol><li><strong>استطلع:</strong> أقرأ مطالع فقرات الدرس فأحدد أفكاره الرئيسة (تعريف الخلية، مكوناتها، الفرق بين الخلية النباتية والحيوانية).</li><li><strong>اسأل:</strong> أحوّل الأفكار إلى أسئلة على الهامش: ما تعريف الخلية؟ ما أبرز مكوناتها؟ بمَ تختلف الخلية النباتية عن الحيوانية؟</li><li><strong>اقرأ:</strong> أقرأ الدرس بتركيز بحثاً عن إجابات هذه الأسئلة، وقد أضيف سؤالاً جديداً أثناء القراءة.</li><li><strong>أجب:</strong> أغلق الكتاب وأجيب عن الأسئلة من ذاكرتي وبأسلوبي الخاص.</li><li><strong>راجع:</strong> أفتح الكتاب وأقارن إجاباتي بالنص للتأكد من صحتها واستكمال ما نسيته.</li></ol>',
+        explanation: 'لكي تحصل على <strong>الدرجة الكاملة</strong> في هذا السؤال، تأكد من تحقيق 3 عناصر أساسية: (1) ذكر الخطوات الخمس <strong>بالترتيب الصحيح</strong>، (2) شرح موجز لوظيفة كل خطوة، (3) ربط كل خطوة <strong>بمثال عملي واضح</strong> من أي مادة تدرسها (كالعلوم أو التاريخ أو الفقه).',
+        tip: 'عدم الترتيب في الخطوات قد يُنقص درجتك؛ لأن كل خطوة مبنية على التي تسبقها منطقياً.'
+      },
+      {
+        id: 19, section: 'unit3', group: 'رابعاً: أسئلة مقالية وإبداعية', type: 'essay',
+        tag: 'ابتكار',
+        text: '(ابتكار) تستعد لاختبار بعد غد في مقرر ضخم. ضع خطة قراءة مستفيداً من عمليات القراءة المركزة الخمس.',
+        modelAnswer: '<strong>خطة عملية للاستعداد للاختبار:</strong><ol><li><strong>ما قبل القراءة:</strong> أحدد الهدف (اجتياز الاختبار بتفوق)، وأحدد الوحدات الداخلة في الاختبار، وما أعرفه منها مسبقاً، وأجهّز أدوات التلخيص وأقلام التحديد.</li><li><strong>القراءة التمهيدية السريعة:</strong> أتصفح فهرس الكتاب والعناوين الرئيسة والملخصات والرسوم والجداول في نهاية كل وحدة لأخذ صورة عامة عن المقرر وتقسيم وقتي.</li><li><strong>القراءة المتعمقة:</strong> أطبّق الخطوات الخمس (استطلع، اسأل، اقرأ، أجب، راجع) على الفصول المهمة والدسمة.</li><li><strong>ما بعد القراءة:</strong> أطرح أسئلة التقويم (هل أجبت عن كل الأسئلة؟ هل ملخصي كافٍ؟)، وأحدد موعد المراجعة الأخيرة ليلة الاختبار.</li><li><strong>زيادة التركيز والفهم:</strong> ألخّص الدروس بخرائط (هيكل السمكة/شجرة الذاكرة)، وأدوّن الملحوظات، وأستخدم التسميع لحفظ التعريفات والقوانين المهمة.</li></ol>',
+        explanation: 'هذا سؤال تطبيقي/إبداعي؛ تُقبل فيه أي خطة من صياغة الطالب بشرطين: <strong>أولاً</strong> احترام ترتيب العمليات الخمس للقراءة المركزة، و<strong>ثانياً</strong> ربط كل عملية بإجراء عملي واقعي يناسب الاستعداد للاختبار.',
+        tip: 'في أسئلة (ابتكار) استعمل لغة الخطوات المرقمة (1، 2، 3...) واجعل لكل عملية من المنهج فعلاً عملياً يقوم به الطالب.'
+      },
+      {
+        id: 20, section: 'unit3', group: 'رابعاً: أسئلة مقالية وإبداعية', type: 'essay',
+        tag: 'مستوى عالٍ',
+        text: '(مستوى عالٍ) قارن بين أسئلة ما قبل القراءة وأسئلة ما بعد القراءة من حيث الغرض.',
+        modelAnswer: '<table class="mini-table"><thead><tr><th>وجه المقارنة</th><th>أسئلة ما قبل القراءة</th><th>أسئلة ما بعد القراءة</th></tr></thead><tbody><tr><td><strong>الغرض الأساس</strong></td><td><strong>التخطيط والتهيئة</strong> للقراءة وتوجيه ذهن القارئ قبل البدء.</td><td><strong>التقويم وقياس النتيجة</strong> والتحقق من جودة الفهم بعد الانتهاء.</td></tr><tr><td><strong>أبرز محاورها الخمسة</strong></td><td>تحديد الهدف، استدعاء المعرفة السابقة، أين أجد المعلومة، ما أحتاج إليه للفهم، كيف أتأكد من الفهم.</td><td>الحاجة لمعلومات إضافية، الإجابة عن كل الأسئلة، صحة الإجابات، جودة الملخص، موعد المراجعة اللاحقة.</td></tr></tbody></table>',
+        explanation: 'السؤال يطلب المقارنة <strong>من حيث الغرض</strong>؛ فالجوهر الذي يبحث عنه المصحح هو إبراز أن أسئلة ما قبل القراءة تؤدي وظيفة <strong>تخطيطية استباقية</strong> (تحدد المسار قبل القراءة)، بينما أسئلة ما بعد القراءة تؤدي وظيفة <strong>تقويمية علاجية</strong> (تفحص المخرجات وتسد الفجوات وتخطط للمراجعة).',
+        tip: 'تنظيم إجابة المقارنة في جدول من عمودين يمنح إجابتك وضوحاً فائقاً ويسهل على المصحح منحك الدرجة الكاملة.'
+      },
+
+      /* ==================== الوحدة الرابعة: أولاً صح أو خطأ (21 - 28) ==================== */
+      {
+        id: 21, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'خطوات بناء الموضوع سبع خطوات تبدأ باختيار الموضوع وتنتهي بالكتابة النهائية.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة تماماً؛ فبناء أي موضوع كتابي متقن يمر بـ <strong>سبع خطوات مرتبة</strong>:<ol><li>اختيار الموضوع.</li><li>تحديد الهدف.</li><li>جمع المعلومات وتصنيفها.</li><li>تخطيط الموضوع.</li><li>الكتابة الأولى (المسودة).</li><li>المراجعة.</li><li>الكتابة النهائية (المبيضة).</li></ol>',
+        tip: 'قارن للأمان في الاختبار: عمليات القراءة المركزة = (5)، وخطوات القراءة المتعمقة = (5)، بينما خطوات بناء الموضوع في الكتابة = (7) خطوات.'
+      },
+      {
+        id: 22, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'تأتي المراجعة قبل الكتابة الأولى.',
+        answer: false,
+        shortAnswer: 'خطأ — تأتي بعد الكتابة الأولى وقبل النهائية',
+        explanation: 'العبارة خاطئة؛ إذ لا يمكن مراجعة نص لم يُكتب بعد! خطوة <strong>المراجعة</strong> هي الخطوة السادسة، وتأتي <strong>بعد الكتابة الأولى (المسودة)</strong> لتنقيح النص وتصحيح أخطائه، و<strong>قبل الكتابة النهائية (المبيضة)</strong>.',
+        tip: 'احفظ الثلاثي الأخير لبناء الموضوع بالترتيب: (5) الكتابة الأولى ← (6) المراجعة ← (7) الكتابة النهائية.'
+      },
+      {
+        id: 23, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'من أهداف الكتابة التعبير عن الذات بعاطفة أو رأي.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ ففي خطوة «تحديد الهدف» يوضح الكتاب أن الكتابة تتجه عموماً نحو هدفين كبيرين:<ul><li><strong>التعبير عن الذات:</strong> بنقل عاطفة أو مشاعر أو رأي شخصي أو تجربة (كالمذكرات والخواطر والقصص).</li><li><strong>معالجة المعلومات ونقلها:</strong> كالإخبار أو التفسير أو الإقناع أو حل مشكلة (كالتقارير والمقالات العلمية).</li></ul>',
+        tip: 'تحديد الهدف هو البوصلة التي تقودك لاختيار الفن التعبيري المناسب (مقال، قصة، تقرير، مذكرات...).'
+      },
+      {
+        id: 24, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'من مصادر المعلومات: الكتب والصحف والمجلات والشبكة العنكبوتية والمقابلات والخبرة الشخصية.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فالكاتب الذكي لا يكتفي بمصدر واحد عند جمع المعلومات، بل ينوّع بين المصادر المكتوبة (الكتب، الصحف، المجلات)، والمصادر الرقمية (الشبكة العنكبوتية)، والمصادر الميدانية البشرية (المقابلات مع المختصين)، فضلاً عن مشاهداته و<strong>خبرته الشخصية</strong>.',
+        tip: 'بعد جمع المعلومات من هذه المصادر، لا بد من «تصنيفها» في أبواب أو فصول أو أفكار رئيسة وجزئية قبل البدء بالتخطيط.'
+      },
+      {
+        id: 25, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'شروط العنوان الجيد: طويل ومبهم ومقتبس من آخر الموضوع.',
+        answer: false,
+        shortAnswer: 'خطأ — قصير ومثير ودال على المحتوى',
+        explanation: 'العبارة خاطئة جملةً وتفصيلاً؛ لأن الطول والغموض يُنفّران القارئ! شروط العنوان الجيد في منهج الكفايات اللغوية ثلاثة:<ol><li><strong>قصير</strong> (موجز غير ممل).</li><li><strong>مثير</strong> (يجذب القارئ ويحفّز فضوله).</li><li><strong>دال على المحتوى</strong> (يعبّر بصدق عن مضمون الموضوع ولا يخدع القارئ).</li></ol>',
+        tip: 'احفظ شروط العنوان الجيد في ثلاث كلمات: (قصير + مثير + دال على المحتوى).'
+      },
+      {
+        id: 26, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'العنوان الأدق دلالة مطلب أكاديمي، والأكثر إثارة مطلب تسويقي.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ ففي الأبحاث والدراسات العلمية <strong>(المطلب الأكاديمي)</strong> تكون الأولوية للدقة والوضوح وتحديد المضمون بدقة مثل: «دراسة عن الحوادث المرورية وخسائرها». أما في الصحافة والإعلان والكتب التجارية <strong>(المطلب التسويقي)</strong> فتكون الأولوية للإثارة والتشويق وجذب الانتباه مثل: «حرب الشوارع».',
+        tip: 'اربطها بسهولة: أكاديمي = دقة دلالة وموضوعية | تسويقي = إثارة وجذب للقارئ.'
+      },
+      {
+        id: 27, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'يمكن تصميم مخطط الموضوع على هيكل السمكة أو شجرة الذاكرة.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فكما نستخدم «هيكل السمكة» و«شجرة الذاكرة» في القراءة لتلخيص المعلومات وتنظيمها، نستخدمهما كذلك في مهارات الكتابة عند <strong>تصميم مخطط الموضوع</strong> لترتيب الأفكار الرئيسة والأفكار الجزئية بشكل بصري منطقي قبل الشروع في الكتابة الأولى.',
+        tip: 'تقاطع جميل بين الوحدتين: الرسوم المنظمة (هيكل السمكة وشجرة الذاكرة) تُفيد القارئ في التلخيص، وتُفيد الكاتب في تخطيط الموضوع.'
+      },
+      {
+        id: 28, section: 'unit4', group: 'أولاً: صح أو خطأ', type: 'tf',
+        text: 'المقدمة الجيدة قصيرة ومشوقة وتمهد للموضوع.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فالمقدمة هي بوابة النص، ولكي تنجح في جذب القارئ لإكمال الموضوع يجب أن تتصف بثلاث صفات: <strong>قصيرة</strong> (لا تُطيل فتُمل)، و<strong>مشوقة</strong> (تبدأ بآية أو حكمة أو سؤال مثير أو قصة قصيرة أو إحصائية لافتة)، و<strong>تمهّد للموضوع</strong> (تربط القارئ مباشرة بفكرة النص الأساسية).',
+        tip: 'لاحظ التشابه لتسهيل الحفظ: العنوان الجيد (قصير، مثير، دال) — المقدمة الجيدة (قصيرة، مشوقة، ممهدة).'
+      },
+
+      /* ==================== الوحدة الرابعة: ثانياً اختيار من متعدد (29 - 36) ==================== */
+      {
+        id: 29, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'الخطوة التي يحدد فيها الكاتب ما يريد تحقيقه من الموضوع:',
+        options: ['الكتابة الأولى', 'تحديد الهدف', 'المراجعة', 'تخطيط الموضوع'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) تحديد الهدف</strong>؛ وهي الخطوة الثانية من خطوات بناء الموضوع، وفيها يسأل الكاتب نفسه: لماذا أكتب هذا الموضوع؟ وما الأثر الذي أريد إحداثه في القارئ (إقناع، إمتاع، إخبار، تعبير عن الذات)؟',
+        tip: 'كلمة «ما يريد تحقيقه» في السؤال تعني مباشرة «الهدف».'
+      },
+      {
+        id: 30, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'يتضمن مخطط الموضوع في الكتاب:',
+        options: ['العناصر الفنية والأفكار الرئيسة والجزئية وأسلوب العرض', 'العنوان فقط', 'الخاتمة فقط', 'المراجع فقط'],
+        answer: 0,
+        explanation: 'الإجابة الصحيحة هي <strong>(أ) العناصر الفنية والأفكار الرئيسة والجزئية وأسلوب العرض</strong>؛ فمخطط الموضوع هو الخريطة الهندسية الشاملة للنص، ويشتمل على أربعة مكونات رئيسة:<ul><li><strong>العناصر الفنية:</strong> (حسب الفن التعبيري: مقدمة وعرض وخاتمة للمقال، أو شخصيات وأحداث وزمان ومكان للقصة...).</li><li><strong>الأفكار الرئيسة.</strong></li><li><strong>الأفكار الجزئية والتفاصيل.</strong></li><li><strong>أسلوب العرض</strong> (كيف سأعرض أفكاري؟ قصصي، إقناعي، أمثلة، شواهد، تشويق...).</li></ul>',
+        tip: 'احفظ رباعية مخطط الموضوع لأنها تأتي أيضاً في الأسئلة المقالية (كما في السؤال 39): عناصر فنية + أفكار رئيسة + أفكار جزئية + أسلوب العرض.'
+      },
+      {
+        id: 31, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'في الكتابة الأولى يكون التركيز على:',
+        options: ['جودة الإخراج', 'عرض المعلومات واستيفائها', 'تنسيق الهوامش', 'النسخ فقط'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) عرض المعلومات واستيفائها</strong>؛ ففي مرحلة الكتابة الأولى (المسودة) ينصبّ اهتمام الكاتب على إخراج جميع الأفكار والمعلومات وترتيبها دون انشغال مبالغ فيه بالشكليات.<br>أما (جودة الإخراج) و(تنسيق الهوامش) فيكون التركيز عليهما في <strong>الكتابة النهائية (المبيضة)</strong>.',
+        tip: 'الكتابة الأولى = استيفاء المعلومات والأفكار | المراجعة = صحة اللغة والأسلوب | الكتابة النهائية = جودة الإخراج وتناسق الهوامش.'
+      },
+      {
+        id: 32, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'تتناول المراجعة التأكد من:',
+        options: ['صحة اللغة والإملاء والترقيم وتسلسل الأفكار وجمال الأسلوب', 'عدد الصفحات', 'لون الورق', 'اسم المدرسة'],
+        answer: 0,
+        explanation: 'الإجابة الصحيحة هي <strong>(أ) صحة اللغة والإملاء والترقيم وتسلسل الأفكار وجمال الأسلوب</strong>؛ فالمراجعة هي مرحلة التمحيص والتنقيح الشامل للمسودة، وتشمل التحقق من:<ul><li>صحة اللغة (النحو) والإملاء وعلامات الترقيم.</li><li>منطقية تسلسل الأفكار وترابط الفقرات.</li><li>جمال الأسلوب وقوة التأثير والإقناع.</li></ul>',
+        tip: 'المراجعة تُعالج «جودة المحتوى واللغة والأسلوب»، وليس شكليات الورق أو عدد الصفحات.'
+      },
+      {
+        id: 33, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'مصدر المعلومات الأنسب لموضوع عن تاريخ نادٍ رياضي:',
+        options: ['وثائق النادي ومنشوراته والصحف والإداريون السابقون', 'المقابلات مع غير المعنيين', 'التخمين', 'لا مصدر'],
+        answer: 0,
+        explanation: 'الإجابة الصحيحة هي <strong>(أ) وثائق النادي ومنشوراته والصحف والإداريون السابقون</strong>؛ لأن الكتابة عن تاريخ جهة محددة تحتاج إلى <strong>مصادر موثوقة ومباشرة</strong> (وثائق وسجلات النادي، أرشيف الصحف الرياضية، ومقابلات مع شهود العصر من الإداريين واللاعبين السابقين)، لا التخمين أو سؤال غير المختصين.',
+        tip: 'قاعدة اختيار المصادر: كل موضوع له مصادره المناسبة؛ الموضوعات التاريخية والمؤسسية تعتمد على الوثائق والسجلات وأصحاب الخبرة المعنيين.'
+      },
+      {
+        id: 34, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: '(نقل تجربة شخصية عايشها الكاتب) فنّها التعبيري المناسب:',
+        options: ['التحقيق الصحفي', 'المذكرات الأدبية', 'التقرير', 'الخبر'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) المذكرات الأدبية</strong>؛ لأن المذكرات الأدبية هي الفن النثري الذي يسجّل فيه الكاتب أحداثاً وتجارب شخصية عايشها بنفسه معبّراً عن مشاعره وانطباعاته حولها.<br>أما الخيارات الأخرى: <em>التحقيق الصحفي</em> يناقش قضية عامة مع آراء متعددة، و<em>التقرير</em> يعرض حقائق ومعلومات موضوعية رسمية، و<em>الخبر</em> ينقل حدثاً آنياً بإيجاز وحيادية.',
+        tip: 'اربط كل فن بوظيفته: تجربة شخصية ← مذكرات أدبية | عرض حقائق رسمية ← تقرير | نقل حدث آني ← خبر.'
+      },
+      {
+        id: 35, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'عنوان (دراسة عن الحوادث المرورية وخسائرها) عنوان:',
+        options: ['تسويقي', 'أكاديمي', 'ناقص', 'غير صالح'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) أكاديمي</strong>؛ لأنه عنوان مباشر وموضوعي ودقيق الدلالة، يخبر القارئ بوضوح تام بنوع العمل («دراسة») وموضوعه المحدد («الحوادث المرورية وخسائرها») دون مبالغة أو عبارات تشويقية. ولو أردناه تسويقياً لقلنا مثلاً: «مقابر الأسفلت» أو «ثانية غفلة.. وثمنها حياة!».',
+        tip: 'الكلمات العلمية المباشرة مثل: (دراسة عن...، أثر... في...، أسباب... وطرق علاجها) علامة واضحة على العنوان الأكاديمي.'
+      },
+      {
+        id: 36, section: 'unit4', group: 'ثانياً: اختيار من متعدد', type: 'mcq',
+        text: 'آخر خطوة من خطوات بناء الموضوع:',
+        options: ['المراجعة', 'الكتابة الأولى', 'الكتابة النهائية', 'تخطيط الموضوع'],
+        answer: 2,
+        explanation: 'الإجابة الصحيحة هي <strong>(ج) الكتابة النهائية</strong>؛ وتُعرف أيضاً بـ «المبيضة»، وفيها يُخرج الكاتب موضوعه في صورته النهائية النظيفة الخالية من الكشط والأخطاء، مع الاهتمام بوضوح الخط وجودة الإخراج وتناسق الهوامش والالتزام بأعراف الكتابة.',
+        tip: 'أول خطوة في بناء الموضوع = اختيار الموضوع، وآخر خطوة = الكتابة النهائية (المبيضة).'
+      },
+
+      /* ==================== الوحدة الرابعة: ثالثاً المزاوجة (37) ==================== */
+      {
+        id: 37, section: 'unit4', group: 'ثالثاً: المزاوجة', type: 'match',
+        text: 'طابق بين الخطوة في العمود (أ) وما يناسبها في العمود (ب):',
+        leftItems: [
+          { num: 1, label: 'اختيار الموضوع' },
+          { num: 2, label: 'تحديد الهدف' },
+          { num: 3, label: 'جمع المعلومات وتصنيفها' },
+          { num: 4, label: 'تخطيط الموضوع' },
+          { num: 5, label: 'الكتابة النهائية' }
+        ],
+        rightOptions: [
+          { code: 'أ', label: 'تعبير عن الذات أو معالجة معلومات' },
+          { code: 'ب', label: 'تصميم مخطط الموضوع' },
+          { code: 'ج', label: 'تصنيفها في أبواب أو فصول أو أفكار رئيسة' },
+          { code: 'د', label: 'معلوماتك عنه جيدة أو يهم القراء' },
+          { code: 'هـ', label: 'كتابة المبيضة وتناسق الهوامش' }
+        ],
+        answers: ['د', 'أ', 'ج', 'ب', 'هـ'],
+        pairExplanations: [
+          '<strong>1 (اختيار الموضوع) ← د:</strong> عند اختيار الموضوع يفضَّل أن تكون معلوماتك عنه جيدة أو أن يكون موضوعاً يهم شريحة واسعة من القراء.',
+          '<strong>2 (تحديد الهدف) ← أ:</strong> الهدف من الكتابة يدور حول التعبير عن الذات (عاطفة/رأي) أو معالجة معلومات وإيصالها.',
+          '<strong>3 (جمع المعلومات وتصنيفها) ← ج:</strong> بعد الجمع من المصادر المتنوعة نرتب المعلومات ونصنفها في أبواب أو فصول أو أفكار رئيسة.',
+          '<strong>4 (تخطيط الموضوع) ← ب:</strong> تتمثل هذه الخطوة في تصميم مخطط الموضوع (العناصر الفنية، الأفكار الرئيسة والجزئية، أسلوب العرض).',
+          '<strong>5 (الكتابة النهائية) ← هـ:</strong> هي كتابة النسخة النهائية (المبيضة) بإخراج جميل وهوامش متناسقة.'
+        ],
+        tip: 'لاحظ الكلمات المفتاحية التي تساعدك في الربط الفوري: (تصنيفها ← تصنيفها)، (تخطيط ← مخطط)، (النهائية ← المبيضة).'
+      },
+
+      /* ==================== الوحدة الرابعة: رابعاً مقالية وإبداعية (38 - 40) ==================== */
+      {
+        id: 38, section: 'unit4', group: 'رابعاً: أسئلة مقالية وإبداعية', type: 'essay',
+        text: 'اذكر خطوات بناء الموضوع بالترتيب، واشرح خطوة منها.',
+        modelAnswer: '<strong>خطوات بناء الموضوع السبع بالترتيب:</strong><ol><li>اختيار الموضوع.</li><li>تحديد الهدف.</li><li>جمع المعلومات وتصنيفها.</li><li>تخطيط الموضوع.</li><li>الكتابة الأولى (المسودة).</li><li>المراجعة.</li><li>الكتابة النهائية (المبيضة).</li></ol><strong>شرح إحدى الخطوات (مثال: المراجعة):</strong> هي الخطوة السادسة وتأتي بعد الكتابة الأولى، وفيها يراجع الكاتب مسودته للتأكد من صحة اللغة والإملاء وعلامات الترقيم، ومنطقية تسلسل الأفكار، وجمال الأسلوب وقوة التأثير، قبل كتابة النسخة النهائية.',
+        explanation: 'تنقسم الدرجة عادةً بين <strong>سرد الخطوات السبع مرتبةً</strong> بشكل صحيح، ثم <strong>شرح أي خطوة تختارها</strong> شرحاً وافياً متوافقاً مع الكتاب (يمكنك اختيار أسهل خطوة تحفظ تفاصيلها بدقة مثل «المراجعة» أو «الكتابة النهائية» أو «تخطيط الموضوع»).',
+        tip: 'اقرأ السؤال بتركيز: إذا طلب «بالترتيب» فالمقصود الحفاظ على التسلسل الزمني للخطوات من 1 إلى 7.'
+      },
+      {
+        id: 39, section: 'unit4', group: 'رابعاً: أسئلة مقالية وإبداعية', type: 'essay',
+        tag: 'ابتكار',
+        text: '(ابتكار) صمّم مخططاً لموضوع بعنوان (القراءة تبني الإنسان) يتضمن العناصر الفنية والأفكار الرئيسة والجزئية وأسلوب العرض.',
+        modelAnswer: '<ul><li><strong>العنوان:</strong> القراءة تبني الإنسان.</li><li><strong>1) المقدمة (العنصر الفني الأول):</strong> تمهيد عن أهمية القراءة ومكانتها في الإسلام والحضارة (<em>أسلوب العرض:</em> تشويقي يبدأ بأول كلمة نزلت في القرآن «اقرأ» أو بحكمة بليغة).</li><li><strong>2) العرض (العنصر الفني الثاني — الأفكار الرئيسة والجزئية):</strong><ul><li><em>الفكرة الرئيسة 1: أثر القراءة في بناء العقل</em> ← (أفكار جزئية: توسيع المدارك، تنمية التفكير النقدي، حل المشكلات).</li><li><em>الفكرة الرئيسة 2: أثر القراءة في تنمية اللغة والشخصية</em> ← (أفكار جزئية: إثراء الحصيلة اللغوية، تحسين أسلوب التعبير، زيادة الثقة بالنفس).</li><li><em>الفكرة الرئيسة 3: أثر القراءة في نهضة الحضارات</em> ← (أفكار جزئية: حفظ العلوم، تطور المجتمعات المعرفية).</li></ul><em>أسلوب العرض:</em> عرض تحليلي منظم مدعوم بالأمثلة والشواهد والأرقام والإحصاءات.</li><li><strong>3) الخاتمة (العنصر الفني الثالث):</strong> خلاصة مركزة ودعوة عملية لجعل القراءة عادة يومية (<em>أسلوب العرض:</em> إقناعي تحفيزي).</li></ul>',
+        explanation: 'أي مخطط يضعه الطالب يُعد صحيحاً ومقبولاً ما دام يغطي <strong>العناصر الأربعة</strong> المطلوبة في السؤال بوضوح: (1) العناصر الفنية (مقدمة، عرض، خاتمة)، (2) الأفكار الرئيسة، (3) الأفكار الجزئية المتفرعة عنها، (4) أسلوب العرض.',
+        tip: 'اجعل عناوين العناصر الأربعة ظاهرة بخط واضح في إجابتك حتى يرى المصحح فوراً أنك استوفيت كل متطلبات السؤال.'
+      },
+      {
+        id: 40, section: 'unit4', group: 'رابعاً: أسئلة مقالية وإبداعية', type: 'essay',
+        tag: 'مستوى عالٍ',
+        text: '(مستوى عالٍ) اقترح عنواناً أكاديمياً وآخر تسويقياً لمقال عن ترشيد استهلاك الماء، وبيّن الفرق.',
+        modelAnswer: '<ul><li><strong>عنوان أكاديمي مقترح:</strong> «مصادر المياه في المملكة وسبل ترشيد استهلاكها» (أو: «ترشيد استهلاك المياه: الأسباب والحلول المستدامة»).</li><li><strong>عنوان تسويقي مقترح:</strong> «قطرة تصنع الفرق» (أو: «الماء.. ثروة لا تعوَّض» / «لا تُهدر الحياة بقطرة!»).</li><li><strong>الفرق بينهما:</strong> العنوان <strong>الأكاديمي</strong> يركز على <em>دقة الدلالة والموضوعية</em> وتحديد مضمون البحث بوضوح علمي مباشر، بينما العنوان <strong>التسويقي</strong> يركز على <em>الإثارة والتشويق وجذب الانتباه</em> بعبارات إبداعية موجزة؛ وكلاهما يجب أن يكون قصيراً ودالاً على المحتوى.</li></ul>',
+        explanation: 'للإجابة الكاملة يجب تقديم <strong>ثلاثة أشياء</strong>: (1) عنوان أكاديمي دقيق، (2) عنوان تسويقي مثير، (3) بيان الفرق النظري بينهما مع الإشارة إلى شروط العنوان الجيد.',
+        tip: 'عند صياغة عنوان تسويقي، استخدم صوراً مجازية أو كلمات قصيرة ذات وقع مؤثر (مثل: قطرة، سرّ، مفتاح، اصنع...).'
+      },
+
+      /* =================================================================================
+         القسم الثالث: أسئلة إضافية متوقعة على نفس النسق من منهج الكفايات اللغوية 1-1 (41 - 60)
+         ================================================================================= */
+
+      /* ----- أولاً: صح أو خطأ إضافية متوقعة (41 - 48) ----- */
+      {
+        id: 41, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'في خطوة (اقرأ) من خطوات القراءة المتعمقة، يقرأ القارئ النص باحثاً عن إجابات أسئلته، وقد يعدّل أسئلته بناءً على ما يقرأ.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة تماماً؛ ففي الخطوة الثالثة <strong>(اقرأ)</strong> لا يقرأ الطالب قراءة عشوائية، بل يقرأ بتركيز عالٍ باحثاً عن إجابات الأسئلة التي وضعها في خطوة (اسأل)، كما يمتلك المرونة لإضافة أسئلة جديدة أو تعديل أسئلته القديمة إذا اكتشف في النص معلومات أدق أو أفكاراً لم ينتبه لها في الاستطلاع.',
+        tip: 'هذا السؤال يُكمّل ما ورد في ورقة العمل حول خطوات القراءة المتعمقة (ورد فيها استطلع، اسأل، أجب، راجع؛ وبقيت خطوة «اقرأ» مرشحة جداً للاختبار!).'
+      },
+      {
+        id: 42, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'يقتصر استخدام مخطط «هيكل السمكة» على موضوعات التصنيف فقط، ولا يصلح لبيان الأسباب أو تفريع الأفكار الرئيسة والجزئية.',
+        answer: false,
+        shortAnswer: 'خطأ — يصلح لتفريع الأفكار والأسباب والنتائج',
+        explanation: 'العبارة خاطئة؛ فمخطط <strong>هيكل السمكة</strong> من أروع الرسوم المنظمة لأنه مصمم أصلاً لبيان <strong>الفكرة الكبرى أو الظاهرة</strong> (في رأس السمكة)، ثم تفريع <strong>الأفكار الرئيسة أو الأسباب الرئيسة</strong> على العظام الكبيرة، وتوزيع <strong>التفاصيل والجزئيات</strong> على العظام الصغيرة المتفرعة منها.',
+        tip: 'تذكّر: «جداول التصنيف» هي الأنسب لتصنيف المعلومات المتشابهة في فئات وأعمدة، بينما «هيكل السمكة» و«شجرة الذاكرة» رائعان لتفريع الفكرة الكبرى إلى أفكار رئيسة وتفاصيل.'
+      },
+      {
+        id: 43, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'قراءة مطالع فقرات المقدمة وفحص فهرس الكتاب من عمليات القراءة التمهيدية السريعة التي تساعد على أخذ فكرة عن بنية الكتاب.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ لأن أول عملية في القراءة التمهيدية السريعة هي <strong>قراءة مطالع فقرات المقدمة</strong> (للتعرف على موضوع الكتاب وهدفه ومنهج مؤلفه)، والعملية الرابعة هي <strong>أخذ فكرة عن بنية الكتاب</strong> من خلال تصفح الفهرس ومعرفة عدد الوحدات والفصول والملاحق.',
+        tip: 'عمليات القراءة التمهيدية الخمس مهمة جداً: (1) مطالع فقرات المقدمة، (2) العناوين الرئيسة والجانبية، (3) فحص الرسوم والجداول، (4) أخذ فكرة عن بنية الكتاب، (5) كيف يساعدك المؤلف.'
+      },
+      {
+        id: 44, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'الاستراتيجية الأنسب لحفظ التواريخ والقوانين والتعريفات الدقيقة هي القراءة التمهيدية السريعة فقط.',
+        answer: false,
+        shortAnswer: 'خطأ — الأنسب هو استراتيجية «التسميع»',
+        explanation: 'العبارة خاطئة؛ فالقراءة التمهيدية السريعة هدفها التصفح السريع وتكوين فكرة عامة لا الحفظ الدقيق. أما حفظ التواريخ والقوانين والأرقام والتعريفات واسترجاعها بدقة فتُستخدم له استراتيجية <strong>التسميع</strong> (الترديد الشفهي أو الكتابي دون النظر للنص).',
+        tip: 'كل هدف في الاستذكار له أداة: فكرة عامة سريعة ← قراءة تمهيدية | حفظ دقيق للأرقام والقوانين ← تسميع | تنظيم وتبسيط ← رسوم وجداول.'
+      },
+      {
+        id: 45, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'تُبنى الفقرة الجيدة على فكرة رئيسة واحدة تُعبّر عنها الجملة المفتاحية، وتدعمها جمل تفصيلية شارحة.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ ففي مهارات بناء النص (الوحدة الرابعة)، تُعد <strong>الفقرة</strong> وحدة بنائية مستقلة تعالج <strong>فكرة رئيسة واحدة فقط</strong> (مبدأ وحدة الفقرة)، وتظهر هذه الفكرة في جملة تُسمى «الجملة المفتاحية»، ثم تأتي بقية الجمل لتوضيحها أو التدليل عليها أو ضرب أمثلة لها.',
+        tip: 'إدخال فكرتين رئيستين مختلفتين في فقرة واحدة يُضعف وضوح النص؛ فلكل فكرة رئيسة فقرة مستقلة!'
+      },
+      {
+        id: 46, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'ينبغي للكاتب في مرحلة الكتابة الأولى (المسودة) أن يتوقف عند كل جملة لتنسيق الهوامش وتصحيح الأخطاء الإملائية قبل إكمال أفكاره.',
+        answer: false,
+        shortAnswer: 'خطأ — التوقف يقطع تدفق الأفكار',
+        explanation: 'العبارة خاطئة؛ لأن مرحلة <strong>الكتابة الأولى (المسودة)</strong> مخصصة لعرض المعلومات واستيفاء الأفكار بتدفق طبيعي. التوقف المتكرر للتدقيق الإملائي أو تنسيق الهوامش يشتت الذهن ويقطع حبل الأفكار؛ إذ خُصصت <strong>المراجعة</strong> لتصحيح اللغة والإملاء، وخُصصت <strong>الكتابة النهائية</strong> لتنسيق الهوامش وجودة الإخراج.',
+        tip: 'فصل مراحل الكتابة (اكتب أولاً ← ثم راجع ← ثم بيّض) هو سر الكتابة السريعة المتقنة.'
+      },
+      {
+        id: 47, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'من وظائف الخاتمة الجيدة في الموضوع تلخيص أبرز الأفكار أو تقديم توصية أو رأي نهائي يرسخ في ذهن القارئ.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فكما تحتاج المقالة إلى مقدمة مشوقة تجذب القارئ، فإنها تحتاج إلى <strong>خاتمة قوية وموجزة</strong> تغلق الموضوع بشكل مرضٍ، وتأخذ عادةً أحد الأشكال الآتية:<ul><li>تلخيص موجز لأهم ما ورد في الموضوع.</li><li>تقديم توصية عملية أو دعوة للسلوك الإيجابي.</li><li>إبداء رأي نهائي أو نتيجة حاسمة.</li></ul>',
+        tip: 'احفظ وظيفة كل عنصر فني في المقال: المقدمة (تشويق وتمهيد) — العرض (شرح وتفصيل وأدلة) — الخاتمة (تلخيص أو توصية أو رأي).'
+      },
+      {
+        id: 48, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'أولاً: صح أو خطأ (متوقعة)', type: 'tf',
+        text: 'تبدأ الفقرة في النص العربي بترك فراغ بمقدار كلمة تقريباً في أول سطر، وتنتهي بعلامة ترقيم مناسبة.',
+        answer: true,
+        shortAnswer: 'صح',
+        explanation: 'العبارة صحيحة؛ فترك فراغ (مسافة بادئة) بمقدار كلمة تقريباً في بداية السطر الأول من كل فقرة، وختم الفقرة بعلامة الترقيم المناسبة (النقطة غالباً، أو علامة الاستفهام/التعجب حسب السياق) من أهم <strong>أعراف الكتابة</strong> التي تسهل على القارئ التمييز البصري بين الفقرات والأفكار.',
+        tip: 'من أشهر أعراف الكتابة في المنهج: العناوين الرئيسة والجانبية، الإبراز (تلوين/خط عريض)، التعداد، الفقرات (فراغ في البداية ونقطة في النهاية)، الجداول والرسوم، وتحديد الأهداف والتلخيص.'
+      },
+
+      /* ----- ثانياً: اختيار من متعدد إضافية متوقعة (49 - 56) ----- */
+      {
+        id: 49, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'عند تدوين الملحوظات والتعليقات أثناء القراءة، الرمز الذي يدل على أن «النقطة مهمة جداً أو تستحق الانتباه» هو:',
+        options: ['(؟)', '(!)', '(=)', '(+)'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) (!)</strong>؛ فعلامة التعجب (!) يضعها القارئ عند النقاط المهمة جداً أو المدهشة التي يجب العودة إليها قبل الاختبار.<br>مراجعة سريعة للرموز الأخرى: <strong>(؟)</strong> لم أفهم / ماذا يقصد، <strong>(=)</strong> الفكرة نفسها، <strong>(+)</strong> بالإضافة إلى ذلك.',
+        tip: 'في ورقة العمل جاء سؤال عن الرمز (؟)، فمن المتوقع جداً في الاختبار أن يُسأل عن رمز آخر مثل (!) أو (+) أو (=)!'
+      },
+      {
+        id: 50, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'أيٌّ من الأسئلة الآتية يُعدّ من أسئلة «ما قبل القراءة» الخمسة؟',
+        options: ['هل أحتاج إلى مزيد من المعلومات؟', 'هل الملخص جيد ومنظم؟', 'كيف سأتأكد من فهم الموضوع؟', 'متى سيكون موعد المراجعة اللاحقة؟'],
+        answer: 2,
+        explanation: 'الإجابة الصحيحة هي <strong>(ج) كيف سأتأكد من فهم الموضوع؟</strong>؛ فهو السؤال الخامس من أسئلة ما قبل القراءة (إذ يحدد القارئ مسبقاً وسيلة التأكد: بالتسميع، أم بحل التمارين، أم بمناقشة زميل).<br>أما الخيارات (أ) و(ب) و(د) فجميعها من <strong>أسئلة ما بعد القراءة</strong> لأنها تقوّم العمل بعد انتهاء القراءة.',
+        tip: 'انتبه للزمن في صياغة السؤال: «كيف سأتأكد...؟» (سين المستقبل = قبل القراءة)، أما «هل الملخص جيد؟ / هل الإجابة صحيحة؟» (= بعد القراءة).'
+      },
+      {
+        id: 51, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'إذا أراد طالب تلخيص مقارنة بين «أنواع المبتدأ والخبر» أو بين «الكائنات الحية» من حيث الصفات والأمثلة، فإن أنسب أداة تنظيمية له هي:',
+        options: ['جداول التصنيف والمقارنة', 'التصفح السريع للفهرس', 'حذف العناوين الجانبية', 'الاكتفاء بقراءة المقدمة'],
+        answer: 0,
+        explanation: 'الإجابة الصحيحة هي <strong>(أ) جداول التصنيف والمقارنة</strong>؛ لأن الجداول تنظم المعلومات المتشابهة أو المتقابلة في صفوف وأعمدة واضحة، مما يسمح للعين بإدراك أوجه الشبه والاختلاف والتصنيفات بلمحة واحدة.',
+        tip: 'متى تختار كل رسم منظم؟ مقارنة وفئات ← جداول التصنيف | فكرة رئيسة وتفرعاتها ← شجرة الذاكرة أو هيكل السمكة.'
+      },
+      {
+        id: 52, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'المقصود بعملية «كيف يساعدك المؤلف؟» في القراءة التمهيدية السريعة هو فحص:',
+        options: ['سعر الكتاب وعدد صفحاته فقط', 'الأهداف والملخصات والأسئلة والألوان والخطوط البارزة التي يضعها المؤلف', 'اسم المطبعة ومكان النشر فقط', 'لون الغلاف الخارجي للكتاب'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) الأهداف والملخصات والأسئلة والألوان والخطوط البارزة التي يضعها المؤلف</strong>؛ وهي العملية الخامسة في القراءة التمهيدية السريعة، إذ يستخدم المؤلفون المحترفون أعرافاً كتابية (كالأهداف في بداية الوحدة، والملخصات في نهايتها، والكلمات الملونة، والأسئلة التدريبية) لمساعدة القارئ على الفهم السريع وتحديد الأهم.',
+        tip: 'كلما انتبهت لأدوات مساعدة المؤلف في كتابك المدرسي (الأهداف، الإضاءات، الملخصات)، وفّرت نصف وقت المذاكرة!'
+      },
+      {
+        id: 53, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'الجملة التي تحمل الفكرة الرئيسة في الفقرة (وغالباً ما تأتي في بدايتها أو نهايتها) تُسمى:',
+        options: ['الجملة المعترضة', 'الجملة المفتاحية', 'العنوان التسويقي', 'الهامش الجانبي'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) الجملة المفتاحية</strong>؛ وسُمّيت «مفتاحية» لأنها تفتح للقارئ فهم مضمون الفقرة كلها، فهي التي تعبّر عن الفكرة الرئيسة، بينما تعمل الجمل الأخرى في الفقرة على شرحها وتفصيلها أو التدليل عليها.',
+        tip: 'تذكّر الربط بين القراءة والكتابة: في القراءة نقرأ «مطالع الفقرات» للوصول للجملة المفتاحية، وفي الكتابة نبني الفقرة حول جملة مفتاحية واضحة.'
+      },
+      {
+        id: 54, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'من شروط «اختيار الموضوع» الجيد في خطوات بناء الموضوع أن يكون:',
+        options: ['غامضاً ولا توجد عنه مصادر', 'ذا معلومات جيدة لدى الكاتب أو يهم شريحة من القراء', 'مقتبساً حرفياً من موقع إلكتروني', 'مليئاً بالتفاصيل غير المترابطة'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) ذا معلومات جيدة لدى الكاتب أو يهم شريحة من القراء</strong>؛ لأن الكاتب ينجح في الإقناع والإمتاع عندما يكتب في مجال يمتلك فيه حصيلة معرفية أو يستطيع جمع مصادر موثوقة عنه، ويكون في الوقت نفسه ملائماً لاهتمامات القراء وحاجاتهم.',
+        tip: 'أول خطوة في الكتابة (اختيار الموضوع) تحدد نجاح النص كله: اختر ما تتقنه أو ما يحتاجه قارئك.'
+      },
+      {
+        id: 55, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'الفن التعبيري الأنسب لعرض معلومات وحقائق وإحصاءات منظمة عن «نشاط النادي الثقافي» ورفعها لإدارة المدرسة هو:',
+        options: ['القصة القصيرة', 'المذكرات الأدبية', 'التقرير', 'القصيدة الشعرية'],
+        answer: 2,
+        explanation: 'الإجابة الصحيحة هي <strong>(ج) التقرير</strong>؛ لأن التقرير فن كتابي وظيفي يعتمد على الموضوعية والدقة وعرض الحقائق والأرقام والنتائج والتوصيات بأسلوب واضح ومنظم لجهة مسؤولة.<br>أما القصة والمذكرات والقصيدة فهي فنون أدبية تعتمد على الخيال أو العاطفة والتجربة الذاتية.',
+        tip: 'فرّق بين الكتابة الوظيفية (تقرير، رسالة إدارية، محضر، إعلان) والكتابة الأدبية (قصة، مذكرات أدبية، وصف، شعر).'
+      },
+      {
+        id: 56, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'ثانياً: اختيار من متعدد (متوقعة)', type: 'mcq',
+        text: 'الالتزام بإبراز العناوين وتنظيم الفقرات واستخدام التعداد والرسوم والجداول يُعرف في الكتابة بـ:',
+        options: ['المسودة الأولية', 'أعراف الكتابة وجودة الإخراج', 'التسميع والترديد', 'الاستطلاع فقط'],
+        answer: 1,
+        explanation: 'الإجابة الصحيحة هي <strong>(ب) أعراف الكتابة وجودة الإخراج</strong>؛ وأعراف الكتابة هي عادات تنظيمية تعارف عليها الكتّاب والمؤلفون لجعل النص مقروءاً ومريحاً للعين وسهل الفهم، مثل: العناوين الرئيسة والجانبية، الكتابة في فقرات، التعداد النقطي والرقمي، الإبراز بالألوان أو الخط العريض، والجداول والرسوم.',
+        tip: 'الالتزام بأعراف الكتابة يُظهر احترافية الكاتب، ويُضاعف سرعة فهم القارئ واستيعابه للنص.'
+      },
+
+      /* ----- ثالثاً: المزاوجة إضافية متوقعة (57 - 58) ----- */
+      {
+        id: 57, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'ثالثاً: المزاوجة (متوقعة)', type: 'match',
+        text: 'طابق بين الرمز أو المفهوم القرائي في العمود (أ) ودلالته المناسبة في العمود (ب):',
+        leftItems: [
+          { num: 1, label: 'الرمز (+)' },
+          { num: 2, label: 'الرمز (=)' },
+          { num: 3, label: 'الرمز (!)' },
+          { num: 4, label: 'تجميع التلخيص' },
+          { num: 5, label: 'بنية الكتاب' }
+        ],
+        rightOptions: [
+          { code: 'أ', label: 'جمع الأسئلة والإجابات والملحوظات في ملخص واحد منظم' },
+          { code: 'ب', label: 'يدل عند تدوين الملحوظات على الإضافة (بالإضافة إلى ذلك)' },
+          { code: 'ج', label: 'معرفة تقسيم الكتاب إلى وحدات وفصول من خلال الفهرس' },
+          { code: 'د', label: 'يدل عند تدوين الملحوظات على التماثل (الفكرة نفسها)' },
+          { code: 'هـ', label: 'يدل عند تدوين الملحوظات على أن النقطة مهمة أو مثيرة للانتباه' }
+        ],
+        answers: ['ب', 'د', 'هـ', 'أ', 'ج'],
+        pairExplanations: [
+          '<strong>1 (الرمز +) ← ب:</strong> علامة الجمع (+) تشير دائماً إلى الزيادة والإضافة (بالإضافة إلى ذلك).',
+          '<strong>2 (الرمز =) ← د:</strong> علامة المساواة (=) تشير إلى التطابق أو أن هذه الفكرة هي الفكرة نفسها السابقة.',
+          '<strong>3 (الرمز !) ← هـ:</strong> علامة التعجب (!) تُستخدم للتنبيه على أهمية الفكرة أو إثارتها.',
+          '<strong>4 (تجميع التلخيص) ← أ:</strong> هو إحدى استراتيجيات التركيز والفهم، وفيه نجمع كل ما دوّناه من أسئلة وإجابات ورسوم وملحوظات في ملخص متكامل.',
+          '<strong>5 (بنية الكتاب) ← ج:</strong> من عمليات القراءة التمهيدية السريعة للتعرف على هيكل الكتاب وتقسيماته الرئيسة.'
+        ],
+        tip: 'ربط الرموز الرياضية واللغوية بمعناها الحقيقي (+ إضافة، = مساواة، ! تعجب وأهمية، ؟ استفهام وعدم فهم) يجعلك لا تنساها أبداً.'
+      },
+      {
+        id: 58, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'ثالثاً: المزاوجة (متوقعة)', type: 'match',
+        text: 'طابق بين العنصر الكتابي في العمود (أ) ووظيفته في بناء الموضوع في العمود (ب):',
+        leftItems: [
+          { num: 1, label: 'العنوان' },
+          { num: 2, label: 'المقدمة' },
+          { num: 3, label: 'الفقرة' },
+          { num: 4, label: 'الخاتمة' },
+          { num: 5, label: 'المبيضة' }
+        ],
+        rightOptions: [
+          { code: 'أ', label: 'قصيرة ومشوقة وتمهد للموضوع وتجذب القارئ' },
+          { code: 'ب', label: 'قصير ومثير ودال على محتوى الموضوع' },
+          { code: 'ج', label: 'النسخة النهائية النظيفة المنسقة الهوامش والمراعية لأعراف الكتابة' },
+          { code: 'د', label: 'وحدة بنائية تعالج فكرة رئيسة واحدة بجملة مفتاحية وجمل شارحة' },
+          { code: 'هـ', label: 'تلخص أبرز الأفكار أو تقدم توصية أو رأياً ختامياً' }
+        ],
+        answers: ['ب', 'أ', 'د', 'هـ', 'ج'],
+        pairExplanations: [
+          '<strong>1 (العنوان) ← ب:</strong> العنوان الجيد يتصف بثلاث صفات: قصير، ومثير، ودال على المحتوى.',
+          '<strong>2 (المقدمة) ← أ:</strong> المقدمة الجيدة قصيرة ومشوقة وتمهد للدخول في صلب الموضوع.',
+          '<strong>3 (الفقرة) ← د:</strong> الفقرة وحدة بنائية مستقلة تدور حول فكرة رئيسة واحدة تُصاغ في جملة مفتاحية وتشرحها الجمل التالية.',
+          '<strong>4 (الخاتمة) ← هـ:</strong> الخاتمة تُنهي الموضوع بتلخيص أو توصية أو رأي حاسم.',
+          '<strong>5 (المبيضة) ← ج:</strong> هي مرحلة الكتابة النهائية التي تُعنى بجودة الإخراج ونظافة الصفحة وتناسق الهوامش.'
+        ],
+        tip: 'انتبه للتذكير والتأنيث في الاختبارات العربية: «العنوان» مذكر (قصير ومثير ودال)، و«المقدمة» مؤنث (قصيرة ومشوقة وتمهد) — علامة مساعدة رائعة!'
+      },
+
+      /* ----- رابعاً: أسئلة مقالية وإبداعية متوقعة (59 - 60) ----- */
+      {
+        id: 59, section: 'extra', unitLabel: 'الوحدة الثالثة', group: 'رابعاً: أسئلة مقالية وإبداعية (متوقعة)', type: 'essay',
+        tag: 'تطبيقي متوقع',
+        text: 'اذكر استراتيجيات زيادة التركيز والفهم الخمس، وبيّن متى يفضَّل استخدام كل منها أثناء الاستذكار.',
+        modelAnswer: '<ol><li><strong>الأسئلة:</strong> تُستخدم طوال القراءة (قبلها وأثناءها وبعدها) لتنشيط الذهن وتوجيهه للبحث عن المعلومات المهمة.</li><li><strong>الرسوم والجداول (هيكل السمكة، شجرة الذاكرة، جداول التصنيف):</strong> يفضَّل استخدامها في الدروس الطويلة أو التي تحتوي على تصنيفات ومقارنات وتفرعات متعددة.</li><li><strong>تدوين الملحوظات والتعليقات:</strong> يُستخدم أثناء القراءة لتسجيل الأفكار المهمة أو النقاط الغامضة على الهامش باستخدام الرموز (؟، !، +، =).</li><li><strong>التلخيص (تجميع التلخيص):</strong> يُستخدم بعد إنهاء الفصل أو الوحدة لتجميع أهم الأفكار والأسئلة والإجابات في مساحة موجزة يسهل مراجعتها ليلة الاختبار.</li><li><strong>التسميع:</strong> يُستخدم عند الحاجة لحفظ معلومات دقيقة كالتعريفات والتواريخ والأرقام والقوانين والنصوص وتثبيتها بالترديد.</li></ol>',
+        explanation: 'هذا السؤال من أكثر الأسئلة المقالية توقعاً لأنه يجمع مهارات القسم الأخير من الوحدة الثالثة في سؤال واحد. يقيّم المصحح ذكر الاستراتيجيات الخمس كاملةً، وربط كل استراتيجية بالوظيفة أو الموقف المناسب لها.',
+        tip: 'احفظها بتقسيم ذكي: استراتيجيتان <em>أثناء القراءة</em> (الأسئلة + الملحوظات)، واستراتيجيتان <em>للتنظيم والبناء</em> (الرسوم والجداول + التلخيص)، واستراتيجية <em>للحفظ والتثبيت</em> (التسميع).'
+      },
+      {
+        id: 60, section: 'extra', unitLabel: 'الوحدة الرابعة', group: 'رابعاً: أسئلة مقالية وإبداعية (متوقعة)', type: 'essay',
+        tag: 'مستوى عالٍ + إبداع',
+        text: 'قارن بين «الكتابة الأولى (المسودة)» و«المراجعة» و«الكتابة النهائية (المبيضة)» من حيث التركيز، ثم اكتب مقدمة قصيرة مشوقة لموضوع بعنوان (الذكاء الاصطناعي ومستقبل التعليم).',
+        modelAnswer: '<strong>أولاً: المقارنة بين المراحل الثلاث الأخيرة:</strong><table class="mini-table"><thead><tr><th>المرحلة</th><th>موضعها</th><th>مجال التركيز الأساس</th></tr></thead><tbody><tr><td><strong>الكتابة الأولى (المسودة)</strong></td><td>الخطوة 5</td><td>عرض المعلومات واستيفاء جميع الأفكار الرئيسة والجزئية دون توقف طويل للشكليات.</td></tr><tr><td><strong>المراجعة</strong></td><td>الخطوة 6</td><td>التأكد من صحة اللغة والإملاء والترقيم، ومنطقية تسلسل الأفكار، وجمال الأسلوب وقوة التأثير.</td></tr><tr><td><strong>الكتابة النهائية (المبيضة)</strong></td><td>الخطوة 7</td><td>إخراج النص في صورته النهائية النظيفة، مع جودة الخط وتناسق الهوامش والالتزام بأعراف الكتابة.</td></tr></tbody></table><strong>ثانياً: نموذج لمقدمة قصيرة ومشوقة (الذكاء الاصطناعي ومستقبل التعليم):</strong><br>«هل تخيلت يوماً أن يكون لكل طالب معلم ذكي يرافقه في كل لحظة، يفهم قدراته ويجيب عن تساؤلاته فوراً؟ لم يعد هذا خيالاً علمياً؛ فقد أصبح الذكاء الاصطناعي اليوم شريكاً حقيقياً يعيد رسم ملامح قاعات الدراسة ومستقبل التعليم حول العالم.»',
+        explanation: 'سؤال مزدوج (مقارنة + تطبيق إبداعي) على غرار أسئلة الاختبارات النهائية! لاحظ في المقدمة النموذجية تحقق الشروط الثلاثة للمقدمة الجيدة: <strong>(1) قصيرة</strong> (جملتان فقط)، <strong>(2) مشوقة</strong> (بدأت بسؤال مثير للخيال)، <strong>(3) ممهدة للموضوع</strong> (أوصلت القارئ مباشرة إلى عنوان المقال «الذكاء الاصطناعي ومستقبل التعليم»).',
+        tip: 'في أي سؤال يطلب كتابة «مقدمة مشوقة»، ابدأ بسؤال جذاب أو حكمة أو حقيقة مدهشة، ثم اربطها بعنوان الموضوع في سطرين إلى ثلاثة أسطر فقط!'
+      }
+    ];
+
+    // State management
+    const state = {
+      // qId -> { status: 'correct' | 'wrong' | 'reviewed', selected: any, revealed: boolean }
+      answers: {},
+      revealAll: false,
+      activeFilter: 'all'
+    };
+
+    const ARABIC_LETTERS = ['أ', 'ب', 'ج', 'د'];
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderQuiz() {
+      const root = document.getElementById('quiz-root');
+      root.innerHTML = '';
+
+      let visibleCount = 0;
+
+      SECTIONS.forEach(sec => {
+        const secQuestions = QUESTIONS.filter(q => {
+          if (q.section !== sec.id) return false;
+          if (state.activeFilter === 'all') return true;
+          if (state.activeFilter === 'mistakes') {
+            return state.answers[q.id] && state.answers[q.id].status === 'wrong';
+          }
+          return state.activeFilter === sec.id;
+        });
+
+        if (secQuestions.length === 0) return;
+
+        const secWrap = document.createElement('section');
+        secWrap.className = 'quiz-section';
+        secWrap.dataset.section = sec.id;
+
+        secWrap.innerHTML = `
+          <div class="section-banner ${sec.isExtra ? 'extra' : ''}">
+            <div>
+              <h2>${sec.title}</h2>
+              <div class="sec-sub">${sec.subtitle}</div>
+            </div>
+            <div style="font-weight:800; font-size:0.9rem; background:rgba(255,255,255,0.18); padding:4px 12px; border-radius:999px;">
+              ${secQuestions.length} ${secQuestions.length > 10 ? 'سؤالاً' : 'أسئلة'}
+            </div>
+          </div>
+        `;
+
+        let lastGroup = null;
+
+        secQuestions.forEach(q => {
+          visibleCount++;
+          if (q.group !== lastGroup) {
+            lastGroup = q.group;
+            const sub = document.createElement('div');
+            sub.className = `subsection-title ${sec.isExtra ? 'extra' : ''}`;
+            sub.textContent = q.group;
+            secWrap.appendChild(sub);
+          }
+
+          secWrap.appendChild(createQuestionCard(q, sec.isExtra));
+        });
+
+        root.appendChild(secWrap);
+      });
+
+      if (visibleCount === 0) {
+        root.innerHTML = `
+          <div class="empty-filter">
+            🎉 لا توجد أخطاء مسجّلة حتى الآن! واصل حل الأسئلة أو اضغط على «الكل» لعرض جميع الأسئلة.
+          </div>
+        `;
+      }
+
+      updateStats();
+    }
+
+    function createQuestionCard(q, isExtra) {
+      const st = state.answers[q.id] || {};
+      const showExp = state.revealAll || st.revealed;
+
+      const card = document.createElement('article');
+      card.className = 'q-card' +
+        (isExtra ? ' extra-card' : '') +
+        (st.status === 'correct' ? ' is-correct' : '') +
+        (st.status === 'wrong' ? ' is-wrong' : '') +
+        (st.status === 'reviewed' ? ' is-reviewed' : '');
+      card.id = `q-card-${q.id}`;
+
+      // Tags
+      let tagsHtml = '';
+      if (q.unitLabel) {
+        tagsHtml += `<span class="q-tag unit-tag">${q.unitLabel}</span>`;
+      }
+      if (isExtra) {
+        tagsHtml += `<span class="q-tag extra-tag">متوقع في الاختبار</span>`;
+      }
+      if (q.tag) {
+        tagsHtml += `<span class="q-tag">${q.tag}</span>`;
+      }
+
+      let bodyHtml = '';
+
+      if (q.type === 'tf') {
+        const tfOpts = [
+          { val: true, label: 'صح', icon: '✓' },
+          { val: false, label: 'خطأ', icon: '✗' }
+        ];
+        bodyHtml = `<div class="options-tf">` + tfOpts.map(o => {
+          let cls = 'opt-btn';
+          if (st.selected !== undefined) {
+            if (st.selected === o.val) {
+              cls += (o.val === q.answer) ? ' selected-correct' : ' selected-wrong';
+            } else if (o.val === q.answer) {
+              cls += ' reveal-correct';
+            }
+          } else if (state.revealAll && o.val === q.answer) {
+            cls += ' reveal-correct';
+          }
+          return `
+            <button type="button" class="${cls}" onclick="answerTF(${q.id}, ${o.val})">
+              <span class="opt-letter">${o.icon}</span>
+              <span>${o.label}</span>
+            </button>
+          `;
+        }).join('') + `</div>`;
+      }
+
+      else if (q.type === 'mcq') {
+        bodyHtml = `<div class="options-mcq">` + q.options.map((optText, idx) => {
+          let cls = 'opt-btn';
+          if (st.selected !== undefined) {
+            if (st.selected === idx) {
+              cls += (idx === q.answer) ? ' selected-correct' : ' selected-wrong';
+            } else if (idx === q.answer) {
+              cls += ' reveal-correct';
+            }
+          } else if (state.revealAll && idx === q.answer) {
+            cls += ' reveal-correct';
+          }
+          return `
+            <button type="button" class="${cls}" onclick="answerMCQ(${q.id}, ${idx})">
+              <span class="opt-letter">${ARABIC_LETTERS[idx]}</span>
+              <span>${optText}</span>
+            </button>
+          `;
+        }).join('') + `</div>`;
+      }
+
+      else if (q.type === 'match') {
+        const userSelections = st.selected || [];
+        const rowsHtml = q.leftItems.map((left, idx) => {
+          const right = q.rightOptions[idx];
+          const chosen = userSelections[idx] || '';
+          let selCls = 'match-select';
+          if (st.checked) {
+            selCls += (chosen === q.answers[idx]) ? ' m-correct' : ' m-wrong';
+          }
+          const optsHtml = `<option value="">اختر...</option>` +
+            q.rightOptions.map(ro => `<option value="${ro.code}" ${chosen === ro.code ? 'selected' : ''}>${ro.code}</option>`).join('');
+
+          return `
+            <tr>
+              <td><strong>${left.num}. ${left.label}</strong></td>
+              <td style="text-align:center;">
+                <select class="${selCls}" id="match-${q.id}-${idx}" onchange="onMatchSelect(${q.id}, ${idx}, this.value)">
+                  ${optsHtml}
+                </select>
+              </td>
+              <td><strong>${right.code}.</strong> ${right.label}</td>
+            </tr>
+          `;
+        }).join('');
+
+        bodyHtml = `
+          <div class="match-table-wrap">
+            <table class="match-table">
+              <thead>
+                <tr>
+                  <th style="width:28%;">العمود (أ)</th>
+                  <th style="width:18%; text-align:center;">الحرف المناسب</th>
+                  <th style="width:54%;">العمود (ب)</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="match-controls">
+            <button type="button" class="btn btn-primary" onclick="checkMatch(${q.id})">✅ تحقق من إجابتي واعرض الشرح المستفيض</button>
+            <button type="button" class="btn" onclick="revealMatch(${q.id})">👁️ إظهار الحل الصحيح والشرح مباشرة</button>
+          </div>
+        `;
+      }
+
+      else if (q.type === 'essay') {
+        const savedDraft = escapeHtml(st.draft || '');
+        bodyHtml = `
+          <textarea class="essay-input" placeholder="اكتب محاولتك هنا للتدريب الذاتي (اختياري) ثم اضغط لعرض الإجابة النموذجية والشرح المستفيض..." oninput="saveEssayDraft(${q.id}, this.value)">${savedDraft}</textarea>
+          <div class="essay-actions">
+            <button type="button" class="btn btn-primary" onclick="toggleEssayReveal(${q.id})">
+              ${showExp ? '🔽 إخفاء الإجابة النموذجية والشرح' : '💡 عرض الإجابة النموذجية والشرح المستفيض'}
+            </button>
+          </div>
+        `;
+      }
+
+      // Explanation Block
+      const expHtml = buildExplanationHtml(q, st, showExp);
+
+      card.innerHTML = `
+        <div class="q-head">
+          <div class="q-num">${q.id}</div>
+          <div class="q-text-wrap">
+            ${tagsHtml ? `<div class="q-badges">${tagsHtml}</div>` : ''}
+            <div class="q-text">${q.text}</div>
+          </div>
+        </div>
+        ${bodyHtml}
+        ${expHtml}
+      `;
+
+      return card;
+    }
+
+    function buildExplanationHtml(q, st, showExp) {
+      let boxCls = 'explanation-box' + (showExp ? ' show' : '');
+      let statusHtml = '';
+      let answerLine = '';
+      let detailContent = '';
+
+      if (q.type === 'tf' || q.type === 'mcq') {
+        const correctLabel = q.type === 'tf'
+          ? q.shortAnswer
+          : `${ARABIC_LETTERS[q.answer]}) ${q.options[q.answer]}`;
+
+        if (st.status === 'correct') {
+          boxCls += ' exp-correct';
+          statusHtml = `<div class="exp-status ok">✓ إجابة صحيحة! أحسنت 👏</div>`;
+        } else if (st.status === 'wrong') {
+          boxCls += ' exp-wrong';
+          statusHtml = `<div class="exp-status bad">✗ إجابة غير صحيحة — راجع الشرح المستفيض 👇</div>`;
+        } else {
+          boxCls += ' exp-info';
+          statusHtml = `<div class="exp-status model">📘 وضع المراجعة والشرح</div>`;
+        }
+
+        answerLine = `<div class="exp-answer-line">الإجابة الصحيحة: ${correctLabel}</div>`;
+        detailContent = `<div class="exp-detail">${q.explanation}</div>`;
+      }
+
+      else if (q.type === 'match') {
+        if (st.status === 'correct') {
+          boxCls += ' exp-correct';
+          statusHtml = `<div class="exp-status ok">✓ ممتاز! جميع المطابقات صحيحة (${q.answers.length} / ${q.answers.length}) 👏</div>`;
+        } else if (st.status === 'wrong') {
+          boxCls += ' exp-wrong';
+          statusHtml = `<div class="exp-status bad">⚠️ حصلت على (${st.matchScore || 0} / ${q.answers.length}) — راجع المطابقة الصحيحة والشرح 👇</div>`;
+        } else {
+          boxCls += ' exp-info';
+          statusHtml = `<div class="exp-status model">📘 الحل النموذجي والشرح المستفيض للمزاوجة</div>`;
+        }
+
+        const keyStr = q.answers.map((code, i) => `${i + 1} مع (${code})`).join('  |  ');
+        answerLine = `<div class="exp-answer-line">الحل الصحيح: ${keyStr}</div>`;
+        detailContent = `
+          <div class="match-feedback-list">
+            ${q.pairExplanations.map(txt => `<div class="match-fb-item">${txt}</div>`).join('')}
+          </div>
+        `;
+      }
+
+      else if (q.type === 'essay') {
+        boxCls += (st.status === 'correct' ? ' exp-correct' : ' exp-info');
+        statusHtml = `<div class="exp-status model">✍️ الإجابة النموذجية والشرح المستفيض</div>`;
+        answerLine = `<div class="exp-answer-line">نموذج الإجابة الكاملة:</div>`;
+        detailContent = `
+          <div class="exp-detail" style="background:#fff; padding:12px 15px; border-radius:10px; border:1px solid var(--border);">${q.modelAnswer}</div>
+          <div class="exp-detail" style="margin-top:10px;"><strong>📌 شرح معايير التصحيح وكيف تضمن الدرجة الكاملة:</strong><br>${q.explanation}</div>
+          <div class="self-check">
+            <span>تقييمك الذاتي لهذا السؤال:</span>
+            <button type="button" class="btn ${st.status === 'correct' ? 'btn-primary' : ''}" onclick="markEssay(${q.id}, 'correct')">✓ فهمتها وأتقنتها</button>
+            <button type="button" class="btn ${st.status === 'wrong' ? 'btn-danger-outline' : ''}" onclick="markEssay(${q.id}, 'wrong')">📌 أحتاج لمراجعتها لاحقاً</button>
+          </div>
+        `;
+      }
+
+      const tipHtml = q.tip
+        ? `<div class="exp-tip"><strong>💡 قاعدة ذهبية للحفظ والاختبار:</strong> ${q.tip}</div>`
+        : '';
+
+      return `
+        <div class="${boxCls}">
+          ${statusHtml}
+          ${answerLine}
+          ${detailContent}
+          ${tipHtml}
+        </div>
+      `;
+    }
+
+    // Interaction Handlers
+    function answerTF(qId, val) {
+      const q = QUESTIONS.find(x => x.id === qId);
+      const isRight = (val === q.answer);
+      state.answers[qId] = {
+        selected: val,
+        status: isRight ? 'correct' : 'wrong',
+        revealed: true
+      };
+      rerenderSingleCard(qId);
+      updateStats();
+    }
+
+    function answerMCQ(qId, idx) {
+      const q = QUESTIONS.find(x => x.id === qId);
+      const isRight = (idx === q.answer);
+      state.answers[qId] = {
+        selected: idx,
+        status: isRight ? 'correct' : 'wrong',
+        revealed: true
+      };
+      rerenderSingleCard(qId);
+      updateStats();
+    }
+
+    function onMatchSelect(qId, rowIdx, val) {
+      if (!state.answers[qId]) state.answers[qId] = { selected: [] };
+      if (!state.answers[qId].selected) state.answers[qId].selected = [];
+      state.answers[qId].selected[rowIdx] = val;
+    }
+
+    function checkMatch(qId) {
+      const q = QUESTIONS.find(x => x.id === qId);
+      const selected = [];
+      let score = 0;
+      q.answers.forEach((ans, idx) => {
+        const el = document.getElementById(`match-${qId}-${idx}`);
+        const val = el ? el.value : '';
+        selected.push(val);
+        if (val === ans) score++;
+      });
+
+      state.answers[qId] = {
+        selected,
+        checked: true,
+        matchScore: score,
+        status: (score === q.answers.length) ? 'correct' : 'wrong',
+        revealed: true
+      };
+      rerenderSingleCard(qId);
+      updateStats();
+    }
+
+    function revealMatch(qId) {
+      const q = QUESTIONS.find(x => x.id === qId);
+      const prev = state.answers[qId] || {};
+      state.answers[qId] = {
+        ...prev,
+        selected: [...q.answers],
+        checked: true,
+        matchScore: q.answers.length,
+        status: prev.status || 'reviewed',
+        revealed: true
+      };
+      rerenderSingleCard(qId);
+      updateStats();
+    }
+
+    function saveEssayDraft(qId, text) {
+      if (!state.answers[qId]) state.answers[qId] = {};
+      state.answers[qId].draft = text;
+    }
+
+    function toggleEssayReveal(qId) {
+      const prev = state.answers[qId] || {};
+      const nextRevealed = !(prev.revealed || state.revealAll);
+      state.answers[qId] = {
+        ...prev,
+        revealed: nextRevealed,
+        status: prev.status || (nextRevealed ? 'reviewed' : undefined)
+      };
+      rerenderSingleCard(qId);
+      updateStats();
+    }
+
+    function markEssay(qId, status) {
+      const prev = state.answers[qId] || {};
+      state.answers[qId] = {
+        ...prev,
+        revealed: true,
+        status
+      };
+      rerenderSingleCard(qId);
+      updateStats();
+    }
+
+    function rerenderSingleCard(qId) {
+      const oldCard = document.getElementById(`q-card-${qId}`);
+      if (!oldCard) return;
+      const q = QUESTIONS.find(x => x.id === qId);
+      const isExtra = q.section === 'extra';
+      const newCard = createQuestionCard(q, isExtra);
+      oldCard.replaceWith(newCard);
+    }
+
+    function toggleRevealAll() {
+      state.revealAll = !state.revealAll;
+      const btn = document.getElementById('btn-toggle-all');
+      btn.textContent = state.revealAll
+        ? '🙈 إخفاء الإجابات غير المحلولة'
+        : '👁️ إظهار كل الإجابات والشروحات';
+      renderQuiz();
+    }
+
+    function filterSection(filterKey) {
+      state.activeFilter = filterKey;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filterKey);
+      });
+      renderQuiz();
+    }
+
+    function resetAll() {
+      if (!confirm('هل تريد تصفير جميع إجاباتك والبدء من جديد؟')) return;
+      state.answers = {};
+      state.revealAll = false;
+      document.getElementById('btn-toggle-all').textContent = '👁️ إظهار كل الإجابات والشروحات';
+      filterSection('all');
+    }
+
+    function updateStats() {
+      const total = QUESTIONS.length;
+      let answered = 0;
+      let graded = 0;
+      let correct = 0;
+      let wrong = 0;
+
+      const bySec = { unit3: 0, unit4: 0, extra: 0 };
+
+      QUESTIONS.forEach(q => {
+        const st = state.answers[q.id];
+        if (st && st.status) {
+          answered++;
+          if (st.status === 'correct') {
+            correct++;
+            graded++;
+            bySec[q.section]++;
+          } else if (st.status === 'wrong') {
+            wrong++;
+            graded++;
+          } else if (st.status === 'reviewed') {
+            bySec[q.section]++;
+          }
+        }
+      });
+
+      const pct = total ? Math.round((answered / total) * 100) : 0;
+      const mastery = graded ? Math.round((correct / graded) * 100) : 0;
+
+      document.getElementById('stat-answered').textContent = `تمت الإجابة: ${answered} / ${total}`;
+      document.getElementById('stat-correct').textContent = `صحيحة: ${correct}`;
+      document.getElementById('stat-wrong').textContent = `أخطاء: ${wrong}`;
+      document.getElementById('stat-percent').textContent = `الإتقان: ${mastery}%`;
+      document.getElementById('mistakes-count').textContent = wrong;
+      document.getElementById('progress-fill').style.width = `${pct}%`;
+
+      document.getElementById('sum-u3').textContent = `${bySec.unit3} / 20`;
+      document.getElementById('sum-u4').textContent = `${bySec.unit4} / 20`;
+      document.getElementById('sum-ex').textContent = `${bySec.extra} / 20`;
+      document.getElementById('sum-total').textContent = `${mastery}%`;
+    }
+
+    // Initial render
+    renderQuiz();
+  </script>
+</body>
+</html>

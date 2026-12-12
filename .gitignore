@@ -15,13 +15,19 @@ test_*.pdf
 test_*.docx
 test_*.html
 
-# Large raw textbook PDFs (>100MB exceeds GitHub file push limit)
+# Large raw textbook PDFs & local source/archive directories (>100MB exceeds GitHub file push limit)
 1m.pdf
 1s.pdf
 2S.pdf
 3S.pdf
 3m.pdf
+2م.pdf
 6 ب.pdf
+نافس.pdf
+الكتب_والمناهج/**/*.pdf
+الكتب_والمناهج/08_القدرات_والتحصيلي_ونافس/القدرات_العامة_كمي_ولفظي/
+ENG/
+مراجعات/
 اوراق عمل/
 
 # Operating system files

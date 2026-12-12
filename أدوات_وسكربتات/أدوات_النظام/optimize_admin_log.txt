@@ -1,0 +1,44 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261202205548
+Username: MOHAMMADJUMAH\TOSHIBA
+RunAs User: MOHAMMADJUMAH\TOSHIBA
+Configuration Name: 
+Machine: MOHAMMADJUMAH (Microsoft Windows NT 10.0.19045.0)
+Host Application: powershell -NoExit -NoProfile -ExecutionPolicy Bypass -File C:\Users\TOSHIBA\GEMINI~1\ANTIGR~1\scratch\BB3D~1\optimize_network_and_chrome.ps1
+Process ID: 16952
+PSVersion: 5.1.19041.6456
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6456
+BuildVersion: 10.0.19041.6456
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+=== 1. Setting Fast DNS (Quad9 9.9.9.9 + Cloudflare 1.1.1.1) ===
+Target Adapter: ‏‏شبكة Wi-Fi (Realtek RTL8191SE Wireless LAN 802.11n PCI-E NIC)
+
+InterfaceAlias ServerAddresses
+-------------- ---------------
+‏‏شبكة Wi-Fi   {9.9.9.9, 1.1.1.1}
+
+
+=== 2. Tuning Wi-Fi Adapter Power & Signal Properties ===
+bLeisurePs -> 0 (Disable)
+TxPowerLevel -> 1 (100%)
+RegROAMSensitiveLevel -> 127 (Disable)
+=== 3. Removing Windows Network Throttling & P2P Update Drain ===
+Multimedia SystemProfile updated.
+Delivery Optimization DODownloadMode -> 0 (HTTP only, no P2P)
+=== 4. Optimizing TCP/IP Stack ===
+TCP global & CTCP verified.
+=== 5. Activating High Performance Power Plan ===
+
+Created and activated High Performance plan: 647aa14a-1c03-4eaa-a3f1-94ad53a4a1a7
+=== 6. Flushing DNS & Cleaning Temp ===
+Done!
+**********************
+Windows PowerShell transcript end
+End time: 20261202205559
+**********************

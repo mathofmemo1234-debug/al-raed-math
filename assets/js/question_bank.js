@@ -64,6 +64,18 @@
       label: '🔬 علوم — أول متوسط (١ م)',
       heading: '🔬 بنك أسئلة العلوم — الصف الأول المتوسط (الفصل الدراسي الأول)',
       subtitle: 'مستخرج ومنقح بالكامل من كتاب العلوم «أول متوسط ف١» • ٣ وحدات • ٦ فصول • ١٤ درساً + ٦ مراجعات فصول واختبارات مقننة • ٣٦٠ سؤالاً مصنفاً • أرقام عربية مشرقية ١٠٠٪ وجاهز للنسخ المباشر إلى Word'
+    },
+    arb_g1m: {
+      id: 'arb_g1m',
+      label: '📖 لغتي — أول متوسط (١ م)',
+      heading: '📖 بنك أسئلة لغتي الخالدة — الصف الأول المتوسط (الفصل الدراسي الأول)',
+      subtitle: 'مستخرج ومنقح بالكامل من كتاب لغتي الخالدة «أول متوسط ف١» • ٣ وحدات (القيم الإسلامية • الأعلام • الوطن) • ٣٦ درساً ومكوناً لغوياً + ٣ نماذج اختبارات • ٣٣٠ سؤالاً مصنفاً • أرقام عربية مشرقية ١٠٠٪ وجاهز للنسخ المباشر إلى Word'
+    },
+    eng_g1m: {
+      id: 'eng_g1m',
+      label: '🇬🇧 الإنجليزية — SuperGoal 1 (١ م)',
+      heading: '🇬🇧 بنك أسئلة اللغة الإنجليزية SuperGoal 1 — الصف الأول المتوسط (الفصلان الأول والثاني)',
+      subtitle: 'شامل لجزأي المقرر (Part 1 & Part 2: Units 1–16 + 4 Expansions) • ٣٢ درساً + ٤ مراجعات شاملة • ٣١٥ سؤالاً مصنفاً (Grammar, Vocabulary, Reading & Writing) بنظام الخيارات الإنجليزية A/B/C/D وجاهز للنسخ والتصدير إلى Word'
     }
   };
 
@@ -136,7 +148,7 @@
 
   function isSecondaryBook(bid) {
     const id = bid || state.bookId;
-    return id === 'g1s' || id === 'g2s' || id === 'g3s';
+    return id === 'g1s' || id === 'g2s' || id === 'g3s' || id === 'eng_g1m';
   }
 
   function getBookData(bookId) {
@@ -148,6 +160,8 @@
     if (id === 'g2m' && global.GRADE2M_BOOK_DATA) return global.GRADE2M_BOOK_DATA;
     if (id === 'g1m' && global.GRADE1M_BOOK_DATA) return global.GRADE1M_BOOK_DATA;
     if (id === 'sci_g1m' && global.SCIENCE_GRADE1M_BOOK_DATA) return global.SCIENCE_GRADE1M_BOOK_DATA;
+    if (id === 'arb_g1m' && global.ARABIC_GRADE1M_BOOK_DATA) return global.ARABIC_GRADE1M_BOOK_DATA;
+    if (id === 'eng_g1m' && global.ENGLISH_GRADE1M_BOOK_DATA) return global.ENGLISH_GRADE1M_BOOK_DATA;
     if (id === 'g6_nafis' && global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     if (id === 'g6' && global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     if (global.GRADE3S_BOOK_DATA) return global.GRADE3S_BOOK_DATA;
@@ -159,6 +173,8 @@
     if (global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     if (global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     if (global.SCIENCE_GRADE1M_BOOK_DATA) return global.SCIENCE_GRADE1M_BOOK_DATA;
+    if (global.ARABIC_GRADE1M_BOOK_DATA) return global.ARABIC_GRADE1M_BOOK_DATA;
+    if (global.ENGLISH_GRADE1M_BOOK_DATA) return global.ENGLISH_GRADE1M_BOOK_DATA;
     return { bookMeta: {}, chapters: [], lessons: {}, flatQuestionBank: [] };
   }
 
@@ -263,7 +279,7 @@
         <div class="qb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار المرحلة الدراسية">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m'].map(function (bid) {
+              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m', 'arb_g1m', 'eng_g1m'].map(function (bid) {
                 const cfg = BOOKS_CONFIG[bid];
                 const hasData = bid === 'g3s'
                   ? !!global.GRADE3S_BOOK_DATA
@@ -273,9 +289,9 @@
                   ? !!global.GRADE1S_BOOK_DATA
                   : (bid === 'g3m'
                   ? !!global.GRADE3M_BOOK_DATA
-                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : (bid === 'sci_g1m' ? !!global.SCIENCE_GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))))));
+                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : (bid === 'sci_g1m' ? !!global.SCIENCE_GRADE1M_BOOK_DATA : (bid === 'arb_g1m' ? !!global.ARABIC_GRADE1M_BOOK_DATA : (bid === 'eng_g1m' ? !!global.ENGLISH_GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))))))));
                 if (!hasData) return '';
-                const btnPrefix = (bid === 'g6_nafis' || bid === 'sci_g1m') ? '' : '📘 ';
+                const btnPrefix = (bid === 'g6_nafis' || bid === 'sci_g1m' || bid === 'arb_g1m' || bid === 'eng_g1m') ? '' : '📘 ';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
                   '" onclick="window.QuestionBank.setBook(\'' + bid + '\')">' + btnPrefix + utils.escapeHtml(cfg.label) + '</button>';
               }).join('')}

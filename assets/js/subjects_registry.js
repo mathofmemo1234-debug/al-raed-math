@@ -145,10 +145,10 @@
       icon: '🌍',
       accent: '#c2410c',
       tagline: 'التاريخ والجغرافيا والمواطنة لجميع المراحل',
-      status: 'ready',
-      statusLabel: 'مهيأة للإدراج',
-      hasQuestionBank: false,
-      hasExamBuilder: false,
+      status: 'active',
+      statusLabel: 'متاحة (أول متوسط ف١+ف٢)',
+      hasQuestionBank: true,
+      hasExamBuilder: true,
       hasNafisTrack: false,
       supportsMathTools: false,
       blueprint: STANDARD_STAGES_BLUEPRINT
@@ -415,6 +415,41 @@
           hasContent = true;
           status = 'completed';
           badge = (book.bookMeta && book.bookMeta.badge) || 'مكتمل 100% (SuperGoal 1 ف1+ف2)';
+        }
+
+        // ربط مقرر الدراسات الاجتماعية للصف الأول المتوسط — الفصلين الأول والثاني
+        if (sub.id === 'social' && gBp.id === 'g1m' && global.SOCIAL_GRADE1M_BOOK_DATA && Array.isArray(global.SOCIAL_GRADE1M_BOOK_DATA.chapters)) {
+          const book = global.SOCIAL_GRADE1M_BOOK_DATA;
+          const mapSocCh = list => list.map(ch => ({
+            id: ch.id,
+            number: ch.number,
+            title: ch.title,
+            pages: ch.pages || '',
+            lessons_count: (ch.lessons || []).length,
+            status: 'completed',
+            badge: ch.badge || 'مكتملة بالكامل',
+            lessons: (ch.lessons || []).map(l => {
+              const fullL = (book.lessons && book.lessons[l.id]) || {};
+              return {
+                id: l.id,
+                number: l.number || fullL.number || '',
+                title: fullL.title || l.title || '',
+                pages: fullL.pages || l.pages || '',
+                status: 'completed',
+                lessonType: l.lessonType || fullL.lessonType || '',
+                isAssessment: !!(l.isAssessment || fullL.isAssessment)
+              };
+            })
+          }));
+          const t1 = terms.find(t => t.id === 'term1');
+          const t2 = terms.find(t => t.id === 'term2');
+          const t1Chs = book.term1Chapters || book.chapters.filter(c => c.term_id !== 'term2');
+          const t2Chs = book.term2Chapters || book.chapters.filter(c => c.term_id === 'term2');
+          if (t1 && t1Chs.length) t1.chapters = mapSocCh(t1Chs);
+          if (t2 && t2Chs.length) t2.chapters = mapSocCh(t2Chs);
+          hasContent = true;
+          status = 'completed';
+          badge = (book.bookMeta && book.bookMeta.badge) || 'مكتمل ١٠٠٪ (٨ وحدات • ف١+ف٢)';
         }
 
         return {

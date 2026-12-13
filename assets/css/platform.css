@@ -7103,6 +7103,25 @@ html {
 .ce-wrapper.is-sec-stage .ce-ex-steps {
   list-style-type: decimal;
 }
+.ce-ltr-block,
+.ce-ltr-li {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+.ce-ltr-inline {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  text-align: left;
+}
+.ce-steps-list.ce-ltr-list,
+.ce-ex-steps.ce-ltr-list {
+  direction: ltr;
+  text-align: left;
+  margin: 0 0 0 24px;
+  list-style-type: decimal;
+}
 .ce-card.is-solved {
   border-color: #6ee7b7;
   box-shadow: 0 4px 16px rgba(5, 150, 105, 0.1);

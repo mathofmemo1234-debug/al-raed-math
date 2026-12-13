@@ -49,6 +49,28 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getLessonSubjectId(lesson) {
+    if (!lesson) return 'math';
+    if (lesson.subjectId) return lesson.subjectId;
+    const lid = String(lesson.id || '');
+    if (lid.startsWith('eng-')) return 'english';
+    if (lid.startsWith('arb-')) return 'arabic';
+    if (lid.startsWith('sci-')) return 'science';
+    if (lid.startsWith('soc-')) return 'social';
+    return 'math';
+  }
+
+  function isPureEnglishText(str) {
+    const s = String(str || '').trim();
+    if (!s) return false;
+    return /[A-Za-z]/.test(s) && !/[\u0600-\u06FF]/.test(s);
+  }
+
+  function wrapBidiHtml(html, rawText) {
+    if (!isPureEnglishText(rawText)) return html;
+    return '<span class="ce-ltr-inline" dir="ltr">' + html + '</span>';
+  }
+
   function fmt(text, isSec) {
     if (text === null || text === undefined) return '';
     const utils = getUtils();
@@ -303,10 +325,90 @@
     const soc = lesson.socratic || {};
     const quiz = lesson.quiz || {};
 
+    const subjId = getLessonSubjectId(lesson);
+    const SUBJ_META = {
+      english: {
+        quickCoreQ: 'Summarize the key grammar rule or vocabulary pattern of this lesson with an example sentence.',
+        methodsSummary: 'الخطوات التطبيقية والقواعدية لإتقان مهارات الدرس واستخدامها في التواصل.',
+        methodsMistake: 'تحقق من زمن الفعل، ومطابقة الفاعل، وحروف الجر المناسبة قبل اعتماد الجملة.',
+        trapsSummary: 'انتبه للفروق الدقيقة في الأزمنة واستعمال الضمائر والأفعال المساعدة وترتيب الجملة.',
+        trapStep1: 'اقرأ الجملة كاملةً وحدد الكلمات المفتاحية الدالة على الزمن أو الوظيفة اللغوية.',
+        trapStep2: 'تأكد من عدم الخلط بين صيغة الفعل الأساسية وصيغة الماضي أو المضارع أو التصريف.',
+        trapStep3: 'راجع الإملاء وعلامات الترقيم (Capital letters, period, question mark).',
+        appsSummary: 'توظيف مفردات الدرس وتراكيب القواعد في مواقف التواصل اليومية والكتابة.',
+        appsStep1: 'فهم الموقف التواصلي واختيار المفردات والتعبيرات المناسبة له.',
+        appsStep2: 'صياغة الجملة بترتيب لغوي سليم (Subject + Verb + Complement).',
+        appsStep3: 'مراجعة النطق السليم وعلامات الترقيم في الحوار والكتابة.',
+        appsMistake: 'لا تترجم التراكيب حرفياً من العربية إلى الإنجليزية؛ التزم بترتيب الجملة الإنجليزية واستعمال الأفعال المساعدة (be / do / did) بدقة.',
+        fallbackProblemPrefix: 'Practice on: '
+      },
+      science: {
+        quickCoreQ: 'لخّص المفهوم العلمي الرئيس لهذا الدرس مع ذكر مثال أو ظاهرة طبيعية.',
+        methodsSummary: 'الخطوات العلمية المنهجية لتحليل ظواهر الدرس وتطبيقاته.',
+        methodsMistake: 'تحقق من الوحدات العلمية والعلاقة بين السبب والنتيجة قبل التفسير.',
+        trapsSummary: 'انتبه للخلط بين المفاهيم العلمية المتقاربة وتأكد من الدليل التجريبي.',
+        trapStep1: 'اقرأ المعطيات العلمية وحدد المفاهيم والمصطلحات الرئيسة في السؤال.',
+        trapStep2: 'ميّز بين الملاحظة المباشرة والاستنتاج أو التفسير العلمي.',
+        trapStep3: 'تحقق من منطقية التفسير العلمي ومطابقته للحقائق والقوانين المدروسة.',
+        appsSummary: 'توظيف المفاهيم والظواهر العلمية في تفسير مواقف الحياة اليومية والتقنية.',
+        appsStep1: 'ربط الظاهرة اليومية بالمفهوم العلمي المفسّر لها.',
+        appsStep2: 'تحليل السبب والنتيجة وفق الطريقة العلمية.',
+        appsStep3: 'استخلاص الأثر البيئي والتقني وتطبيقات السلامة العلمية.',
+        appsMistake: 'لا تكتفِ بحفظ المصطلح العلمي مجرداً؛ اربطه بالظاهرة الطبيعية، وحدد السبب والنتيجة، واذكر وحدة القياس إن وجدت.',
+        fallbackProblemPrefix: 'تطبيق مباشر على مفهوم '
+      },
+      arabic: {
+        quickCoreQ: 'لخّص القاعدة اللغوية أو القيمة الرئيسة لهذا الدرس مع شاهد أو مثال صحيح الضبط.',
+        methodsSummary: 'الخطوات اللغوية والتحليلية لفهم النص وتطبيق القاعدة النحوية أو الإملائية.',
+        methodsMistake: 'تحقق من ضبط أواخر الكلمات (الرفع والنصب والجر) ورسم الهمزات والتاءات قبل اعتماد الإجابة.',
+        trapsSummary: 'انتبه للفروق الدقيقة بين التراكيب المتشابهة في النحو والإملاء والصرف.',
+        trapStep1: 'اقرأ النص أو الجملة كاملةً وحدد نوعها (اسمية أم فعلية) وسياقها الدلالي.',
+        trapStep2: 'تأكد من العلامة الإعرابية (أصلية أم فرعية) أو سبب الرسم الإملائي للكلمة.',
+        trapStep3: 'راجع الإجابة بالتذوق اللغوي والتأكد من سلامة المعنى والضبط.',
+        appsSummary: 'توظيف المهارات القرائية واللغوية والتعبيرية في التواصل الشفهي والكتابي الفصيح.',
+        appsStep1: 'ربط القاعدة اللغوية والقيمة الإسلامية بواقع القراءة والتعبير.',
+        appsStep2: 'صياغة جمل عربية سليمة موظفاً علامات الترقيم المناسبة.',
+        appsStep3: 'مراجعة الضبط النحوي والرسم الإملائي والكتابي بدقة.',
+        appsMistake: 'لا تعتمد على التخمين في الضبط الإعرابي أو الرسم الإملائي؛ حدد موقع الكلمة في الجملة أو نوع الهمزة والتاء بالقاعدة والاختبار العملي.',
+        fallbackProblemPrefix: 'تطبيق مباشر على درس '
+      },
+      social: {
+        quickCoreQ: 'لخّص المفهوم الجغرافي أو التاريخي أو الوطني الرئيس لهذا الدرس مع ذكر مثال.',
+        methodsSummary: 'الخطوات المنهجية لتحليل الخرائط والأحداث التاريخية والمفاهيم الوطنية.',
+        methodsMistake: 'تحقق من الترتيب الزمني للأحداث، والموقع الجغرافي، والربط بين السبب والنتيجة.',
+        trapsSummary: 'انتبه للخلط بين التواريخ المتقاربة أو الجهات الجغرافية والمفاهيم التاريخية والوطنية.',
+        trapStep1: 'اقرأ السؤال وحدد مجاله (جغرافي، تاريخي، تخطيط، أو وطني) والمعطيات الزمنية أو المكانية.',
+        trapStep2: 'اربط كل حدث تاريخي بسببه ونتيجته، أو كل موقع جغرافي بخصائصه.',
+        trapStep3: 'راجع الدروس المستفادة والقيم الوطنية المرتبطة بالإجابة.',
+        appsSummary: 'توظيف المعارف التاريخية والجغرافية والوطنية في تعزيز الهوية والوعي المواطني.',
+        appsStep1: 'ربط الحدث التاريخي أو الظاهرة الجغرافية بالواقع الوطني المعاصر.',
+        appsStep2: 'تحليل العلاقة بين السبب والنتيجة وتنظيم الأفكار.',
+        appsStep3: 'استخلاص القيم الوطنية والمسؤولية المجتمعية من الدرس.',
+        appsMistake: 'لا تحفظ الأحداث والتواريخ منعزلةً عن سياقها؛ اربط كل حدث بأسبابه ونتائجه ومكانه الجغرافي، واستخلص أثره الحضاري والوطني.',
+        fallbackProblemPrefix: 'تطبيق مباشر على درس '
+      },
+      math: {
+        quickCoreQ: 'لخّص القاعدة الأساسية لهذا الدرس بكلماتك مع مثال عددي بسيط.',
+        methodsSummary: 'الخطوات المنهجية المتسلسلة لتنفيذ مسائل الدرس بدقة.',
+        methodsMistake: 'تحقق دائماً من صحة الخطوات الوسيطة والوحدات أو الإشارات قبل اعتماد الناتج.',
+        trapsSummary: 'انتبه للخلط بين الحالات الخاصة والشروط الأساسية عند التعويض المباشر.',
+        trapStep1: 'اقرأ شروط المسألة والمجال أو الإشارة المطلوبة قبل البدء في الحساب.',
+        trapStep2: 'تأكد من عدم التسرع في الاختصار أو إهمال الحالات الحدية.',
+        trapStep3: 'تحقق من معقولية الناتج النهائي بتعويضه في المعادلة أو الشرط الأصلي.',
+        appsSummary: 'توظيف مفاهيم الدرس في المواقف الحياتية ومسائل القدرات والتحصيلي.',
+        appsStep1: 'ترجمة المعطيات اللفظية إلى علاقة رياضية دقيقة.',
+        appsStep2: 'تنفيذ الحل الجبري أو الهندسي بخطوات مرتبة.',
+        appsStep3: 'ربط الناتج بالسياق الحقيقي للمسألة والتحقق من القيود المنطقية.',
+        appsMistake: 'لا تتوقف عند الرقم الحسابي المجرد في المسائل اللفظية؛ أرفق التفسير والوحدة وتأكد من منطقية الحل.',
+        fallbackProblemPrefix: 'تطبيق مباشر على مفهوم '
+      }
+    };
+    const meta = SUBJ_META[subjId] || SUBJ_META.math;
+
     const pickExample = function (preferredIdx) {
       if (!pool.length) {
         return normalizeExampleObj({
-          problem: 'تطبيق مباشر على مفهوم ' + (lesson.title || ''),
+          problem: meta.fallbackProblemPrefix + (lesson.title || ''),
           steps: [sum.concept || lesson.lesson_idea || lesson.title || ''],
           finalAnswer: sum.golden_rule || ''
         }, isSec);
@@ -361,7 +463,7 @@
             answer: asText((quiz.mcq[0].options && quiz.mcq[0].options[typeof quiz.mcq[0].ans === 'number' ? quiz.mcq[0].ans : (quiz.mcq[0].correct || 0)]) || '') +
               (quiz.mcq[0].explanation ? (' — ' + asText(quiz.mcq[0].explanation)) : '')
           }
-        : { question: 'لخّص القاعدة الأساسية لهذا الدرس بكلماتك مع مثال عددي بسيط.', answer: goldenTxt || asText(sum.concept) }
+        : { question: meta.quickCoreQ, answer: goldenTxt || asText(sum.concept) }
     });
 
     // 2. Procedural Methods & Strategies
@@ -376,23 +478,23 @@
         title: 'خطوات الحل والمفردات الأساسية',
         badge: '⚙️ مهارات إجرائية (جاهزة)',
         source: 'builtin',
-        summary: asText(st2.concept_map) || asText(st3.teaching_strategies) || 'الخطوات المنهجية المتسلسلة لتنفيذ مسائل الدرس بدقة.',
+        summary: asText(st2.concept_map) || asText(st3.teaching_strategies) || meta.methodsSummary,
         steps: procSteps.slice(0, 5),
         workedExample: ex1,
         altExamples: pool.slice(2, 6),
-        commonMistake: miscRaw || 'تحقق دائماً من صحة الخطوات الوسيطة والوحدات أو الإشارات قبل اعتماد الناتج.',
+        commonMistake: miscRaw || meta.methodsMistake,
         quickCheck: tfQ
           ? {
               question: 'صح أم خطأ: ' + asText(tfQ.q || tfQ.statement),
               answer: ((tfQ.ans === true || tfQ.is_true === true) ? 'صواب ✓' : 'خطأ ✗') + (tfQ.explanation ? (' — ' + asText(tfQ.explanation)) : '')
             }
-          : { question: 'ما أول خطوة تبدأ بها عند حل مسائل هذه المهارة؟', answer: procSteps[0] }
+          : { question: 'ما أول خطوة تبدأ بها عند تطبيق هذه المهارة؟', answer: procSteps[0] }
       });
     }
 
     // 3. Common Misconceptions & Traps
     const falseTf = (quiz.tf || []).find(function (t) { return t.ans === false || t.is_true === false; }) || (quiz.tf && quiz.tf[1]);
-    const miscText = miscRaw || 'انتبه للخلط بين الحالات الخاصة والشروط الأساسية عند التعويض المباشر.';
+    const miscText = miscRaw || meta.trapsSummary;
     subtopics.push({
       id: lesson.id + '-sub-traps',
       title: 'الأخطاء الشائعة وشروط التحقق',
@@ -400,9 +502,9 @@
       source: 'builtin',
       summary: miscText,
       steps: [
-        'اقرأ شروط المسألة والمجال أو الإشارة المطلوبة قبل البدء في الحساب.',
-        asText(soc.inquiry_question) || 'تأكد من عدم التسرع في الاختصار أو إهمال الحالات الحدية.',
-        'تحقق من معقولية الناتج النهائي بتعويضه في المعادلة أو الشرط الأصلي.'
+        meta.trapStep1,
+        asText(soc.inquiry_question) || meta.trapStep2,
+        meta.trapStep3
       ],
       workedExample: pickExample(2),
       altExamples: pool.slice(3, 7),
@@ -422,18 +524,18 @@
       const challengeQ = (quiz.essay && quiz.essay[quiz.essay.length - 1]) || (quiz.mcq && quiz.mcq[quiz.mcq.length - 1]);
       subtopics.push({
         id: lesson.id + '-sub-apps',
-        title: 'التطبيقات الحياتية ومسائل التحدي',
+        title: subjId === 'math' ? 'التطبيقات الحياتية ومسائل التحدي' : 'التطبيقات الحياتية وأسئلة الفهم العميق',
         badge: '🚀 تطبيق وتفكير عليا (جاهزة)',
         source: 'builtin',
-        summary: [appText, hotText].filter(Boolean).join(' • ') || 'توظيف مفاهيم الدرس في المواقف الحياتية ومسائل القدرات والتحصيلي.',
+        summary: [appText, hotText].filter(Boolean).join(' • ') || meta.appsSummary,
         steps: [
-          asText(st1.real_world_intro) || appText || 'ترجمة المعطيات اللفظية إلى علاقة رياضية دقيقة.',
-          asText(st4.independent_practice) || 'تنفيذ الحل الجبري أو الهندسي بخطوات مرتبة.',
-          hotText || 'ربط الناتج بالسياق الحقيقي للمسألة والتحقق من القيود المنطقية.'
+          asText(st1.real_world_intro) || appText || meta.appsStep1,
+          asText(st4.independent_practice) || meta.appsStep2,
+          hotText || meta.appsStep3
         ].filter(Boolean),
         workedExample: pickExample(3),
         altExamples: pool.slice(0, 4),
-        commonMistake: 'لا تتوقف عند الرقم الحسابي المجرد في المسائل اللفظية؛ أرفق التفسير والوحدة وتأكد من منطقية الحل.',
+        commonMistake: subjId === 'math' ? meta.appsMistake : (miscRaw || meta.appsMistake),
         quickCheck: challengeQ
           ? {
               question: asText(challengeQ.q),
@@ -1592,7 +1694,7 @@
     if (global.CURRICULUM_DATA && global.CURRICULUM_DATA.lessons && global.CURRICULUM_DATA.lessons[lessonId]) {
       return global.CURRICULUM_DATA.lessons[lessonId];
     }
-    const books = [global.GRADE3S_BOOK_DATA, global.GRADE2S_BOOK_DATA, global.GRADE1S_BOOK_DATA, global.GRADE3M_BOOK_DATA, global.GRADE2M_BOOK_DATA, global.GRADE1M_BOOK_DATA, global.GRADE6_BOOK_DATA, global.GRADE6_NAFIS_DATA, global.SCIENCE_GRADE1M_BOOK_DATA, global.ARABIC_GRADE1M_BOOK_DATA, global.ENGLISH_GRADE1M_BOOK_DATA];
+    const books = [global.GRADE3S_BOOK_DATA, global.GRADE2S_BOOK_DATA, global.GRADE1S_BOOK_DATA, global.GRADE3M_BOOK_DATA, global.GRADE2M_BOOK_DATA, global.GRADE1M_BOOK_DATA, global.GRADE6_BOOK_DATA, global.GRADE6_NAFIS_DATA, global.SCIENCE_GRADE1M_BOOK_DATA, global.ARABIC_GRADE1M_BOOK_DATA, global.ENGLISH_GRADE1M_BOOK_DATA, global.SOCIAL_GRADE1M_BOOK_DATA];
     for (let i = 0; i < books.length; i++) {
       if (books[i] && books[i].lessons && books[i].lessons[lessonId]) {
         return books[i].lessons[lessonId];
@@ -1686,17 +1788,21 @@
       return item && (item.problem || (item.steps && item.steps.length));
     }).length;
 
+    const stepsAllLtr = (sub.steps && sub.steps.length) && sub.steps.every(isPureEnglishText);
     const stepsHtml = (sub.steps && sub.steps.length)
-      ? '<div class="ce-section"><h4 class="ce-sec-title">🔹 خطوات القاعدة والتفصيل:</h4><ol class="ce-steps-list">' +
+      ? '<div class="ce-section"><h4 class="ce-sec-title">🔹 خطوات القاعدة والتفصيل:</h4><ol class="ce-steps-list' + (stepsAllLtr ? ' ce-ltr-list' : '') + '"' + (stepsAllLtr ? ' dir="ltr"' : '') + '>' +
         sub.steps.map(function (step) {
-          return '<li>' + fmt(step, isSec) + '</li>';
+          const isLtr = isPureEnglishText(step);
+          return '<li' + (isLtr ? ' dir="ltr" class="ce-ltr-li"' : '') + '>' + fmt(step, isSec) + '</li>';
         }).join('') +
         '</ol></div>'
       : '';
 
+    const exStepsAllLtr = (ex.steps && ex.steps.length) && ex.steps.every(isPureEnglishText);
     const exStepsHtml = (ex.steps && ex.steps.length)
-      ? '<ol class="ce-ex-steps">' + ex.steps.map(function (s) {
-          return '<li>' + fmt(s, isSec) + '</li>';
+      ? '<ol class="ce-ex-steps' + (exStepsAllLtr ? ' ce-ltr-list' : '') + '"' + (exStepsAllLtr ? ' dir="ltr"' : '') + '>' + ex.steps.map(function (s) {
+          const isLtr = isPureEnglishText(s);
+          return '<li' + (isLtr ? ' dir="ltr" class="ce-ltr-li"' : '') + '>' + fmt(s, isSec) + '</li>';
         }).join('') + '</ol>'
       : '';
 
@@ -1708,7 +1814,7 @@
       : '';
 
     const mistakeHtml = sub.commonMistake
-      ? '<div class="ce-mistake-box"><div class="ce-mistake-hdr">⚠️ تنبيه الخطأ الشائع وكيفية تجنبه:</div><div class="ce-mistake-body">' +
+      ? '<div class="ce-mistake-box"><div class="ce-mistake-hdr">⚠️ تنبيه الخطأ الشائع وكيفية تجنبه:</div><div class="ce-mistake-body' + (isPureEnglishText(sub.commonMistake) ? ' ce-ltr-block' : '') + '"' + (isPureEnglishText(sub.commonMistake) ? ' dir="ltr"' : '') + '>' +
         fmt(sub.commonMistake, isSec) + '</div></div>'
       : '';
 
@@ -1719,9 +1825,9 @@
           '<button type="button" class="ce-mini-btn" onclick="window.ConceptExplainer.toggleQuickCheck(\'' + escHtml(lesson.id) + '\')">' +
             (st.revealCheck ? '🙈 إخفاء الإجابة' : '👁️ إظهار الحل') +
           '</button></div>' +
-          '<div class="ce-check-q">' + fmt(qc.question, isSec) + '</div>' +
+          '<div class="ce-check-q' + (isPureEnglishText(qc.question) ? ' ce-ltr-block' : '') + '"' + (isPureEnglishText(qc.question) ? ' dir="ltr"' : '') + '>' + fmt(qc.question, isSec) + '</div>' +
           (st.revealCheck
-            ? '<div class="ce-check-ans"><strong>الإجابة النموذجية:</strong> ' + fmt(qc.answer || '', isSec) + '</div>'
+            ? '<div class="ce-check-ans' + (isPureEnglishText(qc.answer) ? ' ce-ltr-block' : '') + '"' + (isPureEnglishText(qc.answer) ? ' dir="ltr"' : '') + '><strong>الإجابة النموذجية:</strong> ' + wrapBidiHtml(fmt(qc.answer || '', isSec), qc.answer) + '</div>'
             : '') +
         '</div>'
       : '';
@@ -1766,7 +1872,7 @@
 
         <div class="ce-summary-box">
           <strong>📌 التوضيح المفاهيمي:</strong>
-          <div class="ce-summary-text">${fmt(sub.summary, isSec)}</div>
+          <div class="ce-summary-text${isPureEnglishText(sub.summary) ? ' ce-ltr-block' : ''}"${isPureEnglishText(sub.summary) ? ' dir="ltr"' : ''}>${fmt(sub.summary, isSec)}</div>
         </div>
 
         ${stepsHtml}
@@ -1776,10 +1882,10 @@
             <span>${exHeaderLabel}</span>
           </div>
           ${similarNoteHtml}
-          <div class="ce-ex-problem"><strong>${exProbLabel}</strong> ${fmt(ex.problem, isSec)}</div>
+          <div class="ce-ex-problem${isPureEnglishText(ex.problem) ? ' has-ltr-problem' : ''}"><strong>${exProbLabel}</strong> ${isPureEnglishText(ex.problem) ? '<div class="ce-ltr-block" dir="ltr">' + fmt(ex.problem, isSec) + '</div>' : fmt(ex.problem, isSec)}</div>
           ${figHtml}
           ${exStepsHtml}
-          ${showFinalAnswer ? `<div class="ce-ex-final">✅ <strong>الخلاصة / الناتج النهائي:</strong> ${fmt(ex.finalAnswer, isSec)}</div>` : ''}
+          ${showFinalAnswer ? `<div class="ce-ex-final">✅ <strong>الخلاصة / الناتج النهائي:</strong> ${wrapBidiHtml(fmt(ex.finalAnswer, isSec), ex.finalAnswer)}</div>` : ''}
         </div>
 
         ${mistakeHtml}

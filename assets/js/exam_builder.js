@@ -179,6 +179,19 @@
       finalTitle: 'Final English Exam — SuperGoal 1',
       periodChapters: ['eng-g1m-t1-c1', 'eng-g1m-t1-c2'],
       finalChapters: ['eng-g1m-t1-c1', 'eng-g1m-t1-c2', 'eng-g1m-t2-c1', 'eng-g1m-t2-c2']
+    },
+    soc_g1m: {
+      id: 'soc_g1m',
+      label: '🌍 الاجتماعيات — أول متوسط (١ م)',
+      heroTitle: '🌍 منشئ اختبارات الدراسات الاجتماعية التفاعلي — الصف الأول المتوسط (ف١ + ف٢)',
+      autogenTitle: '⚡ التوليد المتوازن التلقائي من وحدات «الدراسات الاجتماعية أول متوسط»',
+      grade: 'الأول المتوسط',
+      stage: 'المرحلة المتوسطة',
+      subject: 'الدراسات الاجتماعية',
+      periodTitle: 'اختبار الفترة — مادة الدراسات الاجتماعية',
+      finalTitle: 'الاختبار النهائي — مادة الدراسات الاجتماعية',
+      periodChapters: ['soc-g1m-term1-u1', 'soc-g1m-term1-u2', 'soc-g1m-term1-u3', 'soc-g1m-term1-u4'],
+      finalChapters: ['soc-g1m-term1-u1', 'soc-g1m-term1-u2', 'soc-g1m-term1-u3', 'soc-g1m-term1-u4', 'soc-g1m-term2-u5', 'soc-g1m-term2-u6', 'soc-g1m-term2-u7', 'soc-g1m-term2-u8']
     }
   };
 
@@ -377,6 +390,7 @@
           if (savedBook === 'sci_g1m' && global.SCIENCE_GRADE1M_BOOK_DATA) return 'sci_g1m';
           if (savedBook === 'arb_g1m' && global.ARABIC_GRADE1M_BOOK_DATA) return 'arb_g1m';
           if (savedBook === 'eng_g1m' && global.ENGLISH_GRADE1M_BOOK_DATA) return 'eng_g1m';
+          if (savedBook === 'soc_g1m' && global.SOCIAL_GRADE1M_BOOK_DATA) return 'soc_g1m';
           if (savedBook === 'g6_nafis' && global.GRADE6_NAFIS_DATA) return 'g6_nafis';
           if (savedBook === 'g6' && global.GRADE6_BOOK_DATA) return 'g6';
         }
@@ -448,6 +462,7 @@
     if (bid === 'sci_g1m' && global.SCIENCE_GRADE1M_BOOK_DATA) return global.SCIENCE_GRADE1M_BOOK_DATA;
     if (bid === 'arb_g1m' && global.ARABIC_GRADE1M_BOOK_DATA) return global.ARABIC_GRADE1M_BOOK_DATA;
     if (bid === 'eng_g1m' && global.ENGLISH_GRADE1M_BOOK_DATA) return global.ENGLISH_GRADE1M_BOOK_DATA;
+    if (bid === 'soc_g1m' && global.SOCIAL_GRADE1M_BOOK_DATA) return global.SOCIAL_GRADE1M_BOOK_DATA;
     if (bid === 'g6_nafis' && global.GRADE6_NAFIS_DATA) return global.GRADE6_NAFIS_DATA;
     if (bid === 'g6' && global.GRADE6_BOOK_DATA) return global.GRADE6_BOOK_DATA;
     if (global.GRADE3S_BOOK_DATA) return global.GRADE3S_BOOK_DATA;
@@ -461,6 +476,7 @@
     if (global.SCIENCE_GRADE1M_BOOK_DATA) return global.SCIENCE_GRADE1M_BOOK_DATA;
     if (global.ARABIC_GRADE1M_BOOK_DATA) return global.ARABIC_GRADE1M_BOOK_DATA;
     if (global.ENGLISH_GRADE1M_BOOK_DATA) return global.ENGLISH_GRADE1M_BOOK_DATA;
+    if (global.SOCIAL_GRADE1M_BOOK_DATA) return global.SOCIAL_GRADE1M_BOOK_DATA;
     return { chapters: [], flatQuestionBank: [] };
   }
 
@@ -492,6 +508,9 @@
     }
     if (q.gradeId === 'eng_g1m' || (q.lessonId && q.lessonId.indexOf('eng-g1m') === 0) || (q.chapterId && q.chapterId.indexOf('eng-g1m') === 0)) {
       return 'eng_g1m';
+    }
+    if (q.gradeId === 'soc_g1m' || (q.lessonId && q.lessonId.indexOf('soc-g1m') === 0) || (q.chapterId && q.chapterId.indexOf('soc-g1m') === 0)) {
+      return 'soc_g1m';
     }
     if (q.gradeId === 'g6_nafis' || (q.lessonId && q.lessonId.indexOf('g6-nafis') === 0) || (q.chapterId && q.chapterId.indexOf('g6-nafis') === 0)) {
       return 'g6_nafis';
@@ -2758,7 +2777,7 @@
         <div class="eb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار الصف الدراسي للاختبار">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m', 'arb_g1m', 'eng_g1m'].map(function (bid) {
+              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m', 'arb_g1m', 'eng_g1m', 'soc_g1m'].map(function (bid) {
                 const cfg = BOOK_PRESETS[bid];
                 const hasData = bid === 'g3s'
                   ? !!global.GRADE3S_BOOK_DATA
@@ -2768,9 +2787,9 @@
                   ? !!global.GRADE1S_BOOK_DATA
                   : (bid === 'g3m'
                   ? !!global.GRADE3M_BOOK_DATA
-                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : (bid === 'sci_g1m' ? !!global.SCIENCE_GRADE1M_BOOK_DATA : (bid === 'arb_g1m' ? !!global.ARABIC_GRADE1M_BOOK_DATA : (bid === 'eng_g1m' ? !!global.ENGLISH_GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))))))));
+                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : (bid === 'sci_g1m' ? !!global.SCIENCE_GRADE1M_BOOK_DATA : (bid === 'arb_g1m' ? !!global.ARABIC_GRADE1M_BOOK_DATA : (bid === 'eng_g1m' ? !!global.ENGLISH_GRADE1M_BOOK_DATA : (bid === 'soc_g1m' ? !!global.SOCIAL_GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA))))))))));
                 if (!hasData) return '';
-                const btnPrefix = (bid === 'g6_nafis' || bid === 'sci_g1m' || bid === 'arb_g1m' || bid === 'eng_g1m') ? '' : '📘 ';
+                const btnPrefix = (bid === 'g6_nafis' || bid === 'sci_g1m' || bid === 'arb_g1m' || bid === 'eng_g1m' || bid === 'soc_g1m') ? '' : '📘 ';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
                   '" onclick="window.ExamBuilder.setBook(\'' + bid + '\')">' + btnPrefix + utils.escapeHtml(cfg.label) + '</button>';
               }).join('')}

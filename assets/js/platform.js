@@ -331,7 +331,7 @@
   }
 
   function isFullBookLesson(lesson) {
-    return !!(lesson && lesson.id && (lesson.id.startsWith('g6') || lesson.id.startsWith('g1m') || lesson.id.startsWith('g2m') || lesson.id.startsWith('g3m') || lesson.id.startsWith('g1s') || lesson.id.startsWith('g2s') || lesson.id.startsWith('g3s') || lesson.id.startsWith('sci-') || lesson.id.startsWith('arb-') || lesson.id.startsWith('eng-') || lesson.id.startsWith('soc-')));
+    return !!(lesson && lesson.id && (lesson.id.startsWith('g6') || lesson.id.startsWith('g1m') || lesson.id.startsWith('g2m') || lesson.id.startsWith('g3m') || lesson.id.startsWith('g1s') || lesson.id.startsWith('g2s') || lesson.id.startsWith('g3s') || lesson.id.startsWith('sci-') || lesson.id.startsWith('chem-') || lesson.id.startsWith('arb-') || lesson.id.startsWith('eng-') || lesson.id.startsWith('soc-')));
   }
 
   function isAssessmentLesson(lesson) {
@@ -446,6 +446,9 @@
     if (window.SOCIAL_GRADE1M_BOOK_DATA && window.SOCIAL_GRADE1M_BOOK_DATA.lessons) {
       Object.assign(window.CURRICULUM_DATA.lessons, window.SOCIAL_GRADE1M_BOOK_DATA.lessons);
     }
+    if (window.CHEMISTRY_GRADE1S_BOOK_DATA && window.CHEMISTRY_GRADE1S_BOOK_DATA.lessons) {
+      Object.assign(window.CURRICULUM_DATA.lessons, window.CHEMISTRY_GRADE1S_BOOK_DATA.lessons);
+    }
     if (window.SubjectsRegistry && typeof window.SubjectsRegistry.enrichMathCurriculumStages === 'function') {
       window.SubjectsRegistry.enrichMathCurriculumStages(window.CURRICULUM_DATA);
     }
@@ -548,11 +551,19 @@
         state.expandedNodes.add('g6');
         state.expandedNodes.add('g6-term1');
         state.expandedNodes.add('g6-nafis');
-      } else if (sub.id === 'science' && window.SCIENCE_GRADE1M_BOOK_DATA) {
-        state.expandedNodes.add('intermediate');
-        state.expandedNodes.add('science-g1m');
-        state.expandedNodes.add('science-g1m-term1');
-        state.expandedNodes.add('sci-g1m-t1-c1');
+      } else if (sub.id === 'science' && (window.SCIENCE_GRADE1M_BOOK_DATA || window.CHEMISTRY_GRADE1S_BOOK_DATA)) {
+        if (window.SCIENCE_GRADE1M_BOOK_DATA) {
+          state.expandedNodes.add('intermediate');
+          state.expandedNodes.add('science-g1m');
+          state.expandedNodes.add('science-g1m-term1');
+          state.expandedNodes.add('sci-g1m-t1-c1');
+        }
+        if (window.CHEMISTRY_GRADE1S_BOOK_DATA) {
+          state.expandedNodes.add('secondary');
+          state.expandedNodes.add('science-g1s');
+          state.expandedNodes.add('science-g1s-term1');
+          state.expandedNodes.add('chem-g1s-t1-c1');
+        }
       } else if (sub.id === 'arabic' && window.ARABIC_GRADE1M_BOOK_DATA) {
         state.expandedNodes.add('intermediate');
         state.expandedNodes.add('arabic-g1m');
@@ -1453,7 +1464,7 @@
   function buildLessonQuestionPayload(lesson, type, idx) {
     const utils = window.ArabicUtils;
     if (!lesson) return null;
-    const inferredGradeId = lesson.gradeId || (lesson.id && lesson.id.startsWith('soc-g1m') ? 'soc_g1m' : (lesson.id && lesson.id.startsWith('eng-g1m') ? 'eng_g1m' : (lesson.id && lesson.id.startsWith('arb-g1m') ? 'arb_g1m' : (lesson.id && lesson.id.startsWith('sci-g1m') ? 'sci_g1m' : (lesson.id && lesson.id.startsWith('g6-nafis') ? 'g6_nafis' : (lesson.id && lesson.id.startsWith('g3s') ? 'g3s' : (lesson.id && lesson.id.startsWith('g2s') ? 'g2s' : (lesson.id && lesson.id.startsWith('g1s') ? 'g1s' : (lesson.id && lesson.id.startsWith('g3m') ? 'g3m' : (lesson.id && lesson.id.startsWith('g2m') ? 'g2m' : (lesson.id && lesson.id.startsWith('g1m') ? 'g1m' : 'g6')))))))))));
+    const inferredGradeId = lesson.gradeId || (lesson.id && lesson.id.startsWith('chem-g1s') ? 'chem_g1s' : (lesson.id && lesson.id.startsWith('soc-g1m') ? 'soc_g1m' : (lesson.id && lesson.id.startsWith('eng-g1m') ? 'eng_g1m' : (lesson.id && lesson.id.startsWith('arb-g1m') ? 'arb_g1m' : (lesson.id && lesson.id.startsWith('sci-g1m') ? 'sci_g1m' : (lesson.id && lesson.id.startsWith('g6-nafis') ? 'g6_nafis' : (lesson.id && lesson.id.startsWith('g3s') ? 'g3s' : (lesson.id && lesson.id.startsWith('g2s') ? 'g2s' : (lesson.id && lesson.id.startsWith('g1s') ? 'g1s' : (lesson.id && lesson.id.startsWith('g3m') ? 'g3m' : (lesson.id && lesson.id.startsWith('g2m') ? 'g2m' : (lesson.id && lesson.id.startsWith('g1m') ? 'g1m' : 'g6'))))))))))));
     if (type === 'mcq') {
       const m = lesson.quiz.mcq[idx];
       if (!m) return null;

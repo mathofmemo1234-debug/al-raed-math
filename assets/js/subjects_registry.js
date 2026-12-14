@@ -86,7 +86,7 @@
       accent: '#059669',
       tagline: 'العلوم العامة والفيزياء والكيمياء والأحياء',
       status: 'active',
-      statusLabel: 'متاحة (أول متوسط ف١)',
+      statusLabel: 'متاحة (١م ف١ + كيمياء ١ث)',
       hasQuestionBank: true,
       hasExamBuilder: true,
       hasNafisTrack: true,
@@ -347,6 +347,38 @@
             hasContent = true;
             status = 'completed';
             badge = (book.bookMeta && book.bookMeta.badge) || 'مكتمل ١٠٠٪ (٦ فصول)';
+          }
+        }
+
+        // ربط كتاب كيمياء 1 (أول ثانوي — مسارات) داخل الفصل الأول فقط عند تحميله
+        if (sub.id === 'science' && gBp.id === 'g1s' && global.CHEMISTRY_GRADE1S_BOOK_DATA && Array.isArray(global.CHEMISTRY_GRADE1S_BOOK_DATA.chapters)) {
+          const t1 = terms.find(t => t.id === 'term1');
+          if (t1) {
+            const book = global.CHEMISTRY_GRADE1S_BOOK_DATA;
+            t1.chapters = book.chapters.map(ch => ({
+              id: ch.id,
+              number: ch.number,
+              title: ch.title,
+              pages: ch.pages || '',
+              lessons_count: (ch.lessons || []).length,
+              status: 'completed',
+              badge: ch.badge || 'مكتمل بالكامل',
+              lessons: (ch.lessons || []).map(l => {
+                const fullL = (book.lessons && book.lessons[l.id]) || {};
+                return {
+                  id: l.id,
+                  number: l.number || fullL.number || '',
+                  title: fullL.title || l.title || '',
+                  pages: fullL.pages || l.pages || '',
+                  status: 'completed',
+                  lessonType: l.lessonType || fullL.lessonType || '',
+                  isAssessment: !!(l.isAssessment || fullL.isAssessment)
+                };
+              })
+            }));
+            hasContent = true;
+            status = 'completed';
+            badge = (book.bookMeta && book.bookMeta.badge) || 'مكتمل 100% (5 فصول)';
           }
         }
 

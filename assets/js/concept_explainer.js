@@ -55,7 +55,7 @@
     const lid = String(lesson.id || '');
     if (lid.startsWith('eng-')) return 'english';
     if (lid.startsWith('arb-')) return 'arabic';
-    if (lid.startsWith('sci-')) return 'science';
+    if (lid.startsWith('sci-') || lid.startsWith('chem-')) return 'science';
     if (lid.startsWith('soc-')) return 'social';
     return 'math';
   }
@@ -1694,7 +1694,7 @@
     if (global.CURRICULUM_DATA && global.CURRICULUM_DATA.lessons && global.CURRICULUM_DATA.lessons[lessonId]) {
       return global.CURRICULUM_DATA.lessons[lessonId];
     }
-    const books = [global.GRADE3S_BOOK_DATA, global.GRADE2S_BOOK_DATA, global.GRADE1S_BOOK_DATA, global.GRADE3M_BOOK_DATA, global.GRADE2M_BOOK_DATA, global.GRADE1M_BOOK_DATA, global.GRADE6_BOOK_DATA, global.GRADE6_NAFIS_DATA, global.SCIENCE_GRADE1M_BOOK_DATA, global.ARABIC_GRADE1M_BOOK_DATA, global.ENGLISH_GRADE1M_BOOK_DATA, global.SOCIAL_GRADE1M_BOOK_DATA];
+    const books = [global.GRADE3S_BOOK_DATA, global.GRADE2S_BOOK_DATA, global.GRADE1S_BOOK_DATA, global.GRADE3M_BOOK_DATA, global.GRADE2M_BOOK_DATA, global.GRADE1M_BOOK_DATA, global.GRADE6_BOOK_DATA, global.GRADE6_NAFIS_DATA, global.SCIENCE_GRADE1M_BOOK_DATA, global.CHEMISTRY_GRADE1S_BOOK_DATA, global.ARABIC_GRADE1M_BOOK_DATA, global.ENGLISH_GRADE1M_BOOK_DATA, global.SOCIAL_GRADE1M_BOOK_DATA];
     for (let i = 0; i < books.length; i++) {
       if (books[i] && books[i].lessons && books[i].lessons[lessonId]) {
         return books[i].lessons[lessonId];

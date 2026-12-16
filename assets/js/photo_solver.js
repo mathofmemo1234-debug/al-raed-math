@@ -592,8 +592,9 @@
       </div>
 
       <div class="ps-solve-bar">
-        <input type="text" class="ps-note-input" value="${escHtml(state.note)}" placeholder="ملاحظة اختيارية (مثال: حل السؤال رقم 3 أو أوجد قيمة x)"
+        <input type="text" id="ps-note-input" class="ps-note-input" value="${escHtml(state.note)}" placeholder="ملاحظة اختيارية (مثال: حل السؤال رقم 3 أو أوجد قيمة x)"
           oninput="window.PhotoSolver.setField('note', this.value)">
+        <button type="button" class="ce-camera-btn ce-kb-btn" onmousedown="event.preventDefault()" onclick="window.SymbolKeyboard && window.SymbolKeyboard.toggle({ targetId: 'ps-note-input' })" title="لوحة مفاتيح الرموز">⌨️</button>
         <button type="button" class="nav-btn primary" ${state.loading ? 'disabled' : ''} onclick="window.PhotoSolver.solveImage()">
           ${state.loading ? '⏳ جاري القراءة والحل...' : '✨ حل السؤال الآن'}
         </button>
@@ -603,8 +604,9 @@
 
       ${state.fallbackPrompt ? `
         <form class="ps-fallback-form" onsubmit="window.PhotoSolver.solveFallbackText(event)">
-          <input type="text" value="${escHtml(state.fallbackText)}" placeholder="اكتب نص السؤال أو المعادلة الظاهرة في الصورة لحلها محلياً (مثال: 2x + 5 = 13)"
+          <input type="text" id="ps-fallback-input" value="${escHtml(state.fallbackText)}" placeholder="اكتب نص السؤال أو المعادلة الظاهرة في الصورة لحلها محلياً (مثال: 2x + 5 = 13)"
             oninput="window.PhotoSolver.setField('fallbackText', this.value)">
+          <button type="button" class="ce-camera-btn ce-kb-btn" onmousedown="event.preventDefault()" onclick="window.SymbolKeyboard && window.SymbolKeyboard.toggle({ targetId: 'ps-fallback-input' })" title="لوحة مفاتيح الرموز">⌨️</button>
           <button type="submit" class="nav-btn primary">🧮 حلّ الآن</button>
         </form>
       ` : ''}

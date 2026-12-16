@@ -3440,9 +3440,10 @@
               <input id="eb-edit-img-cap-${idx}" type="text" placeholder="وصف الصورة (اختياري)..." value="${utils.escapeHtml(qDNum(q.imageCaption || ''))}" style="flex:1;min-width:180px;">
             </div>
           </div>
-          <div style="display:flex; gap:8px; margin-top:10px;">
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center;">
             <button type="submit" class="nav-btn primary">💾 حفظ التعديل</button>
             <button type="button" class="nav-btn" onclick="window.ExamBuilder.toggleEdit(${idx})">إلغاء</button>
+            <button type="button" class="qb-act-btn" onmousedown="event.preventDefault()" onclick="window.SymbolKeyboard && window.SymbolKeyboard.toggle({ targetId: 'eb-edit-text-${idx}' })" title="لوحة مفاتيح الرموز الرياضية (إنجليزي/عربي) والكيميائية">⌨️ لوحة الرموز</button>
           </div>
         </form>
       `;
@@ -3509,7 +3510,10 @@
       <form class="eb-custom-form" onsubmit="window.ExamBuilder.saveCustomQuestion(event)">
         <div class="eb-card-header" style="margin-bottom:10px;">
           <h4>✏️ إضافة سؤال مخصص جديد</h4>
-          <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.toggleCustomModal(false)">✖️ إغلاق</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="qb-act-btn" onmousedown="event.preventDefault()" onclick="window.SymbolKeyboard && window.SymbolKeyboard.toggle({ targetId: 'eb-cust-q' })" title="لوحة مفاتيح الرموز الرياضية (إنجليزي/عربي) والكيميائية">⌨️ لوحة الرموز</button>
+            <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.toggleCustomModal(false)">✖️ إغلاق</button>
+          </div>
         </div>
         <div class="eb-custom-type-tabs">
           <button type="button" class="qb-act-btn ${t === 'mcq' ? 'active-type' : ''}" onclick="window.ExamBuilder.setCustomType('mcq')">اختيار من متعدد</button>

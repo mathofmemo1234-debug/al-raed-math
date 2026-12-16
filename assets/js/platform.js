@@ -45,19 +45,26 @@
   function parseHashState() {
     const out = {};
     try {
-      if (typeof window === 'undefined' || !window.location || !window.location.hash) return out;
-      const raw = String(window.location.hash || '').replace(/^#/, '').trim();
-      if (!raw || raw.indexOf('=') === -1) return out;
-      const params = new URLSearchParams(raw);
-      const sub = params.get('subject');
-      const v = params.get('view');
-      const l = params.get('lesson');
-      const t = params.get('tab');
-      if (sub && window.SubjectsRegistry) out.activeSubject = window.SubjectsRegistry.getSubject(sub).id;
-      if (v && VALID_VIEWS.has(v)) out.activeView = v;
-      if (l) out.currentLessonId = l;
-      if (t && VALID_TABS.has(t)) out.activeLessonTab = t;
-      else if (t === 'socratic') out.activeLessonTab = 'prep';
+      if (typeof window === 'undefined' || !window.location) return out;
+      const rawHash = String(window.location.hash || '').replace(/^#/, '').trim();
+      const rawSearch = String(window.location.search || '').replace(/^\?/, '').trim();
+      const parseParams = function (raw) {
+        if (!raw || raw.indexOf('=') === -1) return;
+        const params = new URLSearchParams(raw);
+        const sub = params.get('subject');
+        const v = params.get('view');
+        const l = params.get('lesson');
+        const t = params.get('tab');
+        const sv = params.get('solve');
+        if (sub && window.SubjectsRegistry) out.activeSubject = window.SubjectsRegistry.getSubject(sub).id;
+        if (v && VALID_VIEWS.has(v)) out.activeView = v;
+        if (l) out.currentLessonId = l;
+        if (t && VALID_TABS.has(t)) out.activeLessonTab = t;
+        else if (t === 'socratic') out.activeLessonTab = 'prep';
+        if (sv === 'photo' || sv === 'qr') out.solveMode = sv;
+      };
+      parseParams(rawSearch);
+      parseParams(rawHash);
     } catch (e) {}
     return out;
   }
@@ -219,6 +226,15 @@
       pendingScrollRestore = saved.scrollY;
     } else {
       pendingScrollRestore = null;
+    }
+
+    const initialSolveMode = hashState.solveMode || '';
+    if (initialSolveMode) {
+      setTimeout(() => {
+        if (window.PhotoSolver && typeof window.PhotoSolver.open === 'function') {
+          window.PhotoSolver.open(initialSolveMode === 'qr' ? 'qr' : 'camera');
+        }
+      }, 120);
     }
 
     syncNavDomClasses();
@@ -880,6 +896,9 @@
         if (h.activeLessonTab && VALID_TABS.has(h.activeLessonTab) && h.activeLessonTab !== state.activeLessonTab) {
           state.activeLessonTab = h.activeLessonTab;
           changed = true;
+        }
+        if (h.solveMode && window.PhotoSolver && typeof window.PhotoSolver.open === 'function') {
+          window.PhotoSolver.open(h.solveMode === 'qr' ? 'qr' : 'camera');
         }
         if (changed) {
           syncNavDomClasses();

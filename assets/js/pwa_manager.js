@@ -159,53 +159,78 @@
     return PLATFORM_PUBLIC_URL;
   }
 
-  function openBarcodeModal() {
-    let modal = document.getElementById('raed-barcode-modal');
-    const shareUrl = PLATFORM_PUBLIC_URL;
+  function renderBarcodeModalContent(activeMode) {
+    const mode = activeMode === 'solve' ? 'solve' : 'platform';
+    const isSolve = mode === 'solve';
+    const shareUrl = isSolve ? 'https://mjumaa-math.vercel.app/#solve=photo' : PLATFORM_PUBLIC_URL;
+    const qrSrc = isSolve ? 'assets/img/solve_photo_qr.png?v=20261216_v38' : 'assets/img/platform_qr.png?v=20261125_v6';
+    const qrTitle = isSolve ? 'باركود حل أي سؤال بالتصوير' : 'منصة الرائد التعليمية الذكية';
+    const qrDesc = isSolve
+      ? 'امسح الباركود بكاميرا الجوال لفتح مستشعر التصوير وتحميل صورة السؤال وحله فوراً:'
+      : 'امسح الباركود بكاميرا الجوال للدخول الفوري والمباشر إلى المنصة:';
 
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'raed-barcode-modal';
-      modal.className = 'raed-modal-backdrop';
-      modal.innerHTML = `
-        <div class="raed-auth-dialog" style="max-width:440px; text-align:center;">
-          <div class="raed-auth-header">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:1.6rem;">📱</span>
-              <h3 style="font-size:1.15rem; font-weight:800; color:#1e3a8a; margin:0;">باركود منصة الرائد التعليمية</h3>
-            </div>
-            <button type="button" class="raed-modal-close" onclick="document.getElementById('raed-barcode-modal').style.display='none'">✖</button>
+    return `
+      <div class="raed-auth-dialog" style="max-width:450px; text-align:center;" onclick="event.stopPropagation()">
+        <div class="raed-auth-header">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:1.55rem;">${isSolve ? '📸' : '📱'}</span>
+            <h3 style="font-size:1.12rem; font-weight:800; color:#1e3a8a; margin:0;">${qrTitle}</h3>
           </div>
-          <div class="raed-auth-body" style="padding:20px;">
-            <p style="font-size:0.88rem; color:#475569; margin-bottom:14px;">
-              امسح الباركود بكاميرا الجوال للدخول الفوري والمباشر إلى المنصة:
-            </p>
-            <div style="background:#ffffff; border:2px solid #e2e8f0; border-radius:16px; padding:16px; display:inline-block; box-shadow:0 6px 20px rgba(0,0,0,0.06);">
-              <img src="assets/img/platform_qr.png?v=20261125_v6" alt="باركود منصة الرائد التعليمية" style="width:240px; height:240px; display:block; object-fit:contain; border-radius:8px;">
-            </div>
-            <div style="margin-top:12px; font-weight:800; font-size:1.05rem; color:#1e3a8a;">
-              منصة الرائد التعليمية الذكية
-            </div>
-            <div style="font-size:0.82rem; color:#64748b; margin-top:2px;">
-              إعداد خبير الرياضيات: أ. محمد عبدالله جمعة
-            </div>
-            <div style="margin-top:10px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; padding:7px 12px; display:inline-block; direction:ltr;">
-              <a href="${shareUrl}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:700; font-size:0.9rem; text-decoration:none; font-family:monospace;">${shareUrl}</a>
-            </div>
+          <button type="button" class="raed-modal-close" onclick="document.getElementById('raed-barcode-modal').style.display='none'">✖</button>
+        </div>
+        <div class="ps-tabs" style="padding:10px 16px 0;">
+          <button type="button" class="ps-tab-btn ${!isSolve ? 'active' : ''}" onclick="window.PWAManager.openBarcodeModal('platform')">📱 باركود المنصة</button>
+          <button type="button" class="ps-tab-btn ${isSolve ? 'active' : ''}" onclick="window.PWAManager.openBarcodeModal('solve')">📸 باركود حل الأسئلة</button>
+        </div>
+        <div class="raed-auth-body" style="padding:18px 20px 20px;">
+          <p style="font-size:0.88rem; color:#475569; margin-bottom:14px;">${qrDesc}</p>
+          <div style="background:#ffffff; border:2px solid #e2e8f0; border-radius:16px; padding:16px; display:inline-block; box-shadow:0 6px 20px rgba(0,0,0,0.06);">
+            <img src="${qrSrc}" alt="${qrTitle}" style="width:230px; height:230px; display:block; object-fit:contain; border-radius:8px;">
+          </div>
+          <div style="margin-top:12px; font-weight:800; font-size:1.02rem; color:#1e3a8a;">
+            ${qrTitle}
+          </div>
+          <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">
+            إعداد: أ. محمد عبدالله جمعة
+          </div>
+          <div style="margin-top:10px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; padding:7px 12px; display:inline-block; direction:ltr;">
+            <a href="${shareUrl}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:700; font-size:0.85rem; text-decoration:none; font-family:monospace;">${shareUrl}</a>
+          </div>
 
-            <div style="margin-top:18px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <div style="margin-top:16px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            ${isSolve ? `
+              <button type="button" class="nav-btn primary" onclick="document.getElementById('raed-barcode-modal').style.display='none'; window.PhotoSolver && window.PhotoSolver.open('camera');">
+                📷 <span>افتح التصوير الآن</span>
+              </button>
+              <button type="button" class="nav-btn" onclick="window.PhotoSolver && window.PhotoSolver.printQrCard();">
+                🖨️ <span>طباعة البطاقة</span>
+              </button>
+            ` : `
               <button type="button" class="nav-btn primary" onclick="window.PWAManager.copyPlatformLink()">
                 📋 <span>نسخ الرابط</span>
               </button>
               <button type="button" class="nav-btn" onclick="window.PWAManager.printBarcodeCard()">
                 🖨️ <span>طباعة بطاقة الباركود</span>
               </button>
-            </div>
+            `}
           </div>
         </div>
-      `;
+      </div>
+    `;
+  }
+
+  function openBarcodeModal(mode) {
+    let modal = document.getElementById('raed-barcode-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'raed-barcode-modal';
+      modal.className = 'raed-modal-backdrop';
+      modal.onclick = function (e) {
+        if (e.target === modal) modal.style.display = 'none';
+      };
       document.body.appendChild(modal);
     }
+    modal.innerHTML = renderBarcodeModalContent(mode || 'platform');
     modal.style.display = 'flex';
   }
 

@@ -22,7 +22,7 @@
   <script src="assets/vendor/katex/auto-render.min.js?v=20261202_v16"></script>
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="assets/css/platform.css?v=20261216_v37">
+  <link rel="stylesheet" href="assets/css/platform.css?v=20261216_v38">
   
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -128,9 +128,13 @@
             <span>🖨️</span>
             <span>طباعة الصفحة الحالية</span>
           </button>
-          <button type="button" class="nav-more-item" onclick="window.PWAManager && window.PWAManager.openBarcodeModal(); window.Platform.toggleMoreMenu();">
+          <button type="button" class="nav-more-item" onclick="window.PWAManager && window.PWAManager.openBarcodeModal('platform'); window.Platform.toggleMoreMenu();">
             <span>📱</span>
             <span>باركود المنصة للجوال</span>
+          </button>
+          <button type="button" class="nav-more-item" onclick="window.PhotoSolver && window.PhotoSolver.open('camera'); window.Platform.toggleMoreMenu();">
+            <span>📸</span>
+            <span>حل أي سؤال بالتصوير / QR</span>
           </button>
           <button type="button" class="nav-more-item pwa-install-btn" onclick="window.PWAManager && window.PWAManager.installPWA(); window.Platform.toggleMoreMenu();">
             <span>📲</span>
@@ -235,7 +239,11 @@
           <span class="m-icon">📥</span>
           <span class="m-label">تثبيت المنصة كتطبيق (PWA)</span>
         </button>
-        <button class="mobile-nav-item" onclick="window.PWAManager && window.PWAManager.openBarcodeModal(); window.Platform.closeMobileNav();" style="background:rgba(59,130,246,0.2); color:#93c5fd; font-weight:800;">
+        <button class="mobile-nav-item" onclick="window.PhotoSolver && window.PhotoSolver.open('camera'); window.Platform.closeMobileNav();" style="background:rgba(13,148,136,0.22); color:#5eead4; font-weight:800;">
+          <span class="m-icon">📸</span>
+          <span class="m-label">حل سؤال بالكاميرا / صورة / QR</span>
+        </button>
+        <button class="mobile-nav-item" onclick="window.PWAManager && window.PWAManager.openBarcodeModal('platform'); window.Platform.closeMobileNav();" style="background:rgba(59,130,246,0.2); color:#93c5fd; font-weight:800;">
           <span class="m-icon">📱</span>
           <span class="m-label">باركود المنصة لمسحه بالجوال</span>
         </button>
@@ -325,9 +333,10 @@
   <script src="assets/js/saved_exams_data.js?v=20261205_v29"></script>
   <script src="assets/js/exam_builder.js?v=20261216_v37"></script>
   <script src="assets/js/interactive_html_generator.js?v=20261210_v32"></script>
-  <script src="assets/js/concept_explainer.js?v=20261216_v37"></script>
-  <script src="assets/js/pwa_manager.js?v=20261202_v16"></script>
-  <script src="assets/js/platform.js?v=20261216_v37"></script>
+  <script src="assets/js/concept_explainer.js?v=20261216_v38"></script>
+  <script src="assets/js/photo_solver.js?v=20261216_v38"></script>
+  <script src="assets/js/pwa_manager.js?v=20261216_v38"></script>
+  <script src="assets/js/platform.js?v=20261216_v38"></script>
 
 </body>
 </html>

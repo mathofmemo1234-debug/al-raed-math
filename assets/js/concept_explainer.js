@@ -1961,6 +1961,7 @@
         <form class="ce-query-bar" onsubmit="window.ConceptExplainer.handleCustomSubmit(event, '${escHtml(lesson.id)}')">
           <input type="text" id="ce-custom-query" class="ce-query-input" value="${escHtml(st.queryDraft || '')}"
             placeholder="${escHtml(placeholderText)}" oninput="window.ConceptExplainer.updateDraft('${escHtml(lesson.id)}', this.value)">
+          <button type="button" class="ce-camera-btn" onclick="window.PhotoSolver && window.PhotoSolver.open('camera')" title="حل سؤال بالكاميرا أو رفع صورة أو QR">📷</button>
           <select id="ce-level-select" class="ce-level-select" aria-label="مستوى الشرح">
             <option value="مبسّط للطالب" ${st.level === 'مبسّط للطالب' ? 'selected' : ''}>مستوى مبسّط للطالب</option>
             <option value="متوسط منهجي" ${st.level === 'متوسط منهجي' ? 'selected' : ''}>مستوى متوسط منهجي</option>

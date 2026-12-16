@@ -1,9 +1,12 @@
 /**
  * Vercel Serverless Function: /api/explain
- * Generates a detailed, curriculum-aligned Arabic mathematical explanation
- * with a step-by-step worked example for a specific sub-topic chosen by the user.
+ * Generates a detailed, curriculum-aligned Arabic explanation & step-by-step solution
+ * from text topics OR uploaded/camera question images using Gemini Vision.
  * Reads GEMINI_API_KEY strictly from server environment variables.
  */
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_IMAGE_B64_CHARS = 3500000;
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -30,11 +33,34 @@ module.exports = async function handler(req, res) {
   body = body && typeof body === 'object' ? body : {};
 
   const topic = String(body.topic || '').trim();
-  if (!topic) {
-    return res.status(400).json({ ok: false, code: 'MISSING_TOPIC', message: 'يرجى كتابة أو تحديد الجزئية المراد شرحها.' });
+  let rawImageB64 = String(body.imageBase64 || '').trim();
+  let imageMime = String(body.imageMimeType || 'image/jpeg').trim().toLowerCase();
+
+  if (rawImageB64.startsWith('data:')) {
+    const dataMatch = rawImageB64.match(/^data:([^;]+);base64,([\s\S]+)$/i);
+    if (dataMatch) {
+      imageMime = String(dataMatch[1] || imageMime).trim().toLowerCase();
+      rawImageB64 = String(dataMatch[2] || '').trim();
+    }
   }
-  if (topic.length > 300) {
-    return res.status(400).json({ ok: false, code: 'TOPIC_TOO_LONG', message: 'نص الجزئية طويل جداً (الحد الأقصى 300 حرف).' });
+  if (imageMime === 'image/jpg') imageMime = 'image/jpeg';
+
+  const hasImage = Boolean(rawImageB64);
+  if (!topic && !hasImage) {
+    return res.status(400).json({ ok: false, code: 'MISSING_INPUT', message: 'يرجى كتابة الجزئية أو التقاط/رفع صورة للسؤال.' });
+  }
+  if (topic.length > 500) {
+    return res.status(400).json({ ok: false, code: 'TOPIC_TOO_LONG', message: 'نص السؤال أو الملاحظة طويل جداً (الحد الأقصى 500 حرف).' });
+  }
+  if (hasImage) {
+    if (!ALLOWED_IMAGE_MIMES.has(imageMime)) {
+      return res.status(400).json({ ok: false, code: 'UNSUPPORTED_IMAGE_TYPE', message: 'صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.' });
+    }
+    const cleanCheck = rawImageB64.replace(/\s+/g, '');
+    if (cleanCheck.length > MAX_IMAGE_B64_CHARS || !/^[A-Za-z0-9+/=]+$/.test(cleanCheck)) {
+      return res.status(400).json({ ok: false, code: 'INVALID_IMAGE_DATA', message: 'حجم الصورة كبير جداً أو صيغة البيانات غير صالحة.' });
+    }
+    rawImageB64 = cleanCheck;
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -49,15 +75,18 @@ module.exports = async function handler(req, res) {
   const lessonTitle = String(body.lessonTitle || '').trim().slice(0, 160);
   const chapterTitle = String(body.chapterTitle || '').trim().slice(0, 160);
   const grade = String(body.grade || '').trim().slice(0, 100);
+  const subjectId = String(body.subjectId || '').trim().toLowerCase().slice(0, 40);
+  const subjectName = String(body.subjectName || '').trim().slice(0, 80);
   const isSecondary = !!body.isSecondary;
+  const keepWesternDigits = isSecondary || subjectId === 'english';
   const level = String(body.level || 'متوسط منهجي').trim().slice(0, 80);
   const lessonContext = String(body.lessonContext || '').trim().slice(0, 900);
 
-  const numeracyRules = isSecondary
+  const numeracyRules = keepWesternDigits
     ? [
-        'المرحلة الثانوية (التزام صارم):',
-        '- استعمل الأرقام الإنجليزية (0-9) حصراً في كل الشرح والأمثلة والخطوات ولا تستعمل الأرقام المشرقية نهائياً.',
-        '- استعمل المتغيرات اللاتينية (x, y, z, θ, a, b, c) واكتب جميع الصيغ والكسور والجذور والمعادلات بين علامتي دولار لـ KaTeX مثل $x^2 + 3x - 4 = 0$ أو $\\dfrac{x}{2}$.',
+        'المرحلة الثانوية / الإنجليزية (التزام صارم):',
+        '- استعمل الأرقام العالمية الإنجليزية (0-9) حصراً في كل الشرح والأمثلة والخطوات والرموز ولا تستعمل الأرقام المشرقية نهائياً.',
+        '- استعمل الرموز اللاتينية في الصيغ العلمية والرياضية والكيميائية واكتب المعادلات بين علامتي دولار لـ KaTeX مثل $x^2 + 3x - 4 = 0$ أو $\\dfrac{x}{2}$.',
         '- ممنوع كتابة أي حروف عربية داخل علامتي $...$ نهائياً؛ اكتب الكلمات العربية خارج $...$.'
       ].join('\n')
     : [
@@ -66,48 +95,70 @@ module.exports = async function handler(req, res) {
         '- استعمل الرموز العربية المعتمدة في المنهج السعودي (س، ص، ÷، ×، ±) واكتب القوى بصيغة بسيطة مثل س^٢ أو ٢^٣ والكسور مثل ٣/٤ دون علامات $ أو أوامر LaTeX.'
       ].join('\n');
 
+  const imageTaskRules = hasImage
+    ? [
+        'وضع حل سؤال من الصورة (التزام دقيق):',
+        '- اقرأ نص السؤال أو المسألة أو الرسم أو الاختيارات الظاهرة في الصورة بدقة تامة، وانقل نص السؤال كاملاً داخل workedExample.problem.',
+        '- إذا وُجدت خيارات (أ/ب/ج/د أو A/B/C/D) في الصورة فحدّد الخيار الصحيح بوضوح مع تعليل خطوة بخطوة.',
+        '- إذا لم تكن الصورة واضحة أو مقطوعة، فاذكر في summary ما تمكنت من قراءته بدقة ونبّه إلى أي جزء غير واضح.'
+      ].join('\n')
+    : 'قاعدة صارمة: إذا كتب المستخدم مسألة أو معادلة أو دالة محددة بأرقامها (مثل: د(س) = -س + ٧ فأوجد د(٣))، فيجب أن يكون workedExample.problem هو نفس مسألة المستخدم بالضبط وحلّها خطوة بخطوة حتى الناتج النهائي الصحيح، وممنوع تماماً استبدالها بمثال آخر مختلف الأرقام. كما يجب أن يكون finalAnswer مختصراً (الناتج النهائي فقط مثل: د(٣) = ٤) ولا يكرر الخطوة الأخيرة حرفياً.';
+
   const systemPrompt = [
-    'أنت خبير تربوي في تدريس الرياضيات بالمنهج السعودي في منصة الرائد التعليمية.',
-    'مهمتك تقديم شرح تفصيلي واضح ومباشر لجزئية محددة يطلبها المستخدم داخل الدرس مع مثال توضيحي محلول خطوة بخطوة وتدريب تحقق سريع.',
-    'قاعدة صارمة: إذا كتب المستخدم مسألة أو معادلة أو دالة محددة بأرقامها (مثل: د(س) = -س + ٧ فأوجد د(٣))، فيجب أن يكون workedExample.problem هو نفس مسألة المستخدم بالضبط وحلّها خطوة بخطوة حتى الناتج النهائي الصحيح، وممنوع تماماً استبدالها بمثال آخر مختلف الأرقام. كما يجب أن يكون finalAnswer مختصراً (الناتج النهائي فقط مثل: د(٣) = ٤) ولا يكرر الخطوة الأخيرة حرفياً.',
+    'أنت خبير تربوي متخصص في شرح وحل أسئلة المناهج السعودية (الرياضيات، الكيمياء، الفيزياء، الأحياء، العلوم، وسائر المواد الدراسية) في منصة الرائد التعليمية.',
+    'مهمتك تقديم شرح تفصيلي واضح ومباشر للجزئية أو السؤال المطلوب مع مثال أو حل تفصيلي خطوة بخطوة وتدريب تحقق سريع.',
+    imageTaskRules,
     numeracyRules,
     'مستوى الشرح المطلوب: ' + level + '.',
     'أجب بكائن JSON صالح فقط يطابق تماماً البنية الآتية دون أي نص خارجي أو علامات Markdown:',
     '{',
-    '  "title": "عنوان مركز للجزئية",',
-    '  "summary": "شرح تفصيلي واضح للمفهوم أو القاعدة الأساسية",',
-    '  "steps": ["الخطوة الأولى...", "الخطوة الثانية..."],',
+    '  "title": "عنوان مركز للسؤال أو الجزئية",',
+    '  "summary": "شرح تفصيلي واضح للمفهوم أو القاعدة المستخدمة في الحل",',
+    '  "steps": ["القاعدة أو الخطوة العامة 1...", "القاعدة أو الخطوة العامة 2..."],',
     '  "workedExample": {',
-    '    "problem": "نص المثال التوضيحي الكامل",',
+    '    "problem": "نص السؤال أو المسألة الكامل",',
     '    "steps": ["خطوة الحل 1...", "خطوة الحل 2..."],',
-    '    "finalAnswer": "الناتج النهائي المختصر"',
+    '    "finalAnswer": "الناتج النهائي المختصر / الخيار الصحيح"',
     '  },',
     '  "commonMistake": "تنبيه لأبرز خطأ شائع وكيفية تجنبه",',
     '  "quickCheck": {',
-    '    "question": "سؤال تحقق قصير للطالب",',
+    '    "question": "سؤال تحقق مشابه قصير للطالب",',
     '    "answer": "الإجابة النموذجية المختصرة"',
     '  }',
     '}'
   ].join('\n');
 
   const userPrompt = [
+    subjectName ? ('المادة: ' + subjectName) : '',
     grade ? ('الصف الدراسي: ' + grade) : '',
     chapterTitle ? ('الفصل: ' + chapterTitle) : '',
     lessonTitle ? ('الدرس: ' + lessonTitle) : '',
     lessonContext ? ('سياق المنهج المعتمد: ' + lessonContext) : '',
-    'الجزئية المطلوب شرحها بمثال توضيحي: ' + topic
+    hasImage
+      ? ('اقرأ السؤال المرفق في الصورة بدقة وحلّه خطوة بخطوة.' + (topic ? (' ملاحظة المستخدم: ' + topic) : ''))
+      : ('الجزئية المطلوب شرحها بمثال توضيحي: ' + topic)
   ].filter(Boolean).join('\n');
+
+  const contentParts = [{ text: systemPrompt + '\n\n' + userPrompt }];
+  if (hasImage) {
+    contentParts.push({
+      inlineData: {
+        mimeType: imageMime,
+        data: rawImageB64
+      }
+    });
+  }
 
   const payload = {
     contents: [
       {
         role: 'user',
-        parts: [{ text: systemPrompt + '\n\n' + userPrompt }]
+        parts: contentParts
       }
     ],
     generationConfig: {
       responseMimeType: 'application/json',
-      temperature: 0.35,
+      temperature: hasImage ? 0.2 : 0.35,
       maxOutputTokens: 3072
     }
   };
@@ -256,21 +307,22 @@ module.exports = async function handler(req, res) {
           return s.replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d)));
         }
 
+        const fallbackTitle = topic || (hasImage ? 'حل السؤال المصور' : '');
         const normalized = {
-          title: enforceStageNumerals(parsed.title || topic, isSecondary),
-          summary: enforceStageNumerals(parsed.summary || '', isSecondary),
-          steps: Array.isArray(parsed.steps) ? parsed.steps.map(s => enforceStageNumerals(s, isSecondary)).filter(Boolean) : [],
+          title: enforceStageNumerals(parsed.title || fallbackTitle, keepWesternDigits),
+          summary: enforceStageNumerals(parsed.summary || '', keepWesternDigits),
+          steps: Array.isArray(parsed.steps) ? parsed.steps.map(s => enforceStageNumerals(s, keepWesternDigits)).filter(Boolean) : [],
           workedExample: {
-            problem: enforceStageNumerals((parsed.workedExample && parsed.workedExample.problem) || '', isSecondary),
+            problem: enforceStageNumerals((parsed.workedExample && parsed.workedExample.problem) || '', keepWesternDigits),
             steps: Array.isArray(parsed.workedExample && parsed.workedExample.steps)
-              ? parsed.workedExample.steps.map(s => enforceStageNumerals(s, isSecondary)).filter(Boolean)
+              ? parsed.workedExample.steps.map(s => enforceStageNumerals(s, keepWesternDigits)).filter(Boolean)
               : [],
-            finalAnswer: enforceStageNumerals((parsed.workedExample && parsed.workedExample.finalAnswer) || '', isSecondary)
+            finalAnswer: enforceStageNumerals((parsed.workedExample && parsed.workedExample.finalAnswer) || '', keepWesternDigits)
           },
-          commonMistake: enforceStageNumerals(parsed.commonMistake || '', isSecondary),
+          commonMistake: enforceStageNumerals(parsed.commonMistake || '', keepWesternDigits),
           quickCheck: {
-            question: enforceStageNumerals((parsed.quickCheck && parsed.quickCheck.question) || '', isSecondary),
-            answer: enforceStageNumerals((parsed.quickCheck && parsed.quickCheck.answer) || '', isSecondary)
+            question: enforceStageNumerals((parsed.quickCheck && parsed.quickCheck.question) || '', keepWesternDigits),
+            answer: enforceStageNumerals((parsed.quickCheck && parsed.quickCheck.answer) || '', keepWesternDigits)
           }
         };
 

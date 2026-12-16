@@ -102,6 +102,7 @@
     onlyImages: false,
     search: '',
     includeAnswersOnCopy: false,
+    showAllBooks: false,
     page: 1,
     selectedUids: new Set(),
     revealedAnswers: new Set(),
@@ -248,11 +249,60 @@
     return null;
   }
 
+  function getActivePlatformSubject() {
+    if (global.Platform && typeof global.Platform.getState === 'function') {
+      const st = global.Platform.getState();
+      if (st && st.activeSubject) return st.activeSubject;
+    }
+    return '';
+  }
+
   function render(container) {
     if (container) state.container = container;
     if (!state.container) return;
 
     const utils = getUtils();
+    const activeSubject = getActivePlatformSubject();
+    const reg = global.SubjectsRegistry;
+    const switchModel = (reg && typeof reg.getSubjectBookSwitchModel === 'function')
+      ? reg.getSubjectBookSwitchModel(activeSubject, state.showAllBooks)
+      : { activeSubject: activeSubject, showEmpty: false, bookIds: Object.keys(BOOKS_CONFIG), sub: null };
+
+    if (switchModel.showEmpty && switchModel.sub) {
+      const subObj = switchModel.sub;
+      const isSciBranch = subObj.parentId === 'science';
+      state.container.innerHTML = `
+        <div class="qb-wrapper" dir="rtl">
+          <div class="qb-hero-banner">
+            <div>
+              <h2>${subObj.icon} بنك أسئلة مادة ${utils.escapeHtml(subObj.name)}</h2>
+              <p>${utils.escapeHtml(subObj.tagline || 'هذا المسار منظّم ومهيأ لاستقبال أسئلة وبنوك المادة فور إضافة محتواها.')}</p>
+            </div>
+          </div>
+          <div class="qb-locked-gate-banner" style="margin:18px 0; background:linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border:2px dashed #94a3b8; border-radius:14px; padding:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0 0 6px 0; font-size:1.08rem; font-weight:800; color:#0f172a;">${subObj.icon} لم يتم إدراج بنك أسئلة لمادة «${utils.escapeHtml(subObj.name)}» بعد</h3>
+              <p style="margin:0; font-size:0.9rem; color:#475569;">لاختيار كتب أخرى أو التبديل إلى مادة مفعّلة دون تكدس في العرض، يمكنك استخدام الخيارات التالية:</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              ${isSciBranch && global.CHEMISTRY_GRADE1S_BOOK_DATA ? `<button type="button" class="nav-btn primary" onclick="window.Platform && window.Platform.selectSubject('chemistry')">🧪 استعراض كيمياء 1</button>` : ''}
+              <button type="button" class="nav-btn" onclick="window.Platform && window.Platform.openBuilderFor('${utils.escapeHtml(subObj.id)}', '', 'term1')">➕ إضافة درس لهذه المادة</button>
+              <button type="button" class="nav-btn" onclick="window.QuestionBank.toggleShowAllBooks(true)">👁️ عرض الكتب المتاحة الأخرى</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (switchModel.bookIds && switchModel.bookIds.length && !switchModel.bookIds.includes(state.bookId)) {
+      state.bookId = switchModel.bookIds[0];
+      state.chapterId = 'all';
+      state.lessonId = 'all';
+      state.page = 1;
+      state.selectedUids.clear();
+    }
+
     const data = getBookData();
     const bank = data.flatQuestionBank || [];
     const chapters = data.chapters || [];
@@ -295,22 +345,16 @@
         <div class="qb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار المرحلة الدراسية">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m', 'chem_g1s', 'arb_g1m', 'eng_g1m', 'soc_g1m'].map(function (bid) {
+              ${(switchModel.bookIds || []).map(function (bid) {
                 const cfg = BOOKS_CONFIG[bid];
-                const hasData = bid === 'g3s'
-                  ? !!global.GRADE3S_BOOK_DATA
-                  : (bid === 'g2s'
-                  ? !!global.GRADE2S_BOOK_DATA
-                  : (bid === 'g1s'
-                  ? !!global.GRADE1S_BOOK_DATA
-                  : (bid === 'g3m'
-                  ? !!global.GRADE3M_BOOK_DATA
-                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : (bid === 'sci_g1m' ? !!global.SCIENCE_GRADE1M_BOOK_DATA : (bid === 'chem_g1s' ? !!global.CHEMISTRY_GRADE1S_BOOK_DATA : (bid === 'arb_g1m' ? !!global.ARABIC_GRADE1M_BOOK_DATA : (bid === 'eng_g1m' ? !!global.ENGLISH_GRADE1M_BOOK_DATA : (bid === 'soc_g1m' ? !!global.SOCIAL_GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))))))))));
-                if (!hasData) return '';
+                if (!cfg) return '';
                 const btnPrefix = (bid === 'g6_nafis' || bid === 'sci_g1m' || bid === 'chem_g1s' || bid === 'arb_g1m' || bid === 'eng_g1m' || bid === 'soc_g1m') ? '' : '📘 ';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
                   '" onclick="window.QuestionBank.setBook(\'' + bid + '\')">' + btnPrefix + utils.escapeHtml(cfg.label) + '</button>';
               }).join('')}
+              <button type="button" class="qb-grade-btn qb-scope-toggle-btn ${state.showAllBooks ? 'active' : ''}" onclick="window.QuestionBank.toggleShowAllBooks()" title="تبديل عرض الكتب حسب المادة المختارة فقط أو جميع المواد">
+                ${state.showAllBooks ? '🎯 حسب المادة المختارة' : '👁️ عرض كل المواد'}
+              </button>
             </div>
             <h2>${utils.escapeHtml(bookInfo.heading)}</h2>
             <p>${utils.escapeHtml(bookInfo.subtitle)}</p>
@@ -652,8 +696,10 @@
     `;
   }
 
-  function setBook(bookId) {
-    if (!BOOKS_CONFIG[bookId] || state.bookId === bookId) return;
+  function setBook(bookId, opts) {
+    if (!BOOKS_CONFIG[bookId]) return;
+    if (opts && opts.fromSubjectSwitch) state.showAllBooks = false;
+    if (state.bookId === bookId) return;
     state.bookId = bookId;
     state.chapterId = 'all';
     state.lessonId = 'all';
@@ -664,6 +710,12 @@
     if (global.ExamBuilder && typeof global.ExamBuilder.updateBadge === 'function') {
       global.ExamBuilder.updateBadge();
     }
+    render();
+  }
+
+  function toggleShowAllBooks(forceVal) {
+    state.showAllBooks = typeof forceVal === 'boolean' ? forceVal : !state.showAllBooks;
+    state.page = 1;
     render();
   }
 
@@ -838,6 +890,7 @@
   global.QuestionBank = {
     render: render,
     setBook: setBook,
+    toggleShowAllBooks: toggleShowAllBooks,
     getBookData: getBookData,
     getCurrentBookId: function () { return state.bookId; },
     getState: function () {

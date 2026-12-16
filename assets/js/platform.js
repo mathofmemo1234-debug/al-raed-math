@@ -204,6 +204,9 @@
     }
 
     // Always ensure ancestors of currentLessonId are expanded in the sidebar tree
+    if (state.currentLessonId && state.currentLessonId.startsWith('chem-') && (!hashState.activeSubject || state.activeSubject === 'science')) {
+      state.activeSubject = 'chemistry';
+    }
     const p = findLessonPath(state.currentLessonId);
     if (p) {
       state.expandedNodes.add(p.stage.id);
@@ -486,28 +489,57 @@
 
     const menuEl = document.getElementById('nav-subject-menu');
     if (menuEl && window.SubjectsRegistry) {
-      const allSubs = window.SubjectsRegistry.getAllSubjects();
+      const primarySubs = typeof window.SubjectsRegistry.getPrimarySubjects === 'function'
+        ? window.SubjectsRegistry.getPrimarySubjects()
+        : window.SubjectsRegistry.getAllSubjects();
       menuEl.innerHTML = `
         <div class="nav-subject-menu-head">
-          <span>📚 اختر المادة الدراسية</span>
-          <span class="nav-subject-menu-sub">جميع المراحل × فصلين دراسيين</span>
+          <span>📚 اختر المادة الأساسية</span>
+          <span class="nav-subject-menu-sub">عرض منظم حسب المادة دون تكدس</span>
         </div>
         <div class="nav-subject-grid">
-          ${allSubs.map(s => {
+          ${primarySubs.map(s => {
             const st = window.SubjectsRegistry.getSubjectStats(s.id);
+            const children = typeof window.SubjectsRegistry.getChildSubjects === 'function'
+              ? window.SubjectsRegistry.getChildSubjects(s.id)
+              : [];
+            const isChildActive = children.some(ch => ch.id === sub.id);
             const isAct = s.id === sub.id;
-            const statusPill = st.totalLessons > 0
-              ? `<span class="sub-pill active-pill">${fmtStageDigits(st.activeGrades, false)} صفوف</span>`
+            const totalActiveBranches = (st.totalLessons > 0 ? 1 : 0) + children.filter(ch => window.SubjectsRegistry.getSubjectStats(ch.id).totalLessons > 0).length;
+            const statusPill = totalActiveBranches > 0
+              ? `<span class="sub-pill active-pill">${children.length ? 'متاح + فروع' : fmtStageDigits(st.activeGrades, false) + ' صفوف'}</span>`
               : `<span class="sub-pill ready-pill">مهيأة</span>`;
+            const branchRowHtml = children.length ? `
+              <div class="nav-subject-branches">
+                <span class="nsb-label">↳ فروع الثانوي:</span>
+                <div class="nsb-pills">
+                  ${children.map(ch => {
+                    const chStats = window.SubjectsRegistry.getSubjectStats(ch.id);
+                    const chAct = ch.id === sub.id;
+                    const chReady = chStats.totalLessons > 0;
+                    return `
+                      <button type="button" class="nsb-chip ${chAct ? 'active' : ''} ${chReady ? 'has-content' : ''}" onclick="window.Platform.selectSubject('${ch.id}')">
+                        <span>${ch.icon}</span>
+                        <span>${escHtml(ch.name)}</span>
+                        ${chReady ? '<span class="nsb-dot" title="متاح">●</span>' : ''}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : '';
             return `
-              <button type="button" class="nav-subject-option ${isAct ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}')">
-                <span class="sub-opt-icon" style="--sub-accent:${s.accent}">${s.icon}</span>
-                <span class="sub-opt-info">
-                  <span class="sub-opt-name">${escHtml(s.name)}</span>
-                  <span class="sub-opt-tag">${escHtml(s.tagline)}</span>
-                </span>
-                ${statusPill}
-              </button>
+              <div class="nav-subject-group ${isAct || isChildActive ? 'group-active' : ''}">
+                <button type="button" class="nav-subject-option ${isAct ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}')">
+                  <span class="sub-opt-icon" style="--sub-accent:${s.accent}">${s.icon}</span>
+                  <span class="sub-opt-info">
+                    <span class="sub-opt-name">${escHtml(s.name)}</span>
+                    <span class="sub-opt-tag">${escHtml(s.tagline)}</span>
+                  </span>
+                  ${statusPill}
+                </button>
+                ${branchRowHtml}
+              </div>
             `;
           }).join('')}
         </div>
@@ -516,12 +548,31 @@
 
     const mobileSubList = document.getElementById('mobile-subject-pills');
     if (mobileSubList && window.SubjectsRegistry) {
-      mobileSubList.innerHTML = window.SubjectsRegistry.getAllSubjects().map(s => `
-        <button type="button" class="mobile-sub-pill ${s.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}'); window.Platform.closeMobileNav();">
+      const primarySubs = typeof window.SubjectsRegistry.getPrimarySubjects === 'function'
+        ? window.SubjectsRegistry.getPrimarySubjects()
+        : window.SubjectsRegistry.getAllSubjects();
+      const related = typeof window.SubjectsRegistry.getRelatedSubjects === 'function'
+        ? window.SubjectsRegistry.getRelatedSubjects(sub.id)
+        : [];
+      const rootId = typeof window.SubjectsRegistry.getRootSubjectId === 'function'
+        ? window.SubjectsRegistry.getRootSubjectId(sub.id)
+        : sub.id;
+      mobileSubList.innerHTML = primarySubs.map(s => `
+        <button type="button" class="mobile-sub-pill ${s.id === rootId ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}'); window.Platform.closeMobileNav();">
           <span>${s.icon}</span>
           <span>${escHtml(s.shortName)}</span>
         </button>
-      `).join('');
+      `).join('') + (related.length > 1 ? `
+        <div class="mobile-branch-row">
+          <span class="mobile-branch-lbl">↳ فروع ${escHtml(related[0].shortName)}:</span>
+          ${related.slice(1).map(ch => `
+            <button type="button" class="mobile-sub-pill branch-pill ${ch.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${ch.id}'); window.Platform.closeMobileNav();">
+              <span>${ch.icon}</span>
+              <span>${escHtml(ch.shortName)}</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : '');
     }
   }
 
@@ -551,19 +602,16 @@
         state.expandedNodes.add('g6');
         state.expandedNodes.add('g6-term1');
         state.expandedNodes.add('g6-nafis');
-      } else if (sub.id === 'science' && (window.SCIENCE_GRADE1M_BOOK_DATA || window.CHEMISTRY_GRADE1S_BOOK_DATA)) {
-        if (window.SCIENCE_GRADE1M_BOOK_DATA) {
-          state.expandedNodes.add('intermediate');
-          state.expandedNodes.add('science-g1m');
-          state.expandedNodes.add('science-g1m-term1');
-          state.expandedNodes.add('sci-g1m-t1-c1');
-        }
-        if (window.CHEMISTRY_GRADE1S_BOOK_DATA) {
-          state.expandedNodes.add('secondary');
-          state.expandedNodes.add('science-g1s');
-          state.expandedNodes.add('science-g1s-term1');
-          state.expandedNodes.add('chem-g1s-t1-c1');
-        }
+      } else if (sub.id === 'science' && window.SCIENCE_GRADE1M_BOOK_DATA) {
+        state.expandedNodes.add('intermediate');
+        state.expandedNodes.add('science-g1m');
+        state.expandedNodes.add('science-g1m-term1');
+        state.expandedNodes.add('sci-g1m-t1-c1');
+      } else if (sub.id === 'chemistry' && window.CHEMISTRY_GRADE1S_BOOK_DATA) {
+        state.expandedNodes.add('secondary');
+        state.expandedNodes.add('chemistry-g1s');
+        state.expandedNodes.add('chemistry-g1s-term1');
+        state.expandedNodes.add('chem-g1s-t1-c1');
       } else if (sub.id === 'arabic' && window.ARABIC_GRADE1M_BOOK_DATA) {
         state.expandedNodes.add('intermediate');
         state.expandedNodes.add('arabic-g1m');
@@ -590,23 +638,30 @@
       if (!lessons.some(l => l.id === state.currentLessonId)) {
         state.currentLessonId = lessons[0].id;
       }
-      if (sub.id === 'science' && window.SCIENCE_GRADE1M_BOOK_DATA) {
-        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('sci_g1m');
-        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('sci_g1m');
+      if (sub.id === 'math') {
+        const mathBook = window.GRADE3S_BOOK_DATA ? 'g3s' : (window.GRADE1M_BOOK_DATA ? 'g1m' : 'g6');
+        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook(mathBook, { fromSubjectSwitch: true });
+        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook(mathBook, { fromSubjectSwitch: true });
+      } else if (sub.id === 'science' && window.SCIENCE_GRADE1M_BOOK_DATA) {
+        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('sci_g1m', { fromSubjectSwitch: true });
+        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('sci_g1m', { fromSubjectSwitch: true });
+      } else if (sub.id === 'chemistry' && window.CHEMISTRY_GRADE1S_BOOK_DATA) {
+        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('chem_g1s', { fromSubjectSwitch: true });
+        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('chem_g1s', { fromSubjectSwitch: true });
       } else if (sub.id === 'arabic' && window.ARABIC_GRADE1M_BOOK_DATA) {
-        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('arb_g1m');
-        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('arb_g1m');
+        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('arb_g1m', { fromSubjectSwitch: true });
+        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('arb_g1m', { fromSubjectSwitch: true });
       } else if (sub.id === 'english' && window.ENGLISH_GRADE1M_BOOK_DATA) {
-        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('eng_g1m');
-        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('eng_g1m');
+        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('eng_g1m', { fromSubjectSwitch: true });
+        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('eng_g1m', { fromSubjectSwitch: true });
       } else if (sub.id === 'social' && window.SOCIAL_GRADE1M_BOOK_DATA) {
-        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('soc_g1m');
-        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('soc_g1m');
+        if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('soc_g1m', { fromSubjectSwitch: true });
+        if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('soc_g1m', { fromSubjectSwitch: true });
       }
       if (state.activeView === 'subject-hub') {
         state.activeView = 'cockpit';
       }
-    } else {
+    } else if (state.activeView !== 'question-bank' && state.activeView !== 'exam-builder') {
       state.activeView = 'subject-hub';
     }
 
@@ -1154,6 +1209,9 @@
       const stages = getActiveStages();
       const activeSub = getActiveSubjectObj();
       const subStats = window.SubjectsRegistry ? window.SubjectsRegistry.getSubjectStats(activeSub.id) : { totalGrades: 12, activeGrades: 0, totalLessons: 0 };
+      const relatedSubs = (window.SubjectsRegistry && typeof window.SubjectsRegistry.getRelatedSubjects === 'function')
+        ? window.SubjectsRegistry.getRelatedSubjects(activeSub.id)
+        : [activeSub];
       let html = `
         <div class="sidebar-subject-strip" onclick="window.Platform.toggleSubjectMenu(event)" title="انقر لتبديل المادة الدراسية">
           <div class="sss-left">
@@ -1165,6 +1223,16 @@
           </div>
           <span class="sss-switch">تبديل ▾</span>
         </div>
+        ${relatedSubs.length > 1 ? `
+          <div class="sidebar-branch-strip" role="group" aria-label="فروع ${escHtml(relatedSubs[0].name)}">
+            ${relatedSubs.map(rs => `
+              <button type="button" class="sbs-btn ${rs.id === activeSub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${rs.id}')">
+                <span>${rs.icon}</span>
+                <span>${escHtml(rs.shortName)}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
       `;
 
     const isApproved = window.FirebaseAuthManager && typeof window.FirebaseAuthManager.isApproved === 'function' && window.FirebaseAuthManager.isApproved();
@@ -2519,12 +2587,43 @@
     renderCurrentView();
   }
 
+  // ================= Related Subject Pills Helper (No Stacking) =================
+  function renderRelatedSubjectPillsHtml(sub, viewTarget) {
+    const related = (window.SubjectsRegistry && typeof window.SubjectsRegistry.getRelatedSubjects === 'function')
+      ? window.SubjectsRegistry.getRelatedSubjects(sub.id)
+      : [sub];
+    const switchCmd = viewTarget === 'visual-tree'
+      ? `window.Platform.selectSubject('__SID__'); window.Platform.switchView('visual-tree');`
+      : `window.Platform.selectSubject('__SID__')`;
+    const branchPills = related.map(s => `
+      <button type="button" class="subject-pill-btn ${s.id === sub.id ? 'active' : ''}" onclick="${switchCmd.replace('__SID__', s.id)}">
+        <span>${s.icon}</span>
+        <span>${escHtml(s.name)}</span>
+      </button>
+    `).join('');
+    return `
+      <div class="subject-pills-bar" aria-label="المواد المرتبطة بالاختيار الأساسي">
+        <span class="subject-pills-scope-lbl">${related.length > 1 ? '🌿 تفريع الاختيار الأساسي:' : '📌 الاختيار الأساسي:'}</span>
+        ${branchPills}
+        <button type="button" class="subject-pill-btn subject-switch-other-btn" onclick="window.Platform.toggleSubjectMenu(event)">
+          <span>📚</span>
+          <span>تبديل المادة الأساسية ▾</span>
+        </button>
+      </div>
+    `;
+  }
+
   // ================= Subject Hub & Ready-to-Populate View =================
   function renderSubjectHubView() {
     const sub = getActiveSubjectObj();
     const stages = getActiveStages();
     const ph = state.selectedPlaceholder;
-    const allSubs = window.SubjectsRegistry ? window.SubjectsRegistry.getAllSubjects() : [sub];
+    const childBranches = (window.SubjectsRegistry && typeof window.SubjectsRegistry.getChildSubjects === 'function')
+      ? window.SubjectsRegistry.getChildSubjects(sub.id)
+      : [];
+    const parentSub = (sub.parentId && window.SubjectsRegistry)
+      ? window.SubjectsRegistry.getSubject(sub.parentId)
+      : null;
 
     let focusedBannerHtml = '';
     if (ph && ph.gradeId) {
@@ -2561,19 +2660,37 @@
             </div>
           </div>
           <div class="subject-hub-hero-actions">
+            ${parentSub ? `<button type="button" class="nav-btn" onclick="window.Platform.selectSubject('${parentSub.id}')">${parentSub.icon} العودة إلى ${escHtml(parentSub.name)}</button>` : ''}
             <button type="button" class="nav-btn primary" onclick="window.Platform.openBuilderFor('${sub.id}', '', 'term1')">➕ إضافة درس جديد</button>
             <button type="button" class="nav-btn" onclick="window.Platform.switchView('visual-tree')">🗺️ خريطة المناهج</button>
           </div>
         </div>
 
-        <div class="subject-pills-bar" aria-label="التنقل السريع بين المواد">
-          ${allSubs.map(s => `
-            <button type="button" class="subject-pill-btn ${s.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}')">
-              <span>${s.icon}</span>
-              <span>${escHtml(s.name)}</span>
-            </button>
-          `).join('')}
-        </div>
+        ${renderRelatedSubjectPillsHtml(sub, 'subject-hub')}
+
+        ${childBranches.length ? `
+          <div class="science-branches-panel">
+            <div class="sbp-head">
+              <strong>🧪 تفريع العلوم في المرحلة الثانوية (نظام المسارات)</strong>
+              <span>اختر الفرع التخصصي لعرض مناهجه واختباراته بشكل مستقل:</span>
+            </div>
+            <div class="sbp-cards">
+              ${childBranches.map(ch => {
+                const cst = window.SubjectsRegistry.getSubjectStats(ch.id);
+                return `
+                  <button type="button" class="sbp-card" onclick="window.Platform.selectSubject('${ch.id}')">
+                    <span class="sbp-icon" style="--sub-accent:${ch.accent}">${ch.icon}</span>
+                    <span class="sbp-body">
+                      <strong>${escHtml(ch.name)}</strong>
+                      <small>${escHtml(ch.statusLabel)}</small>
+                    </span>
+                    <span class="sbp-go">${cst.totalLessons > 0 ? (fmtStageDigits(cst.totalLessons, true) + ' درساً ◂') : 'فتح ◂'}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         ${focusedBannerHtml}
 
@@ -2624,25 +2741,19 @@
   function renderVisualTree() {
     const sub = getActiveSubjectObj();
     const stages = getActiveStages();
-    const allSubs = window.SubjectsRegistry ? window.SubjectsRegistry.getAllSubjects() : [sub];
 
     let html = `
       <div class="visual-tree-container">
         <div class="tree-canvas-header">
           <div>
             <h2 style="font-size:1.35rem; font-weight:800; color:var(--text-main);">🗺️ خريطة المناهج الشاملة — ${sub.icon} ${escHtml(sub.name)}</h2>
-            <p style="color:var(--text-muted); font-size:0.88rem;">جميع المراحل الدراسية والصفوف والفصلين الدراسيين ومسارات نافس في نظرة واحدة منظمة:</p>
+            <p style="color:var(--text-muted); font-size:0.88rem;">المراحل والصفوف والفصلين الدراسيين التابعة للاختيار الأساسي فقط:</p>
           </div>
           <button class="nav-btn primary" onclick="window.PrintAndHtmlManager ? window.PrintAndHtmlManager.triggerPrint('tree') : window.print()">🖨️ طباعة الخريطة</button>
         </div>
 
-        <div class="subject-pills-bar" style="margin-bottom:18px;">
-          ${allSubs.map(s => `
-            <button type="button" class="subject-pill-btn ${s.id === sub.id ? 'active' : ''}" onclick="window.Platform.selectSubject('${s.id}'); window.Platform.switchView('visual-tree');">
-              <span>${s.icon}</span>
-              <span>${escHtml(s.name)}</span>
-            </button>
-          `).join('')}
+        <div style="margin-bottom:18px;">
+          ${renderRelatedSubjectPillsHtml(sub, 'visual-tree')}
         </div>
 
         <div class="tree-chart-wrapper">

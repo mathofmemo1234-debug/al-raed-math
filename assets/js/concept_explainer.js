@@ -55,7 +55,10 @@
     const lid = String(lesson.id || '');
     if (lid.startsWith('eng-')) return 'english';
     if (lid.startsWith('arb-')) return 'arabic';
-    if (lid.startsWith('sci-') || lid.startsWith('chem-')) return 'science';
+    if (lid.startsWith('chem-')) return 'chemistry';
+    if (lid.startsWith('phys-')) return 'physics';
+    if (lid.startsWith('bio-')) return 'biology';
+    if (lid.startsWith('sci-')) return 'science';
     if (lid.startsWith('soc-')) return 'social';
     return 'math';
   }
@@ -403,7 +406,8 @@
         fallbackProblemPrefix: 'تطبيق مباشر على مفهوم '
       }
     };
-    const meta = SUBJ_META[subjId] || SUBJ_META.math;
+    const metaKey = (subjId === 'chemistry' || subjId === 'physics' || subjId === 'biology') ? 'science' : subjId;
+    const meta = SUBJ_META[metaKey] || SUBJ_META.math;
 
     const pickExample = function (preferredIdx) {
       if (!pool.length) {

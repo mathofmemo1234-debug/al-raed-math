@@ -48,6 +48,10 @@
     }
   ];
 
+  // علوم الابتدائي والمتوسط، وفروع العلوم للمرحلة الثانوية
+  const SCIENCE_GENERAL_STAGES_BLUEPRINT = STANDARD_STAGES_BLUEPRINT.slice(0, 2);
+  const SECONDARY_STAGES_BLUEPRINT = STANDARD_STAGES_BLUEPRINT.slice(2, 3);
+
   // القالب المخصص لمسار القدرات والتحصيلي
   const QUDURAT_STAGES_BLUEPRINT = [
     {
@@ -84,14 +88,63 @@
       shortName: 'العلوم',
       icon: '🔬',
       accent: '#059669',
-      tagline: 'العلوم العامة والفيزياء والكيمياء والأحياء',
+      tagline: 'العلوم العامة (الابتدائي والمتوسط) وفروع الثانوي',
       status: 'active',
-      statusLabel: 'متاحة (١م ف١ + كيمياء ١ث)',
+      statusLabel: 'متاحة (١م ف١) + فروع الثانوي',
       hasQuestionBank: true,
       hasExamBuilder: true,
       hasNafisTrack: true,
       supportsMathTools: false,
-      blueprint: STANDARD_STAGES_BLUEPRINT
+      childIds: ['chemistry', 'physics', 'biology'],
+      blueprint: SCIENCE_GENERAL_STAGES_BLUEPRINT
+    },
+    {
+      id: 'chemistry',
+      name: 'الكيمياء',
+      shortName: 'الكيمياء',
+      icon: '🧪',
+      accent: '#0d9488',
+      parentId: 'science',
+      tagline: 'كيمياء 1 • 2 • 3 (المرحلة الثانوية — المسارات)',
+      status: 'active',
+      statusLabel: 'متاحة (كيمياء 1 — ف1)',
+      hasQuestionBank: true,
+      hasExamBuilder: true,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: SECONDARY_STAGES_BLUEPRINT
+    },
+    {
+      id: 'physics',
+      name: 'الفيزياء',
+      shortName: 'الفيزياء',
+      icon: '⚡',
+      accent: '#4338ca',
+      parentId: 'science',
+      tagline: 'فيزياء 1 • 2 • 3 (المرحلة الثانوية — المسارات)',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: SECONDARY_STAGES_BLUEPRINT
+    },
+    {
+      id: 'biology',
+      name: 'الأحياء',
+      shortName: 'الأحياء',
+      icon: '🧬',
+      accent: '#16a34a',
+      parentId: 'science',
+      tagline: 'أحياء 1 • 2 • 3 (المرحلة الثانوية — المسارات)',
+      status: 'ready',
+      statusLabel: 'مهيأة للإدراج',
+      hasQuestionBank: false,
+      hasExamBuilder: false,
+      hasNafisTrack: false,
+      supportsMathTools: false,
+      blueprint: SECONDARY_STAGES_BLUEPRINT
     },
     {
       id: 'arabic',
@@ -213,6 +266,26 @@
 
   function getAllSubjects() {
     return SUBJECTS.slice();
+  }
+
+  function getPrimarySubjects() {
+    return SUBJECTS.filter(s => !s.parentId);
+  }
+
+  function getChildSubjects(subjectId) {
+    return SUBJECTS.filter(s => s.parentId === subjectId);
+  }
+
+  function getRootSubjectId(subjectId) {
+    const sub = getSubject(subjectId);
+    return sub.parentId || sub.id;
+  }
+
+  function getRelatedSubjects(subjectId) {
+    const rootId = getRootSubjectId(subjectId);
+    const rootSub = getSubject(rootId);
+    const children = getChildSubjects(rootId);
+    return children.length ? [rootSub].concat(children) : [rootSub];
   }
 
   function buildEmptyTermsForGrade(subject, gradeMeta) {
@@ -350,8 +423,8 @@
           }
         }
 
-        // ربط كتاب كيمياء 1 (أول ثانوي — مسارات) داخل الفصل الأول فقط عند تحميله
-        if (sub.id === 'science' && gBp.id === 'g1s' && global.CHEMISTRY_GRADE1S_BOOK_DATA && Array.isArray(global.CHEMISTRY_GRADE1S_BOOK_DATA.chapters)) {
+        // ربط كتاب كيمياء 1 (أول ثانوي — مسارات) تحت مادة الكيمياء (الفصل الأول فقط)
+        if (sub.id === 'chemistry' && gBp.id === 'g1s' && global.CHEMISTRY_GRADE1S_BOOK_DATA && Array.isArray(global.CHEMISTRY_GRADE1S_BOOK_DATA.chapters)) {
           const t1 = terms.find(t => t.id === 'term1');
           if (t1) {
             const book = global.CHEMISTRY_GRADE1S_BOOK_DATA;
@@ -592,8 +665,73 @@
     return { totalGrades, activeGrades, totalChapters, totalLessons };
   }
 
+  const BOOK_CATALOG = {
+    g3s: { subjectId: 'math', globalKey: 'GRADE3S_BOOK_DATA' },
+    g2s: { subjectId: 'math', globalKey: 'GRADE2S_BOOK_DATA' },
+    g1s: { subjectId: 'math', globalKey: 'GRADE1S_BOOK_DATA' },
+    g3m: { subjectId: 'math', globalKey: 'GRADE3M_BOOK_DATA' },
+    g2m: { subjectId: 'math', globalKey: 'GRADE2M_BOOK_DATA' },
+    g1m: { subjectId: 'math', globalKey: 'GRADE1M_BOOK_DATA' },
+    g6: { subjectId: 'math', globalKey: 'GRADE6_BOOK_DATA' },
+    g6_nafis: { subjectId: 'math', globalKey: 'GRADE6_NAFIS_DATA' },
+    sci_g1m: { subjectId: 'science', globalKey: 'SCIENCE_GRADE1M_BOOK_DATA' },
+    chem_g1s: { subjectId: 'chemistry', globalKey: 'CHEMISTRY_GRADE1S_BOOK_DATA' },
+    arb_g1m: { subjectId: 'arabic', globalKey: 'ARABIC_GRADE1M_BOOK_DATA' },
+    eng_g1m: { subjectId: 'english', globalKey: 'ENGLISH_GRADE1M_BOOK_DATA' },
+    soc_g1m: { subjectId: 'social', globalKey: 'SOCIAL_GRADE1M_BOOK_DATA' }
+  };
+  const BOOK_ORDER = ['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m', 'chem_g1s', 'arb_g1m', 'eng_g1m', 'soc_g1m'];
+
+  function getLoadedBookIds() {
+    return BOOK_ORDER.filter(function (bid) {
+      const meta = BOOK_CATALOG[bid];
+      return !!(meta && global[meta.globalKey]);
+    });
+  }
+
+  function getBookSubjectId(bookId) {
+    return (BOOK_CATALOG[bookId] && BOOK_CATALOG[bookId].subjectId) || 'math';
+  }
+
+  function getBookIdsForSubject(subjectId, options) {
+    const loaded = getLoadedBookIds();
+    if (!subjectId) return loaded;
+    const sub = getSubject(subjectId);
+    const includeChildren = !options || options.includeChildren !== false;
+    const allowedIds = new Set([sub.id]);
+    if (includeChildren && Array.isArray(sub.childIds)) {
+      sub.childIds.forEach(function (cid) { allowedIds.add(cid); });
+    }
+    return loaded.filter(function (bid) {
+      return allowedIds.has(getBookSubjectId(bid));
+    });
+  }
+
+  function getSubjectBookSwitchModel(subjectId, showAll) {
+    const loaded = getLoadedBookIds();
+    const sub = subjectId ? getSubject(subjectId) : null;
+    if (showAll || !subjectId) {
+      return { activeSubject: subjectId || '', showEmpty: false, bookIds: loaded, sub: sub };
+    }
+    const matching = getBookIdsForSubject(subjectId, { includeChildren: true });
+    return {
+      activeSubject: subjectId,
+      showEmpty: matching.length === 0,
+      bookIds: matching,
+      sub: sub
+    };
+  }
+
   global.SubjectsRegistry = {
     getAllSubjects,
+    getPrimarySubjects,
+    getChildSubjects,
+    getRootSubjectId,
+    getRelatedSubjects,
+    getLoadedBookIds,
+    getBookSubjectId,
+    getBookIdsForSubject,
+    getSubjectBookSwitchModel,
     getSubject,
     getStagesForSubject,
     getFlatGradesList,

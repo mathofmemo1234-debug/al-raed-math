@@ -35,7 +35,7 @@ for ch in CHAPTERS_SPEC:
         for idx, (q, opts, corr, diff, exp) in enumerate(mcqs, 1):
             mcq_objs.append({"q": q, "options": opts, "correct": corr, "difficulty": diff, "explanation": exp, "marks": 1, "isSecondary": True, "source": "مقرر الكيمياء 1 — نظام المسارات"})
             flat_bank.append({"id": f"{lid}-mcq-{idx}", "uid": f"{lid}-mcq-{idx}", "type": "mcq", "typeLabel": "اختيار من متعدد",
-                "subject": "الكيمياء 1", "subjectId": "science", "grade": "الصف الأول الثانوي — الكيمياء 1",
+                "subject": "الكيمياء 1", "subjectId": "chemistry", "grade": "الصف الأول الثانوي — الكيمياء 1",
                 "gradeId": "chem_g1s", "stage": "المرحلة الثانوية", "isSecondary": True, "term_id": "term1",
                 "chapterId": ch_id, "chapterNumber": ch["num"], "chapterTitle": ch["title"],
                 "lessonId": lid, "lessonNumber": lnum, "lessonTitle": ltitle,
@@ -46,7 +46,7 @@ for ch in CHAPTERS_SPEC:
         for idx, (stmt, is_t, diff, exp) in enumerate(tfs, 1):
             tf_objs.append({"statement": stmt, "q": stmt, "is_true": is_t, "difficulty": diff, "explanation": exp, "marks": 1, "isSecondary": True, "source": "مقرر الكيمياء 1 — نظام المسارات"})
             flat_bank.append({"id": f"{lid}-tf-{idx}", "uid": f"{lid}-tf-{idx}", "type": "tf", "typeLabel": "صواب وخطأ",
-                "subject": "الكيمياء 1", "subjectId": "science", "grade": "الصف الأول الثانوي — الكيمياء 1",
+                "subject": "الكيمياء 1", "subjectId": "chemistry", "grade": "الصف الأول الثانوي — الكيمياء 1",
                 "gradeId": "chem_g1s", "stage": "المرحلة الثانوية", "isSecondary": True, "term_id": "term1",
                 "chapterId": ch_id, "chapterNumber": ch["num"], "chapterTitle": ch["title"],
                 "lessonId": lid, "lessonNumber": lnum, "lessonTitle": ltitle,
@@ -57,7 +57,7 @@ for ch in CHAPTERS_SPEC:
         for idx, (q, ans, marks) in enumerate(essays, 1):
             essay_objs.append({"q": q, "ans": ans, "explanation": ans, "difficulty": "متوسط", "marks": marks, "lines": 3, "isSecondary": True, "source": "مقرر الكيمياء 1 — نظام المسارات"})
             flat_bank.append({"id": f"{lid}-essay-{idx}", "uid": f"{lid}-essay-{idx}", "type": "essay", "typeLabel": "مسألة / سؤال مقالي",
-                "subject": "الكيمياء 1", "subjectId": "science", "grade": "الصف الأول الثانوي — الكيمياء 1",
+                "subject": "الكيمياء 1", "subjectId": "chemistry", "grade": "الصف الأول الثانوي — الكيمياء 1",
                 "gradeId": "chem_g1s", "stage": "المرحلة الثانوية", "isSecondary": True, "term_id": "term1",
                 "chapterId": ch_id, "chapterNumber": ch["num"], "chapterTitle": ch["title"],
                 "lessonId": lid, "lessonNumber": lnum, "lessonTitle": ltitle,
@@ -65,7 +65,7 @@ for ch in CHAPTERS_SPEC:
                 "source": "كتاب الكيمياء 1 — نظام المسارات", "isAssessment": is_assess})
 
         lessons[lid] = {
-            "id": lid, "subjectId": "science", "subject": "الكيمياء 1", "gradeId": "chem_g1s", "stageId": "secondary", "isSecondary": True,
+            "id": lid, "subjectId": "chemistry", "subject": "الكيمياء 1", "gradeId": "chem_g1s", "stageId": "secondary", "isSecondary": True,
             "number": lnum, "title": ltitle, "english_title": "", "grade": "الصف الأول الثانوي (السنة الأولى المشتركة)", "stage": "المرحلة الثانوية",
             "term": "الفصل الدراسي الأول", "term_id": "term1", "chapter": f"{ch['num']}: {ch['title']}", "chapter_id": ch_id,
             "pages": lpages, "status": "completed", "badge": "تقويم فصل مكتمل" if is_assess else "مكتمل بالكامل",
@@ -105,7 +105,7 @@ book_data = {
     "bookMeta": {
         "id": "chem_g1s",
         "title": "الكيمياء 1 — السنة الأولى المشتركة (نظام المسارات — كامل الفصول الخمسة في ف1)",
-        "subject": "الكيمياء 1", "subjectId": "science", "grade": "الصف الأول الثانوي", "gradeId": "chem_g1s",
+        "subject": "الكيمياء 1", "subjectId": "chemistry", "grade": "الصف الأول الثانوي", "gradeId": "chem_g1s",
         "stage": "المرحلة الثانوية", "stageId": "secondary", "isSecondary": True,
         "term": "الفصل الدراسي الأول (شامل المقرر كاملاً)", "term_id": "term1",
         "edition": "طبعة 1448 هـ / 2026 م (كتاب الطالب + دليل التجارب العملية)",

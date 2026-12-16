@@ -34,6 +34,8 @@
         s === 'g2s' || s === '2s' ||
         s === 'g3s' || s === '3s' ||
         s === 'chem_g1s' || s.startsWith('chem-g1s') || s.startsWith('chem_g1s') || s.startsWith('chem-') ||
+        s.startsWith('phys-') || s.startsWith('bio-') || s.startsWith('chemistry-') || s.startsWith('physics-') || s.startsWith('biology-') ||
+        s === 'chemistry' || s === 'physics' || s === 'biology' ||
         s === 'eng_g1m' || s.startsWith('eng-g1m') || s.startsWith('eng_g1m') ||
         s === 'secondary' || s === 'المرحلة الثانوية' ||
         s.startsWith('g1s') || s.startsWith('g2s') || s.startsWith('g3s') ||
@@ -44,10 +46,11 @@
       if (val.isSecondary === true || val.secondary === true) return true;
       if (val.subjectId === 'english' || val.gradeId === 'eng_g1m' || val.bookId === 'eng_g1m') return true;
       if (val.gradeId === 'chem_g1s' || val.bookId === 'chem_g1s') return true;
-      if (val.id && (val.id.startsWith('eng-') || val.id.startsWith('eng_') || val.id.startsWith('chem-') || val.id.startsWith('chem_'))) return true;
-      if (val.lessonId && (val.lessonId.startsWith('eng-') || val.lessonId.startsWith('chem-'))) return true;
-      if (val.chapterId && (val.chapterId.startsWith('eng-') || val.chapterId.startsWith('chem-'))) return true;
-      if (val.uid && (val.uid.startsWith('eng-') || val.uid.startsWith('chem-'))) return true;
+      if (val.subjectId === 'chemistry' || val.subjectId === 'physics' || val.subjectId === 'biology') return true;
+      if (val.id && (val.id.startsWith('eng-') || val.id.startsWith('eng_') || val.id.startsWith('chem-') || val.id.startsWith('chem_') || val.id.startsWith('phys-') || val.id.startsWith('bio-') || val.id.startsWith('chemistry-') || val.id.startsWith('physics-') || val.id.startsWith('biology-'))) return true;
+      if (val.lessonId && (val.lessonId.startsWith('eng-') || val.lessonId.startsWith('chem-') || val.lessonId.startsWith('phys-') || val.lessonId.startsWith('bio-'))) return true;
+      if (val.chapterId && (val.chapterId.startsWith('eng-') || val.chapterId.startsWith('chem-') || val.chapterId.startsWith('phys-') || val.chapterId.startsWith('bio-'))) return true;
+      if (val.uid && (val.uid.startsWith('eng-') || val.uid.startsWith('chem-') || val.uid.startsWith('phys-') || val.uid.startsWith('bio-'))) return true;
       if (val.isSecondary === false || val.secondary === false) return false;
       if (val.stageId === 'secondary') return true;
       if (val.stageId === 'elementary' || val.stageId === 'intermediate') return false;

@@ -458,6 +458,7 @@
     customDraftImage: '',
     customDraftCaption: '',
     dragIndex: -1,
+    showAllBooks: false,
     container: null
   };
 
@@ -819,14 +820,21 @@
     updateBadge();
   }
 
-  function setBook(bookId) {
-    if (!BOOK_PRESETS[bookId] || state.bookId === bookId) return;
+  function setBook(bookId, opts) {
+    if (!BOOK_PRESETS[bookId]) return;
+    if (opts && opts.fromSubjectSwitch) state.showAllBooks = false;
+    if (state.bookId === bookId) return;
     saveDraft();
     loadDraft(bookId);
     render();
     syncFromCloud(false, bookId);
     const utils = getUtils();
     if (utils) utils.showToast('تم التحويل إلى اختبارات ' + getPreset(bookId).label, 'info', isSecondaryBook(bookId));
+  }
+
+  function toggleShowAllBooks(forceVal) {
+    state.showAllBooks = typeof forceVal === 'boolean' ? forceVal : !state.showAllBooks;
+    render();
   }
 
   function resolveBadgeIsSecondary() {
@@ -2767,11 +2775,57 @@
     if (global.ExamExporter) global.ExamExporter.exportPdf(getExamPayload());
   }
 
+  function getActivePlatformSubject() {
+    if (global.Platform && typeof global.Platform.getState === 'function') {
+      const st = global.Platform.getState();
+      if (st && st.activeSubject) return st.activeSubject;
+    }
+    return '';
+  }
+
   function render(container) {
     if (container) state.container = container;
     if (!state.container) return;
 
     const utils = getUtils();
+    const activeSubject = getActivePlatformSubject();
+    const reg = global.SubjectsRegistry;
+    const switchModel = (reg && typeof reg.getSubjectBookSwitchModel === 'function')
+      ? reg.getSubjectBookSwitchModel(activeSubject, state.showAllBooks)
+      : { activeSubject: activeSubject, showEmpty: false, bookIds: Object.keys(BOOK_PRESETS), sub: null };
+
+    if (switchModel.showEmpty && switchModel.sub) {
+      const subObj = switchModel.sub;
+      const isSciBranch = subObj.parentId === 'science';
+      state.container.innerHTML = `
+        <div class="eb-wrapper" dir="rtl">
+          <div class="eb-hero-banner">
+            <div>
+              <h2>${subObj.icon} منشئ اختبارات مادة ${utils.escapeHtml(subObj.name)}</h2>
+              <p>${utils.escapeHtml(subObj.tagline || 'هذا القسم منظّم ومهيأ لاستقبال اختبارات المادة فور إدراج منهجها.')}</p>
+            </div>
+          </div>
+          <div class="eb-tier-banner preview" style="margin:18px 0;">
+            <div class="eb-tier-icon">${subObj.icon}</div>
+            <div class="eb-tier-content">
+              <div class="eb-tier-title">لم يتم إدراج منهج لاختبارات «${utils.escapeHtml(subObj.name)}» بعد</div>
+              <div class="eb-tier-desc">نعرض الكتب المتعلقة باختيارك الأساسي فقط لمنع التكدس. يمكنك إضافة درس جديد للمادة أو استعراض جميع الكتب المتاحة.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              ${isSciBranch && global.CHEMISTRY_GRADE1S_BOOK_DATA ? `<button type="button" class="nav-btn primary" onclick="window.Platform && window.Platform.selectSubject('chemistry')">🧪 فتح كيمياء 1</button>` : ''}
+              <button type="button" class="eb-tier-btn" onclick="window.ExamBuilder.toggleShowAllBooks(true)">👁️ عرض كل الكتب المتاحة</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (switchModel.bookIds && switchModel.bookIds.length && !switchModel.bookIds.includes(state.bookId)) {
+      saveDraft();
+      loadDraft(switchModel.bookIds[0]);
+    }
+
     const isSec = isSecondaryBook();
     const dNum = function (v) {
       const s = v === null || v === undefined ? '' : String(v);
@@ -2796,22 +2850,16 @@
         <div class="eb-hero-banner">
           <div>
             <div class="qb-grade-switcher" role="group" aria-label="اختيار الصف الدراسي للاختبار">
-              ${['g3s', 'g2s', 'g1s', 'g3m', 'g2m', 'g1m', 'g6', 'g6_nafis', 'sci_g1m', 'chem_g1s', 'arb_g1m', 'eng_g1m', 'soc_g1m'].map(function (bid) {
+              ${(switchModel.bookIds || []).map(function (bid) {
                 const cfg = BOOK_PRESETS[bid];
-                const hasData = bid === 'g3s'
-                  ? !!global.GRADE3S_BOOK_DATA
-                  : (bid === 'g2s'
-                  ? !!global.GRADE2S_BOOK_DATA
-                  : (bid === 'g1s'
-                  ? !!global.GRADE1S_BOOK_DATA
-                  : (bid === 'g3m'
-                  ? !!global.GRADE3M_BOOK_DATA
-                  : (bid === 'g2m' ? !!global.GRADE2M_BOOK_DATA : (bid === 'g1m' ? !!global.GRADE1M_BOOK_DATA : (bid === 'g6_nafis' ? !!global.GRADE6_NAFIS_DATA : (bid === 'sci_g1m' ? !!global.SCIENCE_GRADE1M_BOOK_DATA : (bid === 'chem_g1s' ? !!global.CHEMISTRY_GRADE1S_BOOK_DATA : (bid === 'arb_g1m' ? !!global.ARABIC_GRADE1M_BOOK_DATA : (bid === 'eng_g1m' ? !!global.ENGLISH_GRADE1M_BOOK_DATA : (bid === 'soc_g1m' ? !!global.SOCIAL_GRADE1M_BOOK_DATA : !!global.GRADE6_BOOK_DATA)))))))))));
-                if (!hasData) return '';
+                if (!cfg) return '';
                 const btnPrefix = (bid === 'g6_nafis' || bid === 'sci_g1m' || bid === 'chem_g1s' || bid === 'arb_g1m' || bid === 'eng_g1m' || bid === 'soc_g1m') ? '' : '📘 ';
                 return '<button type="button" class="qb-grade-btn ' + (state.bookId === bid ? 'active' : '') +
                   '" onclick="window.ExamBuilder.setBook(\'' + bid + '\')">' + btnPrefix + utils.escapeHtml(cfg.label) + '</button>';
               }).join('')}
+              <button type="button" class="qb-grade-btn qb-scope-toggle-btn ${state.showAllBooks ? 'active' : ''}" onclick="window.ExamBuilder.toggleShowAllBooks()" title="تبديل عرض الكتب حسب المادة المختارة فقط أو جميع المواد">
+                ${state.showAllBooks ? '🎯 حسب المادة المختارة' : '👁️ عرض كل المواد'}
+              </button>
             </div>
             <h2>${utils.escapeHtml(preset.heroTitle)}</h2>
             <p>تحرير كامل للأسئلة والصور المرفقة والترويسة والدرجات والترتيب مع التصدير الفوري بصيغتي Word (.docx) و PDF ${isSec ? 'بنظام RTL والأرقام الإنجليزية المعتمدة للمرحلة الثانوية ومعادلات LTR' : 'بنظام RTL والأرقام العربية المشرقية'}</p>
@@ -3558,6 +3606,7 @@
   global.ExamBuilder = {
     render: render,
     setBook: setBook,
+    toggleShowAllBooks: toggleShowAllBooks,
     getCurrentBookId: function () { return state.bookId; },
     updateBadge: updateBadge,
     hasQuestion: hasQuestion,

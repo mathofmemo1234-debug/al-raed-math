@@ -30,9 +30,17 @@
     const o = options || {};
     const validFonts = [
       'auto', 'Cambria Math', 'Times New Roman', 'KaTeX_Main',
-      'Traditional Arabic', 'Simplified Arabic', 'Sakkal Majalla', 'Cairo', 'Amiri'
+      'Traditional Arabic', 'Simplified Arabic', 'Sakkal Majalla', 'Cairo', 'Amiri',
+      'Arial', 'Calibri', 'Tahoma', 'Segoe UI', 'Segoe UI Symbol'
     ];
     const mathFont = validFonts.indexOf(o.mathFont) !== -1 ? o.mathFont : 'auto';
+    const latinOnlyFonts = ['auto', 'Cambria Math', 'Times New Roman', 'KaTeX_Main', 'Segoe UI Symbol'];
+    const docArabicFont = (mathFont !== 'auto' && latinOnlyFonts.indexOf(mathFont) === -1)
+      ? mathFont
+      : 'Traditional Arabic';
+    const docLatinFont = mathFont === 'auto'
+      ? 'Times New Roman'
+      : (mathFont === 'KaTeX_Main' ? 'Cambria Math' : mathFont);
     const rawSz = Number(o.mathFontSize);
     // الافتراضي المعتمد: 15 غامق أسود (قابل للتحرير)
     const mathFontSize = (Number.isFinite(rawSz) && rawSz >= 9 && rawSz <= 20) ? rawSz : 15;
@@ -69,7 +77,9 @@
       docxMarTw: marginMap[marginKey].docxTw,
       isBold: isBold,
       isItalic: isItalic,
-      sizeDelta: mathFontSize - 12
+      sizeDelta: mathFontSize - 12,
+      docArabicFont: docArabicFont,
+      docLatinFont: docLatinFont
     };
   }
 
@@ -235,6 +245,11 @@
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
     const sections = groupQuestions(questions, options.groupByType !== false, options);
     const includeLogo = header.includeLogo !== false;
+    const includeMoeLogo = header.includeMoeLogo !== false;
+    const includeRibbons = header.includeRibbons !== false;
+    const includeStudentBox = header.includeStudentBox !== false;
+    const includeBorder = header.includeBorder !== false;
+    const customFullHeaderSrc = (header.customFullHeaderDataUrl || '').trim();
     const includeAnswerKey = options.includeAnswerKey !== false;
     const fontCfg = resolveExamFontCfg(options);
     const dynamicFontCss = buildDynamicMathFontCss(fontCfg);
@@ -455,14 +470,45 @@
       : '';
 
     const rightLinesHtml = [
-      header.ministry || 'المملكة العربية السعودية',
-      header.district || 'الإدارة العامة للتعليم بمحافظة جدة',
-      header.schoolCompany || '',
-      header.school || 'منصة الرائد التعليمية',
-      header.stage || ''
+      header.ministry !== undefined ? header.ministry : 'المملكة العربية السعودية',
+      header.district !== undefined ? header.district : 'الإدارة العامة للتعليم بمحافظة جدة',
+      header.schoolCompany !== undefined ? header.schoolCompany : '',
+      header.school !== undefined ? header.school : 'منصة الرائد التعليمية',
+      header.stage !== undefined ? header.stage : ''
     ].filter(function (v) { return (v || '').trim(); }).map(function (v) {
       return '<div>' + utils.escapeHtml(dNum(v)) + '</div>';
     }).join('');
+
+    const examDateStr = (header.examDate || '').trim();
+    const headerBlockHtml = customFullHeaderSrc
+      ? '<div class="a4-doc-custom-hdr" style="text-align:center; border-bottom:3px solid #3F9E35; padding-bottom:6px; margin-bottom:6px;"><img src="' + utils.escapeHtml(customFullHeaderSrc) + '" alt="الترويسة المخصصة" style="max-width:100%; max-height:115px; width:auto; display:block; margin:0 auto;"></div>'
+      : `
+      <table class="a4-doc-hdr-tbl" dir="rtl">
+        <tr>
+          <td class="a4-doc-hdr-right">${rightLinesHtml}</td>
+          <td class="a4-doc-hdr-mid">
+            ${includeMoeLogo ? '<img src="assets/img/moe_logo.png" alt="وزارة التعليم" class="a4-doc-moe-logo" onerror="this.style.display=\'none\'">' : ''}
+            <div class="a4-doc-title">${utils.escapeHtml(dNum(header.examTitle !== undefined ? header.examTitle : 'اختبار مادة الرياضيات'))}</div>
+            <div class="a4-doc-sub">المادة: ${utils.escapeHtml(dNum(header.subject !== undefined ? header.subject : 'الرياضيات'))} &nbsp;|&nbsp; الصف: ${utils.escapeHtml(dNum(header.grade || ''))} &nbsp;|&nbsp; الفصل: ${utils.escapeHtml(dNum(header.term !== undefined ? header.term : 'الأول'))}</div>
+            <div class="a4-doc-sub">العام الدراسي: ${utils.escapeHtml(dNum(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')))} &nbsp;|&nbsp; الزمن: ${utils.escapeHtml(dNum(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')))}${examDateStr ? (' &nbsp;|&nbsp; التاريخ: ' + utils.escapeHtml(dNum(examDateStr))) : ''}</div>
+          </td>
+          <td class="a4-doc-hdr-left">${logoHtml}</td>
+        </tr>
+      </table>`;
+
+    const studentBoxHtml = includeStudentBox ? `
+      <table class="a4-doc-stu-tbl" dir="rtl">
+        <tr>
+          <td class="a4-doc-stu-lbl">اسم الطالب</td>
+          <td class="a4-doc-stu-fill">................................................................................</td>
+          <td class="a4-doc-score-top">الدرجة الكلية</td>
+        </tr>
+        <tr>
+          <td class="a4-doc-stu-lbl">الصف</td>
+          <td class="a4-doc-stu-fill">${utils.escapeHtml(dNum(header.grade || ''))} &nbsp;/&nbsp; ( &nbsp;&nbsp;&nbsp;&nbsp; )</td>
+          <td class="a4-doc-score-val">&nbsp;&nbsp;&nbsp;&nbsp; / ${utils.escapeHtml(totalStr)}</td>
+        </tr>
+      </table>` : '';
 
     const includeTeacher = header.includeTeacher !== false;
     const includePrincipal = header.includePrincipal !== false;
@@ -477,32 +523,9 @@
 
     const docBodyContent = `
       ${dynamicFontCss}
-      <img src="assets/img/exam_top_ribbon.png" alt="" class="a4-doc-top-ribbon" onerror="this.style.display='none'">
-      <table class="a4-doc-hdr-tbl" dir="rtl">
-        <tr>
-          <td class="a4-doc-hdr-right">${rightLinesHtml}</td>
-          <td class="a4-doc-hdr-mid">
-            <img src="assets/img/moe_logo.png" alt="وزارة التعليم" class="a4-doc-moe-logo" onerror="this.style.display='none'">
-            <div class="a4-doc-title">${utils.escapeHtml(dNum(header.examTitle || 'اختبار مادة الرياضيات'))}</div>
-            <div class="a4-doc-sub">المادة: ${utils.escapeHtml(dNum(header.subject || 'الرياضيات'))} &nbsp;|&nbsp; الصف: ${utils.escapeHtml(dNum(header.grade || ''))} &nbsp;|&nbsp; الفصل: ${utils.escapeHtml(dNum(header.term || 'الأول'))}</div>
-            <div class="a4-doc-sub">العام الدراسي: ${utils.escapeHtml(dNum(header.year || (isSec ? '1448 هـ' : '١٤٤٨ هـ')))} &nbsp;|&nbsp; الزمن: ${utils.escapeHtml(dNum(header.duration || (isSec ? '45 دقيقة' : '٤٥ دقيقة')))}</div>
-          </td>
-          <td class="a4-doc-hdr-left">${logoHtml}</td>
-        </tr>
-      </table>
-
-      <table class="a4-doc-stu-tbl" dir="rtl">
-        <tr>
-          <td class="a4-doc-stu-lbl">اسم الطالب</td>
-          <td class="a4-doc-stu-fill">................................................................................</td>
-          <td class="a4-doc-score-top">الدرجة الكلية</td>
-        </tr>
-        <tr>
-          <td class="a4-doc-stu-lbl">الصف</td>
-          <td class="a4-doc-stu-fill">${utils.escapeHtml(dNum(header.grade || ''))} &nbsp;/&nbsp; ( &nbsp;&nbsp;&nbsp;&nbsp; )</td>
-          <td class="a4-doc-score-val">&nbsp;&nbsp;&nbsp;&nbsp; / ${utils.escapeHtml(totalStr)}</td>
-        </tr>
-      </table>
+      ${includeRibbons ? '<img src="assets/img/exam_top_ribbon.png" alt="" class="a4-doc-top-ribbon" onerror="this.style.display=\'none\'">' : ''}
+      ${headerBlockHtml}
+      ${studentBoxHtml}
 
       ${instHtml}
       ${sectionsHtml || '<div style="text-align:center; padding:32px; color:#64748b;">لا توجد أسئلة مضافة للاختبار بعد.</div>'}
@@ -510,13 +533,14 @@
       <div class="a4-doc-closing">
         <div class="a4-doc-blessing">انتهت الأسئلة &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; مع خالص الدعوات بالتوفيق والنجاح</div>
         ${sigTableHtml}
-        <img src="assets/img/exam_bottom_ribbon.png" alt="جيل ينتج المعرفة" class="a4-doc-bot-ribbon" onerror="this.style.display='none'">
+        ${includeRibbons ? '<img src="assets/img/exam_bottom_ribbon.png" alt="جيل ينتج المعرفة" class="a4-doc-bot-ribbon" onerror="this.style.display=\'none\'">' : ''}
       </div>
       ${answerKeyHtml}
     `;
 
     if (!o.forPrint) {
-      return '<div class="a4-paper-sheet a4-doc-sheet" dir="rtl" lang="ar">' + docBodyContent + '</div>';
+      const borderStyle = includeBorder ? '' : ' style="border:none !important; outline:none !important; box-shadow:none !important;"';
+      return '<div class="a4-paper-sheet a4-doc-sheet" dir="rtl" lang="ar"' + borderStyle + '>' + docBodyContent + '</div>';
     }
 
     return `<!DOCTYPE html>
@@ -543,7 +567,7 @@
   @page { size: A4 portrait; margin: ${fontCfg.marginMm}mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Cairo', 'Tajawal', 'Segoe UI', 'Arial', sans-serif; direction: rtl; text-align: right; background: #fff; color: #000; font-size: 11px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .page-frame-fixed { position: fixed; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #000; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.2px #000; pointer-events: none; z-index: 9999; }
+  .page-frame-fixed { position: fixed; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #000; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.2px #000; pointer-events: none; z-index: 9999; ${includeBorder ? '' : 'display:none !important;'} }
   .print-shell-tbl { width: 100%; border-collapse: collapse; border: none; }
   .print-shell-tbl > thead > tr > td, .print-shell-tbl > tfoot > tr > td { height: ${Math.max(3, fontCfg.padMm - 1)}mm; border: none; }
   .print-shell-tbl > tbody > tr > td { padding: 0 ${fontCfg.padMm}mm; border: none; vertical-align: top; }
@@ -809,12 +833,27 @@
       mathFontCfg: null
     }, opts || {});
     let textStr = String(text || '');
-    // استخراج الكسور الحقيقية (بسط على مقام) لتحويلها إلى كسور OMML رأسية أصلية في Word (.docx)
-    const ommlFracs = [];
+    // استخراج الكسور والجذور الحقيقية لتحويلها إلى معادلات OMML أصلية قابلة للتحرير في Word (.docx)
+    const ommlNodes = [];
     const stashOmmlFrac = function (numStr, denStr, leadSign) {
-      const idx = ommlFracs.length;
-      ommlFracs.push({ num: String(numStr || '').trim(), den: String(denStr || '').trim(), sign: leadSign || '' });
-      return '___OMMLFRAC' + idx + '___';
+      const idx = ommlNodes.length;
+      ommlNodes.push({ kind: 'frac', num: String(numStr || '').trim(), den: String(denStr || '').trim(), sign: leadSign || '' });
+      return '___OMMLNODE' + idx + '___';
+    };
+    const stashOmmlRad = function (radStr, degStr) {
+      const idx = ommlNodes.length;
+      ommlNodes.push({ kind: 'rad', rad: String(radStr || '').trim(), deg: String(degStr || '').trim() });
+      return '___OMMLNODE' + idx + '___';
+    };
+    const _extractBalancedBraceArg = function (str, openBraceIdx) {
+      let p = openBraceIdx + 1;
+      let depth = 1;
+      while (p < str.length && depth > 0) {
+        if (str[p] === '{') depth++;
+        else if (str[p] === '}') depth--;
+        p++;
+      }
+      return depth === 0 ? { text: str.slice(openBraceIdx + 1, p - 1), nextIdx: p } : null;
     };
     const _extractBalancedTexFracs = function (texStr) {
       let s = String(texStr || '');
@@ -825,32 +864,29 @@
         if (!m) break;
         const startIdx = m.index;
         const sign = m[1] || '';
-        let p = startIdx + m[0].length;
-        let depth = 1;
-        const numStart = p;
-        while (p < s.length && depth > 0) {
-          if (s[p] === '{') depth++;
-          else if (s[p] === '}') depth--;
-          p++;
-        }
-        if (depth !== 0) break;
-        const numRaw = s.slice(numStart, p - 1);
+        const numArg = _extractBalancedBraceArg(s, startIdx + m[0].length - 1);
+        if (!numArg) break;
+        let p = numArg.nextIdx;
         while (p < s.length && /\s/.test(s[p])) p++;
         if (s[p] !== '{') break;
-        p++;
-        depth = 1;
-        const denStart = p;
-        while (p < s.length && depth > 0) {
-          if (s[p] === '{') depth++;
-          else if (s[p] === '}') depth--;
-          p++;
-        }
-        if (depth !== 0) break;
-        const denRaw = s.slice(denStart, p - 1);
-        const numClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(numRaw) : numRaw;
-        const denClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(denRaw) : denRaw;
+        const denArg = _extractBalancedBraceArg(s, p);
+        if (!denArg) break;
+        const numClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(numArg.text) : numArg.text;
+        const denClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(denArg.text) : denArg.text;
         const tok = stashOmmlFrac(numClean, denClean, sign);
-        s = s.slice(0, startIdx) + tok + s.slice(p);
+        s = s.slice(0, startIdx) + tok + s.slice(denArg.nextIdx);
+      }
+      guard = 0;
+      while (/\\sqrt(?:\[[^\]]+\])?\s*\{/.test(s) && guard < 20) {
+        guard++;
+        const rm = /\\sqrt(?:\[([^\]]+)\])?\s*\{/.exec(s);
+        if (!rm) break;
+        const radArg = _extractBalancedBraceArg(s, rm.index + rm[0].length - 1);
+        if (!radArg) break;
+        const degClean = rm[1] ? (utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(rm[1]) : rm[1]) : '';
+        const radClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(radArg.text) : radArg.text;
+        const rtok = stashOmmlRad(radClean, degClean);
+        s = s.slice(0, rm.index) + rtok + s.slice(radArg.nextIdx);
       }
       return s;
     };
@@ -939,16 +975,17 @@
       }
     }
 
-    function _buildOmmlFracXml(fracObj, fontXml, useBold, useItalic, runColor, sz) {
+    function _buildOmmlNodeXml(nodeObj, useBold, useItalic, runColor, sz) {
       const normPart = function (val) {
         const str = String(val || '').replace(/<[^>]+>/g, '');
         return escXml(o.isSecondary
           ? (utils && utils.toWesternDigits ? utils.toWesternDigits(str) : str)
           : (utils && utils.toEasternDigits ? utils.toEasternDigits(str) : str));
       };
+      const mathFontXml = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math" w:cs="Traditional Arabic"/>';
       const rPrInner =
         '<w:rPr>' +
-        fontXml +
+        mathFontXml +
         (useBold ? '<w:b/><w:bCs/>' : '') +
         (useItalic ? '<w:i/><w:iCs/>' : '') +
         '<w:color w:val="' + runColor + '"/>' +
@@ -957,14 +994,24 @@
       const makeMathRun = function (txt) {
         return '<m:r><m:rPr><m:nor/></m:rPr>' + rPrInner + '<m:t xml:space="preserve">' + txt + '</m:t></m:r>';
       };
-      const signRun = fracObj.sign ? makeMathRun('−') : '';
+      if (nodeObj.kind === 'rad') {
+        const hasDeg = !!(nodeObj.deg && nodeObj.deg.trim());
+        return (
+          '<m:oMath><m:rad>' +
+          '<m:radPr>' + (hasDeg ? '<m:degHide m:val="0"/>' : '<m:degHide m:val="1"/>') + '</m:radPr>' +
+          '<m:deg>' + (hasDeg ? makeMathRun(normPart(nodeObj.deg)) : '') + '</m:deg>' +
+          '<m:e>' + makeMathRun(normPart(nodeObj.rad)) + '</m:e>' +
+          '</m:rad></m:oMath>'
+        );
+      }
+      const signRun = nodeObj.sign ? makeMathRun('−') : '';
       return (
         '<m:oMath>' +
         signRun +
         '<m:f>' +
         '<m:fPr><m:type m:val="bar"/></m:fPr>' +
-        '<m:num>' + makeMathRun(normPart(fracObj.num)) + '</m:num>' +
-        '<m:den>' + makeMathRun(normPart(fracObj.den)) + '</m:den>' +
+        '<m:num>' + makeMathRun(normPart(nodeObj.num)) + '</m:num>' +
+        '<m:den>' + makeMathRun(normPart(nodeObj.den)) + '</m:den>' +
         '</m:f>' +
         '</m:oMath>'
       );
@@ -986,17 +1033,17 @@
       const sizeVal = isScript ? Math.max(6.5, Math.round(basePt * 0.68)) : basePt;
       const sz = String(Math.round(sizeVal * 2));
       const useLtr = !!(isLtr || o.ltr);
-      let asciiFont = o.fontAscii || (useLtr ? 'Times New Roman' : 'Traditional Arabic');
-      let csFont = o.fontCs || 'Traditional Arabic';
+      let asciiFont = o.fontAscii || (useLtr ? 'Times New Roman' : (mCfg ? mCfg.docArabicFont : 'Traditional Arabic'));
+      let csFont = o.fontCs || (mCfg ? mCfg.docArabicFont : 'Traditional Arabic');
       if (applyMathCfg && mCfg.mathFont && mCfg.mathFont !== 'auto') {
-        const isLatinMath = (mCfg.mathFont === 'Cambria Math' || mCfg.mathFont === 'Times New Roman' || mCfg.mathFont === 'KaTeX_Main');
+        const isLatinMath = (mCfg.mathFont === 'Cambria Math' || mCfg.mathFont === 'Times New Roman' || mCfg.mathFont === 'KaTeX_Main' || mCfg.mathFont === 'Segoe UI Symbol');
         const wordMathName = mCfg.mathFont === 'KaTeX_Main' ? 'Cambria Math' : mCfg.mathFont;
         asciiFont = wordMathName;
         if (!isLatinMath) {
           csFont = wordMathName;
         }
       }
-      const fontXml = '<w:rFonts w:ascii="' + escXml(asciiFont) + '" w:hAnsi="' + escXml(asciiFont) + '" w:cs="' + escXml(csFont) + '"/>';
+      const fontXml = '<w:rFonts w:ascii="' + escXml(asciiFont) + '" w:hAnsi="' + escXml(asciiFont) + '" w:cs="' + escXml(csFont) + '" w:eastAsia="' + escXml(asciiFont) + '"/>';
       const useBold = (applyMathCfg && mCfg.mathFontScope === 'all')
         ? !!mCfg.isBold
         : !!(o.bold || (applyMathCfg && mCfg.isBold));
@@ -1006,33 +1053,73 @@
         ? '<w:vertAlign w:val="superscript"/>'
         : (vAlignMode === 'sub' ? '<w:vertAlign w:val="subscript"/>' : '');
 
-      const emitTextRun = function (seg) {
-        if (!seg) return '';
+      const SUB_DIGITS_MAP = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '₊': '+', '₋': '−' };
+      const SUP_ION_MAP = { '⁺': '+', '⁻': '−', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n' };
+
+      const emitStyledSegment = function (segText, segFontXml, segSz, segVAlign, forceLtr) {
+        if (!segText) return '';
         const digitsNorm = o.isSecondary
-          ? (utils && utils.toWesternDigits ? utils.toWesternDigits(seg) : seg)
-          : utils.toEasternDigits(seg);
+          ? (utils && utils.toWesternDigits ? utils.toWesternDigits(segText) : segText)
+          : utils.toEasternDigits(segText);
         return (
           '<w:r>' +
           '<w:rPr>' +
-          fontXml +
+          segFontXml +
           (useBold ? '<w:b/><w:bCs/>' : '') +
           (useItalic ? '<w:i/><w:iCs/>' : '') +
           '<w:color w:val="' + runColor + '"/>' +
-          '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
-          vAlignXml +
-          (useLtr ? '' : '<w:rtl/>') +
+          '<w:sz w:val="' + segSz + '"/><w:szCs w:val="' + segSz + '"/>' +
+          segVAlign +
+          (forceLtr ? '' : '<w:rtl/>') +
           '</w:rPr>' +
           '<w:t xml:space="preserve">' + escXml(digitsNorm) + '</w:t>' +
           '</w:r>'
         );
       };
 
-      if (ommlFracs.length && cleanText.indexOf('___OMMLFRAC') !== -1) {
-        return cleanText.split(/(___OMMLFRAC\d+___)/).map(function (part) {
-          const fm = /^___OMMLFRAC(\d+)___$/.exec(part);
+      const symbolSplitPat = /([₀-₉₊₋]+|[⁺⁻]|(?<=[A-Za-z0-9\)\]])[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+|[\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF✓✗□]+|[\u0370-\u03FF\u2200-\u22FF\u2300-\u23FF√∛∜∞≤≥≠≈±∓×÷·°−]+)/g;
+      const emitTextRun = function (seg) {
+        if (!seg) return '';
+        if (!symbolSplitPat.test(seg)) {
+          return emitStyledSegment(seg, fontXml, sz, vAlignXml, useLtr);
+        }
+        symbolSplitPat.lastIndex = 0;
+        let xmlOut = '';
+        let pos = 0;
+        let m;
+        const symUiFontXml = '<w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol" w:cs="Traditional Arabic"/>';
+        const cambriaFontXml = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math" w:cs="Traditional Arabic"/>';
+        while ((m = symbolSplitPat.exec(seg)) !== null) {
+          if (m.index > pos) {
+            xmlOut += emitStyledSegment(seg.slice(pos, m.index), fontXml, sz, vAlignXml, useLtr);
+          }
+          const tok = m[0];
+          const ch0 = tok.charAt(0);
+          if (SUB_DIGITS_MAP[ch0]) {
+            const plainSub = Array.from(tok).map(function (c) { return SUB_DIGITS_MAP[c] || c; }).join('');
+            xmlOut += emitStyledSegment(plainSub, cambriaFontXml, sz, '<w:vertAlign w:val="subscript"/>', true);
+          } else if (SUP_ION_MAP[ch0]) {
+            const plainSup = Array.from(tok).map(function (c) { return SUP_ION_MAP[c] || c; }).join('');
+            xmlOut += emitStyledSegment(plainSup, cambriaFontXml, sz, '<w:vertAlign w:val="superscript"/>', true);
+          } else if (/^[\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF✓✗□]+$/.test(tok)) {
+            xmlOut += emitStyledSegment(tok, symUiFontXml, sz, vAlignXml, true);
+          } else {
+            xmlOut += emitStyledSegment(tok, cambriaFontXml, sz, vAlignXml, true);
+          }
+          pos = symbolSplitPat.lastIndex;
+        }
+        if (pos < seg.length) {
+          xmlOut += emitStyledSegment(seg.slice(pos), fontXml, sz, vAlignXml, useLtr);
+        }
+        return xmlOut;
+      };
+
+      if (ommlNodes.length && cleanText.indexOf('___OMMLNODE') !== -1) {
+        return cleanText.split(/(___OMMLNODE\d+___)/).map(function (part) {
+          const fm = /^___OMMLNODE(\d+)___$/.exec(part);
           if (fm) {
-            const fObj = ommlFracs[parseInt(fm[1], 10)];
-            return fObj ? _buildOmmlFracXml(fObj, fontXml, useBold, useItalic, runColor, sz) : '';
+            const fObj = ommlNodes[parseInt(fm[1], 10)];
+            return fObj ? _buildOmmlNodeXml(fObj, useBold, useItalic, runColor, sz) : '';
           }
           return emitTextRun(part);
         }).join('');
@@ -1332,15 +1419,35 @@
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
     const sections = groupQuestions(questions, options.groupByType !== false, options);
     const includeLogo = header.includeLogo !== false;
+    const includeMoeLogo = header.includeMoeLogo !== false;
+    const includeRibbons = header.includeRibbons !== false;
+    const includeStudentBox = header.includeStudentBox !== false;
+    const includeBorder = header.includeBorder !== false;
+    const customFullHeaderSrc = (header.customFullHeaderDataUrl || '').trim();
     const includeAnswerKey = options.includeAnswerKey !== false;
 
     const fontCfg = resolveExamFontCfg(options);
+    const contentW = Math.max(8200, 11906 - (2 * fontCfg.docxMarTw));
+    const scaleCols = function (cols) {
+      const sum = cols.reduce(function (a, b) { return a + b; }, 0) || 1;
+      const ratio = contentW / sum;
+      const out = cols.map(function (c) {
+        return Math.max(320, Math.round(c * ratio));
+      });
+      const diff = contentW - out.reduce(function (a, b) { return a + b; }, 0);
+      out[out.length - 1] += diff;
+      return out;
+    };
     const ed = function (v) {
       const s = v == null ? '' : String(v);
       return isSec ? (utils && utils.toWesternDigits ? utils.toWesternDigits(s) : s) : utils.toEasternDigits(s);
     };
     const secRun = function (txt, rOpts) {
-      return wRun(txt, Object.assign({ isSecondary: isSec }, rOpts || {}));
+      return wRun(txt, Object.assign({
+        isSecondary: isSec,
+        fontAscii: fontCfg.docLatinFont,
+        fontCs: fontCfg.docArabicFont
+      }, rOpts || {}));
     };
     const qRun = function (txt, rOpts) {
       return wRun(txt, Object.assign({ isSecondary: isSec, mathFontCfg: fontCfg }, rOpts || {}));
@@ -1407,64 +1514,83 @@
 
     const bodyParts = [];
 
-    // 1. Top Ribbon + Official 3-Column Header + Green Line (total 10488 dxa = 18.5 cm)
+    // 1. Editable Top Spacer + Top Ribbon + Custom or 3-Column Editable Header
+    bodyParts.push(wPara('', { before: 0, after: 10 }));
     const assetsMap = examData._offlineAssets || {};
-    if (assetsMap.topRibbon) {
-      const topPara = assetParaXml('__top_ribbon__', assetsMap.topRibbon, 18.4, 1.05);
+    const bannerWidthCm = Number(((contentW / 1440) * 2.54).toFixed(2));
+    if (includeRibbons && assetsMap.topRibbon) {
+      const topPara = assetParaXml('__top_ribbon__', assetsMap.topRibbon, bannerWidthCm, 1.05);
       if (topPara) bodyParts.push(topPara);
     }
 
-    const hdrWidths = [3742, 4082, 2664];
+    const hdrWidths = scaleCols([3742, 4082, 2664]);
     const hdrBottomBdr = { bottom: { sz: 18, color: '3F9E35' }, top: 'none', left: 'none', right: 'none' };
-    const rightLinesXml = [
-      header.ministry || 'المملكة العربية السعودية',
-      header.district || 'الإدارة العامة للتعليم بمحافظة جدة',
-      header.schoolCompany || '',
-      header.school || 'منصة الرائد التعليمية',
-      header.stage || ''
-    ].filter(function (v) { return (v || '').trim(); }).map(function (v, idx) {
-      return wPara(secRun(ed(v), { sizePt: idx === 0 ? 12 : 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 15 });
-    }).join('');
-
-    const moeXml = assetsMap.moeLogo ? assetParaXml('__moe_logo__', assetsMap.moeLogo, 4.2, 1.45) : '';
-    const midXml =
-      moeXml +
-      wPara(secRun(ed(header.examTitle || 'اختبار مادة الرياضيات'), { sizePt: 13.5, bold: true, color: '000000' }), { align: 'center', before: 15, after: 15 }) +
-      wPara(secRun('المادة: ' + ed(header.subject || 'الرياضيات') + '  |  الصف: ' + ed(header.grade || '') + '  |  الفصل: ' + ed(header.term || 'الأول'), { sizePt: 11, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: 15 }) +
-      wPara(secRun('العام الدراسي: ' + ed(header.year || (isSec ? '1448 هـ' : '١٤٤٨ هـ')) + '  |  الزمن: ' + ed(header.duration || (isSec ? '45 دقيقة' : '٤٥ دقيقة')), { sizePt: 11, color: '475569' }), { align: 'center', before: 0, after: 15 });
-
-    let schoolLogoAsset = assetsMap.schoolLogo || null;
-    if (!schoolLogoAsset && includeLogo && header.customLogoDataUrl) {
-      schoolLogoAsset = decodeDataUrlToBytes(header.customLogoDataUrl);
+    let customFullHdrAsset = assetsMap.customFullHeader || null;
+    if (!customFullHdrAsset && header.customFullHeaderDataUrl) {
+      customFullHdrAsset = decodeDataUrlToBytes(header.customFullHeaderDataUrl);
     }
-    const leftXml = (includeLogo && schoolLogoAsset)
-      ? assetParaXml('__school_logo__', schoolLogoAsset, 4.1, 2.2)
-      : wPara('', { align: 'center', before: 0, after: 0 });
 
-    const hdrRow =
-      '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-      wCell(rightLinesXml, hdrWidths[0], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
-      wCell(midXml, hdrWidths[1], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
-      wCell(leftXml, hdrWidths[2], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
-      '</w:tr>';
-    bodyParts.push(wTable(hdrRow, false, '000000', hdrWidths));
-    bodyParts.push(wPara('', { before: 15, after: 20 }));
+    if (customFullHdrAsset) {
+      const chPara = assetParaXml('__custom_full_hdr__', customFullHdrAsset, bannerWidthCm, 3.2);
+      if (chPara) bodyParts.push(chPara);
+      bodyParts.push(wPara('', { before: 15, after: 20 }));
+    } else {
+      const rightLinesList = [
+        header.ministry !== undefined ? header.ministry : 'المملكة العربية السعودية',
+        header.district !== undefined ? header.district : 'الإدارة العامة للتعليم بمحافظة جدة',
+        header.schoolCompany !== undefined ? header.schoolCompany : '',
+        header.school !== undefined ? header.school : 'منصة الرائد التعليمية',
+        header.stage !== undefined ? header.stage : ''
+      ].filter(function (v) { return (v || '').trim(); });
+      const rightLinesXml = rightLinesList.length
+        ? rightLinesList.map(function (v, idx) {
+            return wPara(secRun(ed(v), { sizePt: idx === 0 ? 12 : 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 15 });
+          }).join('')
+        : wPara('', { align: 'center', before: 0, after: 0 });
 
-    // 2. Student Info + Total Score Box (2 rows x 3 cols = 10488 dxa)
-    const stuWidths = [1587, 6917, 1984];
-    const stuRow0 =
-      '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-      wCell(wPara(secRun('اسم الطالب', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2' }) +
-      wCell(wPara(secRun('..................................................................................', { sizePt: 11, color: '475569' }), { before: 0, after: 0 }), stuWidths[1]) +
-      wCell(wPara(secRun('الدرجة الكلية', { sizePt: 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { fill: 'F2F2F2' }) +
-      '</w:tr>';
-    const stuRow1 =
-      '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-      wCell(wPara(secRun('الصف', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2' }) +
-      wCell(wPara(secRun(ed(header.grade || '') + '   /   (          )', { sizePt: 12, bold: true, color: '000000' }), { before: 0, after: 0 }), stuWidths[1]) +
-      wCell(wPara(secRun('          /  ' + totalStr, { sizePt: 13, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2]) +
-      '</w:tr>';
-    bodyParts.push(wTable(stuRow0 + stuRow1, true, '000000', stuWidths));
+      const moeXml = (includeMoeLogo && assetsMap.moeLogo) ? assetParaXml('__moe_logo__', assetsMap.moeLogo, 4.2, 1.45) : '';
+      const dateStrDocx = (header.examDate || '').trim();
+      const midXml =
+        moeXml +
+        wPara(secRun(ed(header.examTitle !== undefined ? header.examTitle : 'اختبار مادة الرياضيات'), { sizePt: 13.5, bold: true, color: '000000' }), { align: 'center', before: 15, after: 15 }) +
+        wPara(secRun('المادة: ' + ed(header.subject !== undefined ? header.subject : 'الرياضيات') + '  |  الصف: ' + ed(header.grade || '') + '  |  الفصل: ' + ed(header.term !== undefined ? header.term : 'الأول'), { sizePt: 11, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: 15 }) +
+        wPara(secRun('العام الدراسي: ' + ed(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')) + '  |  الزمن: ' + ed(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')) + (dateStrDocx ? ('  |  التاريخ: ' + ed(dateStrDocx)) : ''), { sizePt: 11, color: '475569' }), { align: 'center', before: 0, after: 15 });
+
+      let schoolLogoAsset = assetsMap.schoolLogo || null;
+      if (!schoolLogoAsset && includeLogo && header.customLogoDataUrl) {
+        schoolLogoAsset = decodeDataUrlToBytes(header.customLogoDataUrl);
+      }
+      const leftXml = (includeLogo && schoolLogoAsset)
+        ? assetParaXml('__school_logo__', schoolLogoAsset, 4.1, 2.2)
+        : wPara('', { align: 'center', before: 0, after: 0 });
+
+      const hdrRow =
+        '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+        wCell(rightLinesXml, hdrWidths[0], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
+        wCell(midXml, hdrWidths[1], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
+        wCell(leftXml, hdrWidths[2], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
+        '</w:tr>';
+      bodyParts.push(wTable(hdrRow, false, '000000', hdrWidths));
+      bodyParts.push(wPara('', { before: 15, after: 20 }));
+    }
+
+    // 2. Student Info + Total Score Box (optional & scaled to margin width)
+    if (includeStudentBox) {
+      const stuWidths = scaleCols([1587, 6917, 1984]);
+      const stuRow0 =
+        '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+        wCell(wPara(secRun('اسم الطالب', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2' }) +
+        wCell(wPara(secRun('..................................................................................', { sizePt: 11, color: '475569' }), { before: 0, after: 0 }), stuWidths[1]) +
+        wCell(wPara(secRun('الدرجة الكلية', { sizePt: 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { fill: 'F2F2F2' }) +
+        '</w:tr>';
+      const stuRow1 =
+        '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+        wCell(wPara(secRun('الصف', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2' }) +
+        wCell(wPara(secRun(ed(header.grade || '') + '   /   (          )', { sizePt: 12, bold: true, color: '000000' }), { before: 0, after: 0 }), stuWidths[1]) +
+        wCell(wPara(secRun('          /  ' + totalStr, { sizePt: 13, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2]) +
+        '</w:tr>';
+      bodyParts.push(wTable(stuRow0 + stuRow1, true, '000000', stuWidths));
+    }
 
     if ((header.instructions || '').trim()) {
       bodyParts.push(wPara(
@@ -1487,7 +1613,7 @@
     sections.forEach(function (sec) {
       const secMarks = computeTotalMarks(sec.items, options);
       const secMarksStr = utils.formatMarkShort(secMarks, isSec);
-      const shWidths = [8504, 1984];
+      const shWidths = scaleCols([8504, 1984]);
       const shRows =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
         wCell(wPara(secRun(ed(sec.title), { sizePt: 13.5, bold: true, color: '000000' }), { before: 0, after: 0, keepNext: true }), shWidths[0], { vMerge: 'restart', borders: noBdr }) +
@@ -1506,7 +1632,7 @@
         const ritems = runGrp.items;
 
         if (rtype === 'mcq') {
-          const mcqWidths = [567, 482, 1998, 482, 1998, 482, 1998, 482, 1999];
+          const mcqWidths = scaleCols([567, 482, 1998, 482, 1998, 482, 1998, 482, 1999]);
           const promptSpanW = mcqWidths.slice(1).reduce(function (a, b) { return a + b; }, 0);
           const rowsXml = ritems.map(function (q) {
             globalQ++;
@@ -1539,7 +1665,7 @@
             if (i < rowsXml.length - 1) bodyParts.push(gapPara);
           });
         } else if (rtype === 'tf') {
-          const tfWidths = [794, 8220, 1474];
+          const tfWidths = scaleCols([794, 8220, 1474]);
           const tfHdr =
             '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
             wCell(
@@ -1564,8 +1690,8 @@
             if (i < tfRows.length - 1) bodyParts.push(gapPara);
           });
         } else if (rtype === 'matching') {
-          const mWidths = [630, 4150, 1360, 4348];
-          const mTotalW = 10488;
+          const mWidths = scaleCols([630, 4150, 1360, 4348]);
+          const mTotalW = contentW;
           ritems.forEach(function (q) {
             globalQ++;
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
@@ -1604,7 +1730,7 @@
             bodyParts.push(gapPara);
           });
         } else {
-          const esWidths = [794, 9694];
+          const esWidths = scaleCols([794, 9694]);
           const esRows = ritems.map(function (q) {
             globalQ++;
             const qImgXml = maybeImageXml(q, 10.4, 4.6);
@@ -1649,7 +1775,7 @@
     if (includeTeacher) sigItems.push({ role: 'معلم المادة', name: teacherName });
     if (includePrincipal) sigItems.push({ role: 'مدير المدرسة', name: principalName });
     if (sigItems.length) {
-      const sigWidths = sigItems.length === 2 ? [5244, 5244] : [10488];
+      const sigWidths = sigItems.length === 2 ? scaleCols([5244, 5244]) : [contentW];
       const sigCellsXml = sigItems.map(function (item, idx) {
         return wCell(
           wPara(secRun(item.role, { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 15 }) +
@@ -1662,8 +1788,8 @@
       bodyParts.push(wTable(sigRow, false, '000000', sigWidths));
     }
 
-    if (assetsMap.bottomRibbon) {
-      const botPara = assetParaXml('__bot_ribbon__', assetsMap.bottomRibbon, 18.4, 0.9);
+    if (includeRibbons && assetsMap.bottomRibbon) {
+      const botPara = assetParaXml('__bot_ribbon__', assetsMap.bottomRibbon, bannerWidthCm, 0.9);
       if (botPara) bodyParts.push(botPara);
     }
 
@@ -1677,7 +1803,7 @@
 
       const ordered = [];
       sections.forEach(function (s) { s.items.forEach(function (it) { ordered.push(it); }); });
-      const akWidths = [900, 1800, 6588, 1200];
+      const akWidths = scaleCols([900, 1800, 6588, 1200]);
       const akRows = [
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
         wCell(wPara(secRun('السؤال', { sizePt: 12, bold: true, color: '047857' }), { align: 'center', before: 0, after: 0 }), akWidths[0], { fill: 'D1FAE5' }) +
@@ -1716,13 +1842,14 @@
       bodyParts.push(wPara(secRun('المجموع الكلي للدرجات: ' + totalStr + ' درجة', { sizePt: 13, bold: true, color: '1E3A8A' }), { align: 'left', before: 100 }));
     }
 
-    const pgBordersXml =
-      '<w:pgBorders w:offsetFrom="page">' +
-      '<w:top w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-      '<w:left w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-      '<w:bottom w:val="thickThinSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-      '<w:right w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-      '</w:pgBorders>';
+    const pgBordersXml = includeBorder
+      ? '<w:pgBorders w:offsetFrom="page">' +
+        '<w:top w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
+        '<w:left w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
+        '<w:bottom w:val="thickThinSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
+        '<w:right w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
+        '</w:pgBorders>'
+      : '';
 
     const documentXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -1734,7 +1861,9 @@
       'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
       '<w:body>' +
       bodyParts.join('') +
+      '<w:p><w:pPr><w:bidi/></w:pPr></w:p>' +
       '<w:sectPr>' +
+      '<w:footerReference w:type="default" r:id="rIdFooter1"/>' +
       '<w:pgSz w:w="11906" w:h="16838"/>' +
       '<w:pgMar w:top="' + fontCfg.docxMarTw + '" w:right="' + fontCfg.docxMarTw + '" w:bottom="' + fontCfg.docxMarTw + '" w:left="' + fontCfg.docxMarTw + '" w:header="360" w:footer="360" w:gutter="0"/>' +
       pgBordersXml +
@@ -1752,6 +1881,9 @@
       (usedExts.jpg ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : '') +
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+      '<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>' +
+      '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.settings+xml"/>' +
+      '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
       '</Types>';
 
     const relsXml =
@@ -1763,6 +1895,10 @@
     const wordRelsXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '<Relationship Id="rIdFontTable" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>' +
+      '<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+      '<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' +
       mediaRelList.map(function (rel) {
         return '<Relationship Id="' + rel.rId + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="' + escXml(rel.target) + '"/>';
       }).join('') +
@@ -1774,15 +1910,76 @@
       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">' +
       '<w:name w:val="Normal"/>' +
       '<w:pPr><w:bidi/></w:pPr>' +
-      '<w:rPr><w:rFonts w:ascii="Traditional Arabic" w:hAnsi="Traditional Arabic" w:cs="Traditional Arabic"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:rtl/></w:rPr>' +
+      '<w:rPr><w:rFonts w:ascii="' + escXml(fontCfg.docLatinFont) + '" w:hAnsi="' + escXml(fontCfg.docLatinFont) + '" w:cs="' + escXml(fontCfg.docArabicFont) + '"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:rtl/></w:rPr>' +
       '</w:style>' +
       '</w:styles>';
+
+    const fontDefs = [
+      { name: 'Traditional Arabic', charset: 'B2', family: 'roman', alt: 'Simplified Arabic' },
+      { name: 'Simplified Arabic', charset: 'B2', family: 'swiss', alt: 'Traditional Arabic' },
+      { name: 'Sakkal Majalla', charset: 'B2', family: 'swiss', alt: 'Traditional Arabic' },
+      { name: 'Cairo', charset: 'B2', family: 'swiss', alt: 'Arial' },
+      { name: 'Amiri', charset: 'B2', family: 'roman', alt: 'Traditional Arabic' },
+      { name: 'Cambria Math', charset: '00', family: 'roman', alt: 'Times New Roman' },
+      { name: 'Times New Roman', charset: '00', family: 'roman', alt: '' },
+      { name: 'Segoe UI Symbol', charset: '00', family: 'swiss', alt: 'Cambria Math' },
+      { name: 'Segoe UI', charset: '00', family: 'swiss', alt: 'Arial' },
+      { name: 'Arial', charset: 'B2', family: 'swiss', alt: '' },
+      { name: 'Calibri', charset: '00', family: 'swiss', alt: 'Arial' },
+      { name: 'Tahoma', charset: 'B2', family: 'swiss', alt: 'Arial' },
+      { name: 'Symbol', charset: '02', family: 'decorative', alt: 'Cambria Math' }
+    ];
+    const fontTableXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      fontDefs.map(function (f) {
+        return (
+          '<w:font w:name="' + escXml(f.name) + '">' +
+          (f.alt ? '<w:altName w:val="' + escXml(f.alt) + '"/>' : '') +
+          '<w:charset w:val="' + f.charset + '"/>' +
+          '<w:family w:val="' + f.family + '"/>' +
+          '<w:pitch w:val="variable"/>' +
+          '</w:font>'
+        );
+      }).join('') +
+      '</w:fonts>';
+
+    const settingsXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' +
+      '<w:zoom w:percent="100"/>' +
+      '<w:defaultTabStop w:val="720"/>' +
+      '<w:characterSpacingControl w:val="doNotCompress"/>' +
+      '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word/2013/wordml" w:val="15"/></w:compat>' +
+      '<m:mathPr>' +
+      '<m:mathFont m:val="Cambria Math"/>' +
+      '<m:brkBin m:val="before"/><m:brkBinSub m:val="--"/><m:smallFrac m:val="0"/>' +
+      '<m:dispDef/><m:lMargin m:val="0"/><m:rMargin m:val="0"/>' +
+      '<m:defJc m:val="centerGroup"/><m:wrapIndent m:val="1440"/><m:intLim m:val="subSup"/><m:naryLim m:val="undOvr"/>' +
+      '</m:mathPr>' +
+      '<w:themeFontLang w:val="en-US" w:bidi="ar-SA"/>' +
+      '</w:settings>';
+
+    const footerXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      wPara(
+        secRun('صفحة ', { sizePt: 9.5, color: '64748B' }) +
+        '<w:fldSimple w:instr="PAGE">' + secRun('1', { sizePt: 9.5, bold: true, color: '64748B' }) + '</w:fldSimple>' +
+        secRun(' من ', { sizePt: 9.5, color: '64748B' }) +
+        '<w:fldSimple w:instr="NUMPAGES">' + secRun('1', { sizePt: 9.5, bold: true, color: '64748B' }) + '</w:fldSimple>',
+        { align: 'center', before: 0, after: 0 }
+      ) +
+      '</w:ftr>';
 
     const zipEntries = [
       { name: '[Content_Types].xml', content: contentTypesXml },
       { name: '_rels/.rels', content: relsXml },
       { name: 'word/_rels/document.xml.rels', content: wordRelsXml },
       { name: 'word/styles.xml', content: stylesXml },
+      { name: 'word/fontTable.xml', content: fontTableXml },
+      { name: 'word/settings.xml', content: settingsXml },
+      { name: 'word/footer1.xml', content: footerXml },
       { name: 'word/document.xml', content: documentXml }
     ].concat(mediaFiles);
 
@@ -1874,11 +2071,18 @@
 
     const existingAssets = Object.assign({}, examData._offlineAssets || {});
     const logoSrc = (header.customLogoDataUrl || '').trim() || 'assets/img/my_logo.png';
+    const fullHdrSrc = (header.customFullHeaderDataUrl || '').trim();
     const assetFetches = await Promise.all([
-      existingAssets.topRibbon ? Promise.resolve(existingAssets.topRibbon) : fetchImageAsset('assets/img/exam_top_ribbon.png'),
-      existingAssets.moeLogo ? Promise.resolve(existingAssets.moeLogo) : fetchImageAsset('assets/img/moe_logo.png'),
-      existingAssets.bottomRibbon ? Promise.resolve(existingAssets.bottomRibbon) : fetchImageAsset('assets/img/exam_bottom_ribbon.png'),
-      header.includeLogo === false
+      header.includeRibbons === false
+        ? Promise.resolve(null)
+        : (existingAssets.topRibbon ? Promise.resolve(existingAssets.topRibbon) : fetchImageAsset('assets/img/exam_top_ribbon.png')),
+      (header.includeMoeLogo === false || fullHdrSrc)
+        ? Promise.resolve(null)
+        : (existingAssets.moeLogo ? Promise.resolve(existingAssets.moeLogo) : fetchImageAsset('assets/img/moe_logo.png')),
+      header.includeRibbons === false
+        ? Promise.resolve(null)
+        : (existingAssets.bottomRibbon ? Promise.resolve(existingAssets.bottomRibbon) : fetchImageAsset('assets/img/exam_bottom_ribbon.png')),
+      (header.includeLogo === false || fullHdrSrc)
         ? Promise.resolve(null)
         : (existingAssets.schoolLogo ? Promise.resolve(existingAssets.schoolLogo) : fetchImageAsset(logoSrc))
     ]);
@@ -1889,7 +2093,8 @@
         topRibbon: assetFetches[0] || null,
         moeLogo: assetFetches[1] || null,
         bottomRibbon: assetFetches[2] || null,
-        schoolLogo: assetFetches[3] || null
+        schoolLogo: assetFetches[3] || null,
+        customFullHeader: fullHdrSrc ? decodeDataUrlToBytes(fullHdrSrc) : (existingAssets.customFullHeader || null)
       }
     });
   }

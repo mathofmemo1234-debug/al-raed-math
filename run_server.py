@@ -406,7 +406,8 @@ def _resolve_exam_font_cfg(options):
     o = options or {}
     valid_fonts = {
         "auto", "Cambria Math", "Times New Roman", "KaTeX_Main",
-        "Traditional Arabic", "Simplified Arabic", "Sakkal Majalla", "Cairo", "Amiri"
+        "Traditional Arabic", "Simplified Arabic", "Sakkal Majalla", "Cairo", "Amiri",
+        "Arial", "Calibri", "Tahoma", "Segoe UI", "Segoe UI Symbol"
     }
     math_font = o.get("mathFont") if o.get("mathFont") in valid_fonts else "auto"
     try:
@@ -853,121 +854,135 @@ def build_docx_bytes(payload):
     MUTED = RGBColor(0x47, 0x55, 0x69)
     GREEN = RGBColor(0x04, 0x78, 0x57)
 
-    # ---- 1. Top Decorative Ribbon + Official 3-Col Header + Green Line ----
-    if os.path.isfile(TOP_RIBBON_PATH):
+    # ---- 1. Top Decorative Ribbon + Official 3-Col or Custom Full Header + Green Line ----
+    include_ribbons = bool(header.get("includeRibbons", True))
+    include_moe_logo = bool(header.get("includeMoeLogo", True))
+    include_student_box = bool(header.get("includeStudentBox", True))
+    custom_full_hdr = (header.get("customFullHeaderDataUrl") or "").strip()
+
+    if include_ribbons and os.path.isfile(TOP_RIBBON_PATH):
         with open(TOP_RIBBON_PATH, "rb") as f:
             top_rib_bytes = f.read()
         p_rib_top = doc.add_paragraph()
         set_p_rtl(p_rib_top, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.0)
         add_picture_fit(p_rib_top, top_rib_bytes, max_width_cm=18.5, max_height_cm=1.1, is_paragraph=True)
 
-    hdr_widths = [6.6, 7.2, 4.7]
-    hdr_tbl = doc.add_table(rows=1, cols=3)
-    set_table_rtl(hdr_tbl, borders=False, col_widths_cm=hdr_widths)
-    prevent_row_split(hdr_tbl.rows[0])
-    for idx, w in enumerate(hdr_widths):
-        cell = hdr_tbl.rows[0].cells[idx]
-        set_cell_width_dxa(cell, w)
-        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, top=30, bottom=55, left=60, right=60)
-        set_cell_borders(cell, top="none", left="none", right="none", bottom=("18", "3F9E35"))
-
-    # Right cell (index 0 in RTL bidiVisual): Ministry / District / School Company / School / Stage
-    c_right = hdr_tbl.rows[0].cells[0]
-    hdr_right_lines = [
-        (header.get("ministry") or "المملكة العربية السعودية", 12, True),
-        (header.get("district") or "الإدارة العامة للتعليم بمحافظة جدة", 11.5, True),
-        (header.get("schoolCompany") or "", 11.5, True),
-        (header.get("school") or "منصة الرائد التعليمية", 11.5, True),
-        (header.get("stage") or "", 11.5, True),
-    ]
-    non_empty_lines = [ln for ln in hdr_right_lines if (ln[0] or "").strip()]
-    if not non_empty_lines:
-        non_empty_lines = [("المملكة العربية السعودية", 12, True)]
-    for li, (ltxt, lsz, lbold) in enumerate(non_empty_lines):
-        p_ln = c_right.paragraphs[0] if li == 0 else c_right.add_paragraph()
-        set_p_rtl(p_ln, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1, line_spacing=1.08)
-        add_ar_run(p_ln, ltxt, size=lsz, bold=lbold, color=BLACK)
-
-    # Center cell (index 1): MOE logo + Exam Title + Metadata
-    c_mid = hdr_tbl.rows[0].cells[1]
-    p_m = c_mid.paragraphs[0]
-    set_p_rtl(p_m, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.05)
-    if os.path.isfile(MOE_LOGO_PATH):
-        with open(MOE_LOGO_PATH, "rb") as f:
-            add_picture_fit(p_m, f.read(), max_width_cm=4.2, max_height_cm=1.45, is_paragraph=True)
-        p_m_title = c_mid.add_paragraph()
+    full_hdr_bytes, _ = resolve_image_bytes(custom_full_hdr) if custom_full_hdr else (None, None)
+    if full_hdr_bytes:
+        p_ch = doc.add_paragraph()
+        set_p_rtl(p_ch, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=4, line_spacing=1.0)
+        add_picture_fit(p_ch, full_hdr_bytes, max_width_cm=18.5, max_height_cm=3.2, is_paragraph=True)
     else:
-        p_m_title = p_m
-    set_p_rtl(p_m_title, WD_ALIGN_PARAGRAPH.CENTER, space_before=1, space_after=1, line_spacing=1.1)
-    add_ar_run(p_m_title, header.get("examTitle", "اختبار مادة الرياضيات"), size=13.5, bold=True, color=BLACK)
-    p_m_sub1 = c_mid.add_paragraph()
-    set_p_rtl(p_m_sub1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1, line_spacing=1.08)
-    add_ar_run(p_m_sub1, f"المادة: {header.get('subject', 'الرياضيات')}  |  الصف: {header.get('grade', '')}  |  الفصل: {header.get('term', 'الأول')}", size=11, bold=True, color=DARK)
-    p_m_sub2 = c_mid.add_paragraph()
-    set_p_rtl(p_m_sub2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.08)
-    default_year = "1448 هـ" if is_sec else "١٤٤٨ هـ"
-    default_duration = "45 دقيقة" if is_sec else "٤٥ دقيقة"
-    add_ar_run(p_m_sub2, f"العام الدراسي: {header.get('year') or default_year}  |  الزمن: {header.get('duration') or default_duration}", size=11, bold=False, color=MUTED)
-
-    # Left cell (index 2 in RTL bidiVisual): Custom or Default School Logo
-    c_left = hdr_tbl.rows[0].cells[2]
-    p_l = c_left.paragraphs[0]
-    set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.0)
-    if include_logo:
-        custom_logo = (header.get("customLogoDataUrl") or "").strip()
-        logo_bytes = None
-        if custom_logo:
-            logo_bytes, _ = resolve_image_bytes(custom_logo)
-        if not logo_bytes and os.path.isfile(LOGO_PATH):
-            with open(LOGO_PATH, "rb") as f:
-                logo_bytes = f.read()
-        if logo_bytes:
-            add_picture_fit(p_l, logo_bytes, max_width_cm=4.1, max_height_cm=2.2, is_paragraph=True)
-
-    # ---- 2. Student Info + Total Score Box (2 rows x 3 cols, exact .doc layout) ----
-    p_sp = doc.add_paragraph()
-    set_p_rtl(p_sp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=2, space_after=2, line_spacing=1.0)
-
-    stu_widths = [2.8, 12.2, 3.5]
-    stu_tbl = doc.add_table(rows=2, cols=3)
-    set_table_rtl(stu_tbl, borders=True, border_color="000000", col_widths_cm=stu_widths, outer_sz="6", inner_sz="4")
-    for r_idx in range(2):
-        prevent_row_split(stu_tbl.rows[r_idx])
-        for c_idx, w in enumerate(stu_widths):
-            cell = stu_tbl.rows[r_idx].cells[c_idx]
+        hdr_widths = [6.6, 7.2, 4.7]
+        hdr_tbl = doc.add_table(rows=1, cols=3)
+        set_table_rtl(hdr_tbl, borders=False, col_widths_cm=hdr_widths)
+        prevent_row_split(hdr_tbl.rows[0])
+        for idx, w in enumerate(hdr_widths):
+            cell = hdr_tbl.rows[0].cells[idx]
             set_cell_width_dxa(cell, w)
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            set_cell_margins(cell, top=45, bottom=45, left=75, right=75)
+            set_cell_margins(cell, top=30, bottom=55, left=60, right=60)
+            set_cell_borders(cell, top="none", left="none", right="none", bottom=("18", "3F9E35"))
 
-    # Row 0: اسم الطالب | ...... | الدرجة
-    set_cell_shading(stu_tbl.rows[0].cells[0], "F2F2F2")
-    p_s00 = stu_tbl.rows[0].cells[0].paragraphs[0]
-    set_p_rtl(p_s00, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-    add_ar_run(p_s00, "اسم الطالب", size=12, bold=True, color=BLACK)
+        # Right cell (index 0 in RTL bidiVisual): Ministry / District / School Company / School / Stage
+        c_right = hdr_tbl.rows[0].cells[0]
+        hdr_right_lines = [
+            (header.get("ministry") if header.get("ministry") is not None else "المملكة العربية السعودية", 12, True),
+            (header.get("district") if header.get("district") is not None else "الإدارة العامة للتعليم بمحافظة جدة", 11.5, True),
+            (header.get("schoolCompany") or "", 11.5, True),
+            (header.get("school") if header.get("school") is not None else "منصة الرائد التعليمية", 11.5, True),
+            (header.get("stage") or "", 11.5, True),
+        ]
+        non_empty_lines = [ln for ln in hdr_right_lines if (ln[0] or "").strip()]
+        for li, (ltxt, lsz, lbold) in enumerate(non_empty_lines):
+            p_ln = c_right.paragraphs[0] if li == 0 else c_right.add_paragraph()
+            set_p_rtl(p_ln, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1, line_spacing=1.08)
+            add_ar_run(p_ln, ltxt, size=lsz, bold=lbold, color=BLACK)
 
-    p_s01 = stu_tbl.rows[0].cells[1].paragraphs[0]
-    set_p_rtl(p_s01, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-    add_ar_run(p_s01, "." * 82, size=11, bold=False, color=MUTED)
+        # Center cell (index 1): MOE logo + Exam Title + Metadata
+        c_mid = hdr_tbl.rows[0].cells[1]
+        p_m = c_mid.paragraphs[0]
+        set_p_rtl(p_m, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.05)
+        if include_moe_logo and os.path.isfile(MOE_LOGO_PATH):
+            with open(MOE_LOGO_PATH, "rb") as f:
+                add_picture_fit(p_m, f.read(), max_width_cm=4.2, max_height_cm=1.45, is_paragraph=True)
+            p_m_title = c_mid.add_paragraph()
+        else:
+            p_m_title = p_m
+        set_p_rtl(p_m_title, WD_ALIGN_PARAGRAPH.CENTER, space_before=1, space_after=1, line_spacing=1.1)
+        add_ar_run(p_m_title, header.get("examTitle") if header.get("examTitle") is not None else "اختبار مادة الرياضيات", size=13.5, bold=True, color=BLACK)
+        p_m_sub1 = c_mid.add_paragraph()
+        set_p_rtl(p_m_sub1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1, line_spacing=1.08)
+        subj_v = header.get("subject") if header.get("subject") is not None else "الرياضيات"
+        term_v = header.get("term") if header.get("term") is not None else "الأول"
+        add_ar_run(p_m_sub1, f"المادة: {subj_v}  |  الصف: {header.get('grade', '')}  |  الفصل: {term_v}", size=11, bold=True, color=DARK)
+        p_m_sub2 = c_mid.add_paragraph()
+        set_p_rtl(p_m_sub2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.08)
+        default_year = "1448 هـ" if is_sec else "١٤٤٨ هـ"
+        default_duration = "45 دقيقة" if is_sec else "٤٥ دقيقة"
+        yr_v = header.get("year") if header.get("year") is not None else default_year
+        dur_v = header.get("duration") if header.get("duration") is not None else default_duration
+        date_v = (header.get("examDate") or "").strip()
+        date_seg = f"  |  التاريخ: {date_v}" if date_v else ""
+        add_ar_run(p_m_sub2, f"العام الدراسي: {yr_v}  |  الزمن: {dur_v}{date_seg}", size=11, bold=False, color=MUTED)
 
-    set_cell_shading(stu_tbl.rows[0].cells[2], "F2F2F2")
-    p_s02 = stu_tbl.rows[0].cells[2].paragraphs[0]
-    set_p_rtl(p_s02, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-    add_ar_run(p_s02, "الدرجة الكلية", size=11.5, bold=True, color=BLACK)
+        # Left cell (index 2 in RTL bidiVisual): Custom or Default School Logo
+        c_left = hdr_tbl.rows[0].cells[2]
+        p_l = c_left.paragraphs[0]
+        set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.0)
+        if include_logo:
+            custom_logo = (header.get("customLogoDataUrl") or "").strip()
+            logo_bytes = None
+            if custom_logo:
+                logo_bytes, _ = resolve_image_bytes(custom_logo)
+            if not logo_bytes and os.path.isfile(LOGO_PATH):
+                with open(LOGO_PATH, "rb") as f:
+                    logo_bytes = f.read()
+            if logo_bytes:
+                add_picture_fit(p_l, logo_bytes, max_width_cm=4.1, max_height_cm=2.2, is_paragraph=True)
 
-    # Row 1: الصف | grade / (   ) |     / total_marks
-    set_cell_shading(stu_tbl.rows[1].cells[0], "F2F2F2")
-    p_s10 = stu_tbl.rows[1].cells[0].paragraphs[0]
-    set_p_rtl(p_s10, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-    add_ar_run(p_s10, "الصف", size=12, bold=True, color=BLACK)
+    # ---- 2. Student Info + Total Score Box (2 rows x 3 cols, exact .doc layout) ----
+    if include_student_box:
+        p_sp = doc.add_paragraph()
+        set_p_rtl(p_sp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=2, space_after=2, line_spacing=1.0)
 
-    p_s11 = stu_tbl.rows[1].cells[1].paragraphs[0]
-    set_p_rtl(p_s11, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-    add_ar_run(p_s11, f"{header.get('grade', '')}   /   (          )", size=12, bold=True, color=BLACK)
+        stu_widths = [2.8, 12.2, 3.5]
+        stu_tbl = doc.add_table(rows=2, cols=3)
+        set_table_rtl(stu_tbl, borders=True, border_color="000000", col_widths_cm=stu_widths, outer_sz="6", inner_sz="4")
+        for r_idx in range(2):
+            prevent_row_split(stu_tbl.rows[r_idx])
+            for c_idx, w in enumerate(stu_widths):
+                cell = stu_tbl.rows[r_idx].cells[c_idx]
+                set_cell_width_dxa(cell, w)
+                cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                set_cell_margins(cell, top=45, bottom=45, left=75, right=75)
 
-    p_s12 = stu_tbl.rows[1].cells[2].paragraphs[0]
-    set_p_rtl(p_s12, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-    add_ar_run(p_s12, f"          /  {total_marks_str}", size=13, bold=True, color=BLACK)
+        set_cell_shading(stu_tbl.rows[0].cells[0], "F2F2F2")
+        p_s00 = stu_tbl.rows[0].cells[0].paragraphs[0]
+        set_p_rtl(p_s00, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+        add_ar_run(p_s00, "اسم الطالب", size=12, bold=True, color=BLACK)
+
+        p_s01 = stu_tbl.rows[0].cells[1].paragraphs[0]
+        set_p_rtl(p_s01, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
+        add_ar_run(p_s01, "." * 82, size=11, bold=False, color=MUTED)
+
+        set_cell_shading(stu_tbl.rows[0].cells[2], "F2F2F2")
+        p_s02 = stu_tbl.rows[0].cells[2].paragraphs[0]
+        set_p_rtl(p_s02, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+        add_ar_run(p_s02, "الدرجة الكلية", size=11.5, bold=True, color=BLACK)
+
+        set_cell_shading(stu_tbl.rows[1].cells[0], "F2F2F2")
+        p_s10 = stu_tbl.rows[1].cells[0].paragraphs[0]
+        set_p_rtl(p_s10, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+        add_ar_run(p_s10, "الصف", size=12, bold=True, color=BLACK)
+
+        p_s11 = stu_tbl.rows[1].cells[1].paragraphs[0]
+        set_p_rtl(p_s11, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
+        add_ar_run(p_s11, f"{header.get('grade', '')}   /   (          )", size=12, bold=True, color=BLACK)
+
+        p_s12 = stu_tbl.rows[1].cells[2].paragraphs[0]
+        set_p_rtl(p_s12, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+        add_ar_run(p_s12, f"          /  {total_marks_str}", size=13, bold=True, color=BLACK)
 
     instructions = (header.get("instructions") or "").strip()
     if instructions:
@@ -1258,7 +1273,7 @@ def build_docx_bytes(payload):
             set_p_rtl(p_sig2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
             add_ar_run(p_sig2, person_name, size=12, bold=True, color=DARK)
 
-    if os.path.isfile(BOTTOM_RIBBON_PATH):
+    if include_ribbons and os.path.isfile(BOTTOM_RIBBON_PATH):
         with open(BOTTOM_RIBBON_PATH, "rb") as f:
             bot_rib_bytes = f.read()
         p_rib_bot = doc.add_paragraph()

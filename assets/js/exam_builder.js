@@ -29,18 +29,27 @@
     pageMargin: 'normal'
   };
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
-  const PROFILE_KEYS = ['ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'includeLogo', 'includeTeacher', 'includePrincipal'];
+  const CUSTOM_FULL_HEADER_STORAGE_KEY = 'raed_exam_custom_full_header_v1';
+  const PROFILE_KEYS = [
+    'ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'examDate',
+    'includeLogo', 'includeMoeLogo', 'includeRibbons', 'includeStudentBox', 'includeBorder', 'includeTeacher', 'includePrincipal'
+  ];
 
   const MATH_FONT_PRESETS = [
-    { id: 'auto', label: 'الافتراضي المعتمد للرياضيات (Traditional Arabic + Cambria Math)' },
+    { id: 'auto', label: 'الافتراضي المتكامل (Traditional Arabic + Cambria Math + Segoe UI Symbol)' },
     { id: 'Cambria Math', label: 'Cambria Math (خط الرياضيات والمعادلات القياسي)' },
     { id: 'Times New Roman', label: 'Times New Roman (خط الرموز والأرقام الرياضية)' },
     { id: 'KaTeX_Main', label: 'KaTeX Math (خط المعادلات والرموز العلمية)' },
-    { id: 'Traditional Arabic', label: 'Traditional Arabic (الخط التقليدي لاختبارات الرياضيات)' },
-    { id: 'Simplified Arabic', label: 'Simplified Arabic (العربي المبسط للرياضيات)' },
-    { id: 'Sakkal Majalla', label: 'Sakkal Majalla (خط مجلة للاختبارات الرياضية)' },
-    { id: 'Cairo', label: 'Cairo (خط كايرو الهندسي للرياضيات)' },
-    { id: 'Amiri', label: 'Amiri (خط أميري للكسور والأسس)' }
+    { id: 'Traditional Arabic', label: 'Traditional Arabic (الخط التقليدي الرسمي للاختبارات)' },
+    { id: 'Simplified Arabic', label: 'Simplified Arabic (العربي المبسط)' },
+    { id: 'Sakkal Majalla', label: 'Sakkal Majalla (خط مجلة للاختبارات)' },
+    { id: 'Cairo', label: 'Cairo (خط كايرو الهندسي الحديث)' },
+    { id: 'Amiri', label: 'Amiri (خط أميري للكسور والأسس)' },
+    { id: 'Arial', label: 'Arial (خط عريض قياسي عالمي متوافق)' },
+    { id: 'Calibri', label: 'Calibri (خط أوفيس الحديث للعلوم والرياضيات)' },
+    { id: 'Tahoma', label: 'Tahoma (خط واضح للطباعة والشاشات)' },
+    { id: 'Segoe UI', label: 'Segoe UI (خط ويندوز الحديث)' },
+    { id: 'Segoe UI Symbol', label: 'Segoe UI Symbol (خط الأسهم والرموز الكيميائية والرياضية)' }
   ];
 
   const BOOK_PRESETS = {
@@ -234,6 +243,10 @@
       if (logoRaw && /^data:image\//i.test(logoRaw)) {
         out.customLogoDataUrl = logoRaw;
       }
+      const fullHdrRaw = localStorage.getItem(CUSTOM_FULL_HEADER_STORAGE_KEY);
+      if (fullHdrRaw && /^data:image\//i.test(fullHdrRaw)) {
+        out.customFullHeaderDataUrl = fullHdrRaw;
+      }
     } catch (e) { /* ignore storage errors */ }
     return out;
   }
@@ -286,6 +299,11 @@
         localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, headerObj.customLogoDataUrl);
       } else {
         localStorage.removeItem(CUSTOM_LOGO_STORAGE_KEY);
+      }
+      if (headerObj.customFullHeaderDataUrl && /^data:image\//i.test(headerObj.customFullHeaderDataUrl)) {
+        localStorage.setItem(CUSTOM_FULL_HEADER_STORAGE_KEY, headerObj.customFullHeaderDataUrl);
+      } else {
+        localStorage.removeItem(CUSTOM_FULL_HEADER_STORAGE_KEY);
       }
     } catch (e) { /* ignore storage quota errors */ }
   }
@@ -374,6 +392,7 @@
       grade: preset.grade,
       term: 'الأول',
       year: isSec ? '1448 هـ' : '١٤٤٨ هـ',
+      examDate: '',
       teacher: 'أ. محمد عبدالله جمعة',
       principal: '',
       duration: isFinal ? 'ساعتان' : (isSec ? '45 دقيقة' : '٤٥ دقيقة'),
@@ -381,9 +400,14 @@
         ? 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام الإنجليزية المعتمدة في المرحلة الثانوية (0-9)، وتأكد من مراجعة إجاباتك قبل التسليم.'
         : 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام العربية المشرقية، وتأكد من مراجعة إجاباتك قبل التسليم.',
       includeLogo: true,
+      includeMoeLogo: true,
+      includeRibbons: true,
+      includeStudentBox: true,
+      includeBorder: true,
       includeTeacher: true,
       includePrincipal: true,
-      customLogoDataUrl: ''
+      customLogoDataUrl: '',
+      customFullHeaderDataUrl: ''
     };
     const merged = Object.assign(base, loadSavedProfile());
     return normalizeHeaderForStage(merged, bookId, examType);
@@ -1303,13 +1327,15 @@
   function updateHeaderField(key, val) {
     const utils = getUtils();
     const isSec = isSecondaryBook();
-    if (key === 'includeLogo' || key === 'includeTeacher' || key === 'includePrincipal') {
+    const boolKeys = ['includeLogo', 'includeMoeLogo', 'includeRibbons', 'includeStudentBox', 'includeBorder', 'includeTeacher', 'includePrincipal'];
+    if (boolKeys.indexOf(key) !== -1) {
       state.header[key] = !!val;
-    } else if (key === 'customLogoDataUrl') {
-      state.header.customLogoDataUrl = val ? String(val) : '';
+    } else if (key === 'customLogoDataUrl' || key === 'customFullHeaderDataUrl') {
+      state.header[key] = val ? String(val) : '';
     } else {
       state.header[key] = isSec ? utils.toWesternDigits(val) : utils.toEasternDigits(val);
     }
+    saveProfile(state.header);
     saveDraft();
     if (state.showPreview) renderPreviewOnly();
   }
@@ -1320,6 +1346,7 @@
     resizeImageFile(file, 320, function (dataUrl) {
       state.header.customLogoDataUrl = dataUrl;
       state.header.includeLogo = true;
+      saveProfile(state.header);
       saveDraft();
       render();
       const utils = getUtils();
@@ -1329,10 +1356,33 @@
 
   function resetSchoolLogo() {
     state.header.customLogoDataUrl = '';
+    saveProfile(state.header);
     saveDraft();
     render();
     const utils = getUtils();
     if (utils) utils.showToast('تمت استعادة الشعار الافتراضي للمنصة.', 'info', isSecondaryBook());
+  }
+
+  function uploadFullHeaderImage(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    resizeImageFile(file, 1400, function (dataUrl) {
+      state.header.customFullHeaderDataUrl = dataUrl;
+      saveProfile(state.header);
+      saveDraft();
+      render();
+      const utils = getUtils();
+      if (utils) utils.showToast('✓ تم اعتماد صورة الترويسة الكاملة المخصصة لملف الوورد والطباعة.', 'success', isSecondaryBook());
+    });
+  }
+
+  function resetFullHeaderImage() {
+    state.header.customFullHeaderDataUrl = '';
+    saveProfile(state.header);
+    saveDraft();
+    render();
+    const utils = getUtils();
+    if (utils) utils.showToast('تمت استعادة الترويسة الثلاثية القابلة للتحرير الكامل.', 'info', isSecondaryBook());
   }
 
   function uploadEditQuestionImage(idx, input) {
@@ -3012,6 +3062,10 @@
               <input type="text" value="${utils.escapeHtml(dNum(state.header.duration))}" onchange="window.ExamBuilder.updateHeaderField('duration', this.value)">
             </div>
             <div class="eb-field">
+              <label>تاريخ الاختبار (اختياري):</label>
+              <input type="text" placeholder="${isSec ? '1448/05/12 هـ أو اتركه فارغاً' : '١٤٤٨/٠٥/١٢ هـ أو اتركه فارغاً'}" value="${utils.escapeHtml(dNum(state.header.examDate || ''))}" onchange="window.ExamBuilder.updateHeaderField('examDate', this.value)">
+            </div>
+            <div class="eb-field">
               <label>اسم المعلم:</label>
               <input type="text" value="${utils.escapeHtml(dNum(state.header.teacher))}" onchange="window.ExamBuilder.updateHeaderField('teacher', this.value)">
             </div>
@@ -3035,21 +3089,27 @@
           <div class="eb-logo-picker">
             <img class="eb-logo-preview" src="${utils.escapeHtml(state.header.customLogoDataUrl || 'assets/img/my_logo.png')}" alt="شعار المدرسة المعتمد">
             <div class="eb-logo-picker-info">
-              <strong>شعار المدرسة في الترويسة الرسمية:</strong>
-              <span>${state.header.customLogoDataUrl ? 'شعار مخصص مرفوع من المستخدم (محفوظ تلقائياً)' : 'الشعار الافتراضي للمنصة — يمكنك رفع شعار مدرستك الخاص'}</span>
+              <strong>شعار المدرسة أو الترويسة الكاملة في ملف الوورد:</strong>
+              <span>${state.header.customFullHeaderDataUrl ? 'تم تفعيل ترويسة كاملة مخصصة (صورة مدرستك تحل محل الترويسة الثلاثية)' : (state.header.customLogoDataUrl ? 'شعار مخصص مرفوع من المستخدم (محفوظ تلقائياً)' : 'كل حقول الترويسة أعلاه قابلة للتغيير والحذف والتحرير المباشر داخل Word')}</span>
               <div class="eb-logo-picker-actions">
                 <label class="qb-act-btn" style="cursor:pointer;">
                   🖼️ رفع / تغيير شعار المدرسة
                   <input type="file" accept="image/*" style="display:none;" onchange="window.ExamBuilder.uploadSchoolLogo(this)">
                 </label>
                 ${state.header.customLogoDataUrl ? '<button type="button" class="qb-act-btn" onclick="window.ExamBuilder.resetSchoolLogo()">🔄 استعادة الشعار الافتراضي</button>' : ''}
+                <label class="qb-act-btn" style="cursor:pointer; border-color:#0d9488; color:#0f766e;">
+                  🏛️ رفع ترويسة كاملة مخصصة (كليشة)
+                  <input type="file" accept="image/*" style="display:none;" onchange="window.ExamBuilder.uploadFullHeaderImage(this)">
+                </label>
+                ${state.header.customFullHeaderDataUrl ? '<button type="button" class="qb-act-btn" style="color:#dc2626;" onclick="window.ExamBuilder.resetFullHeaderImage()">✖️ العودة للترويسة الثلاثية النصية</button>' : ''}
               </div>
+              ${state.header.customFullHeaderDataUrl ? '<div style="margin-top:8px;"><img src="' + utils.escapeHtml(state.header.customFullHeaderDataUrl) + '" alt="معاينة الترويسة المخصصة" style="max-width:100%; max-height:74px; border-radius:6px; border:1px solid #cbd5e1;"></div>' : ''}
             </div>
           </div>
 
           <div class="eb-math-font-box">
             <div class="eb-math-font-hdr">
-              <strong>📐 إعدادات خط الرياضيات في الاختبار (خطوط رياضيات فقط)</strong>
+              <strong>📐🎨 إعدادات الخطوط ورموز الرياضيات والعلوم في الوورد والطباعة</strong>
               <span class="eb-math-font-sample" style="font-family:${(state.options.mathFont && state.options.mathFont !== 'auto') ? ("'" + utils.escapeHtml(state.options.mathFont) + "', 'Cairo', 'Traditional Arabic', serif") : "'Cambria Math', 'Cairo', 'Traditional Arabic', serif"}; color:${utils.escapeHtml(state.options.mathFontColor || '#000000')}; font-size:${Number(state.options.mathFontSize) || 15}px; font-weight:${(state.options.mathFontStyle === 'bold' || state.options.mathFontStyle === 'bold-italic') ? '700' : '400'}; font-style:${(state.options.mathFontStyle === 'italic' || state.options.mathFontStyle === 'bold-italic') ? 'italic' : 'normal'};">
                 ${isSec ? 'x² + 3x = 10' : 'س² + ٣س = ١٠'}
               </span>
@@ -3119,8 +3179,24 @@
 
           <div class="eb-options-row">
             <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.header.includeRibbons !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeRibbons', this.checked)">
+              <span>إظهار الأشرطة الزخرفية أعلى وأسفل الصفحة</span>
+            </label>
+            <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.header.includeMoeLogo !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeMoeLogo', this.checked)">
+              <span>إظهار شعار وزارة التعليم الأوسط</span>
+            </label>
+            <label class="qb-checkbox-toggle">
               <input type="checkbox" ${state.header.includeLogo !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeLogo', this.checked)">
               <span>تضمين شعار المدرسة في الترويسة</span>
+            </label>
+            <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.header.includeStudentBox !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeStudentBox', this.checked)">
+              <span>إظهار جدول بيانات الطالب والدرجة</span>
+            </label>
+            <label class="qb-checkbox-toggle">
+              <input type="checkbox" ${state.header.includeBorder !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeBorder', this.checked)">
+              <span>إظهار إطار صفحة الاختبار</span>
             </label>
             <label class="qb-checkbox-toggle">
               <input type="checkbox" ${state.header.includeTeacher !== false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeTeacher', this.checked)">
@@ -3625,6 +3701,8 @@
     updateHeaderField: updateHeaderField,
     uploadSchoolLogo: uploadSchoolLogo,
     resetSchoolLogo: resetSchoolLogo,
+    uploadFullHeaderImage: uploadFullHeaderImage,
+    resetFullHeaderImage: resetFullHeaderImage,
     uploadEditQuestionImage: uploadEditQuestionImage,
     removeEditQuestionImage: removeEditQuestionImage,
     uploadCustomQuestionImage: uploadCustomQuestionImage,

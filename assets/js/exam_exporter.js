@@ -845,6 +845,16 @@
       ommlNodes.push({ kind: 'rad', rad: String(radStr || '').trim(), deg: String(degStr || '').trim() });
       return '___OMMLNODE' + idx + '___';
     };
+    const stashOmmlBar = function (exprStr) {
+      const idx = ommlNodes.length;
+      ommlNodes.push({ kind: 'bar', expr: String(exprStr || '').trim() });
+      return '___OMMLNODE' + idx + '___';
+    };
+    const stashOmmlVec = function (exprStr) {
+      const idx = ommlNodes.length;
+      ommlNodes.push({ kind: 'vec', expr: String(exprStr || '').trim() });
+      return '___OMMLNODE' + idx + '___';
+    };
     const _extractBalancedBraceArg = function (str, openBraceIdx) {
       let p = openBraceIdx + 1;
       let depth = 1;
@@ -888,15 +898,35 @@
         const rtok = stashOmmlRad(radClean, degClean);
         s = s.slice(0, rm.index) + rtok + s.slice(radArg.nextIdx);
       }
+      guard = 0;
+      while (/\\overline\s*\{/.test(s) && guard < 20) {
+        guard++;
+        const bm = /\\overline\s*\{/.exec(s);
+        if (!bm) break;
+        const barArg = _extractBalancedBraceArg(s, bm.index + bm[0].length - 1);
+        if (!barArg) break;
+        const barClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(barArg.text) : barArg.text;
+        s = s.slice(0, bm.index) + stashOmmlBar(barClean) + s.slice(barArg.nextIdx);
+      }
+      guard = 0;
+      while (/\\(?:overrightarrow|vec)\s*\{/.test(s) && guard < 20) {
+        guard++;
+        const vm = /\\(?:overrightarrow|vec)\s*\{/.exec(s);
+        if (!vm) break;
+        const vecArg = _extractBalancedBraceArg(s, vm.index + vm[0].length - 1);
+        if (!vecArg) break;
+        const vecClean = utils && utils.latexToReadableUnicode ? utils.latexToReadableUnicode(vecArg.text) : vecArg.text;
+        s = s.slice(0, vm.index) + stashOmmlVec(vecClean) + s.slice(vecArg.nextIdx);
+      }
       return s;
     };
-    // Convert $...$ LaTeX blocks (3S calculus/logs/trig/conics) cleanly to Unicode math before DOCX XML run building
+    // Convert $...$ LaTeX blocks (3S calculus/logs/trig/conics/geometry) cleanly to Unicode/OMML before DOCX XML run building
     if (utils && utils.latexToReadableUnicode && (textStr.indexOf('$') !== -1 || textStr.indexOf('\\(') !== -1 || textStr.indexOf('\\[') !== -1)) {
       const fmtWordTex = function (tex) {
         const preFrac = _extractBalancedTexFracs(tex);
         const u = utils.latexToReadableUnicode(preFrac);
         return o.isSecondary
-          ? ('<span class="sec-math ltr-math" dir="ltr">' + u + '</span>')
+          ? ('<span class="sec-math ltr-math" dir="ltr">\u200E' + u + '\u200E</span>')
           : utils.toEasternDigits(u);
       };
       textStr = textStr
@@ -994,6 +1024,22 @@
       const makeMathRun = function (txt) {
         return '<m:r><m:rPr><m:nor/></m:rPr>' + rPrInner + '<m:t xml:space="preserve">' + txt + '</m:t></m:r>';
       };
+      if (nodeObj.kind === 'bar') {
+        return (
+          '<m:oMath><m:bar>' +
+          '<m:barPr><m:pos m:val="top"/></m:barPr>' +
+          '<m:e>' + makeMathRun(normPart(nodeObj.expr)) + '</m:e>' +
+          '</m:bar></m:oMath>'
+        );
+      }
+      if (nodeObj.kind === 'vec') {
+        return (
+          '<m:oMath><m:acc>' +
+          '<m:accPr><m:chr m:val="→"/></m:accPr>' +
+          '<m:e>' + makeMathRun(normPart(nodeObj.expr)) + '</m:e>' +
+          '</m:acc></m:oMath>'
+        );
+      }
       if (nodeObj.kind === 'rad') {
         const hasDeg = !!(nodeObj.deg && nodeObj.deg.trim());
         return (
@@ -1077,11 +1123,15 @@
         );
       };
 
-      const symbolSplitPat = /([₀-₉₊₋]+|[⁺⁻]|(?<=[A-Za-z0-9\)\]])[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+|[\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF✓✗□]+|[\u0370-\u03FF\u2200-\u22FF\u2300-\u23FF√∛∜∞≤≥≠≈±∓×÷·°−]+)/g;
+      const symbolSplitPat = /([₀-₉₊₋]+|[⁺⁻]|(?<=[A-Za-z0-9\)\]])[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+|[\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF✓✗□]+|[\u0370-\u03FF\u2100-\u214F\u2200-\u22FF\u2300-\u23FF√∛∜∞≤≥≠≈±∓×÷·−≅∼⊥∥∠∡△∧∨↔…ℝℕℤℚℂ]+)/g;
       const emitTextRun = function (seg) {
         if (!seg) return '';
-        if (!symbolSplitPat.test(seg)) {
-          return emitStyledSegment(seg, fontXml, sz, vAlignXml, useLtr);
+        let normSeg = String(seg);
+        if (o.isSecondary) {
+          normSeg = normSeg.replace(/([0-9A-Za-z\)])°(?!\u200E)/g, '$1°\u200E');
+        }
+        if (!symbolSplitPat.test(normSeg)) {
+          return emitStyledSegment(normSeg, fontXml, sz, vAlignXml, useLtr);
         }
         symbolSplitPat.lastIndex = 0;
         let xmlOut = '';
@@ -1089,9 +1139,9 @@
         let m;
         const symUiFontXml = '<w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol" w:cs="Traditional Arabic"/>';
         const cambriaFontXml = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math" w:cs="Traditional Arabic"/>';
-        while ((m = symbolSplitPat.exec(seg)) !== null) {
+        while ((m = symbolSplitPat.exec(normSeg)) !== null) {
           if (m.index > pos) {
-            xmlOut += emitStyledSegment(seg.slice(pos, m.index), fontXml, sz, vAlignXml, useLtr);
+            xmlOut += emitStyledSegment(normSeg.slice(pos, m.index), fontXml, sz, vAlignXml, useLtr);
           }
           const tok = m[0];
           const ch0 = tok.charAt(0);
@@ -1108,8 +1158,8 @@
           }
           pos = symbolSplitPat.lastIndex;
         }
-        if (pos < seg.length) {
-          xmlOut += emitStyledSegment(seg.slice(pos), fontXml, sz, vAlignXml, useLtr);
+        if (pos < normSeg.length) {
+          xmlOut += emitStyledSegment(normSeg.slice(pos), fontXml, sz, vAlignXml, useLtr);
         }
         return xmlOut;
       };

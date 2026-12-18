@@ -607,10 +607,62 @@ def build_docx_bytes(payload):
                     rpr.append(OxmlElement(tag))
         return run
 
+    _PY_SYM_MAP = [
+        (r"\\circ(?![A-Za-z])", "°"), (r"\\theta(?![A-Za-z])", "θ"), (r"\\alpha(?![A-Za-z])", "α"),
+        (r"\\beta(?![A-Za-z])", "β"), (r"\\gamma(?![A-Za-z])", "γ"), (r"\\lambda(?![A-Za-z])", "λ"),
+        (r"\\mu(?![A-Za-z])", "μ"), (r"\\pi(?![A-Za-z])", "π"), (r"\\Delta(?![A-Za-z])", "Δ"),
+        (r"\\Omega(?![A-Za-z])", "Ω"), (r"\\infty(?![A-Za-z])", "∞"), (r"\\pm(?![A-Za-z])", "±"),
+        (r"\\mp(?![A-Za-z])", "∓"), (r"\\le(?![A-Za-z])", "≤"), (r"\\ge(?![A-Za-z])", "≥"),
+        (r"\\ne(?![A-Za-z])", "≠"), (r"\\approx(?![A-Za-z])", "≈"), (r"\\cong(?![A-Za-z])", "≅"),
+        (r"\\sim(?![A-Za-z])", "∼"), (r"\\times(?![A-Za-z])", "×"), (r"\\cdot(?![A-Za-z])", "·"),
+        (r"\\div(?![A-Za-z])", "÷"), (r"\\measuredangle(?![A-Za-z])", "∡"), (r"\\angle(?![A-Za-z])", "∠"),
+        (r"\\triangle(?![A-Za-z])", "△"), (r"\\perp(?![A-Za-z])", "⊥"), (r"\\parallel(?![A-Za-z])", "∥"),
+        (r"\\implies(?![A-Za-z])", "⇒"), (r"\\iff(?![A-Za-z])", "⇔"), (r"\\Rightarrow(?![A-Za-z])", "⇒"),
+        (r"\\leftrightarrow(?![A-Za-z])", "↔"), (r"\\leftarrow(?![A-Za-z])", "←"),
+        (r"\\rightarrow(?![A-Za-z])", "→"), (r"\\to(?![A-Za-z])", "→"),
+        (r"\\land(?![A-Za-z])", "∧"), (r"\\lor(?![A-Za-z])", "∨"),
+        (r"\\notin(?![A-Za-z])", "∉"), (r"\\in(?![A-Za-z])", "∈"),
+        (r"\\subseteq(?![A-Za-z])", "⊆"), (r"\\subset(?![A-Za-z])", "⊂"),
+        (r"\\cup(?![A-Za-z])", "∪"), (r"\\cap(?![A-Za-z])", "∩"),
+        (r"\\setminus(?![A-Za-z])", " \\ "), (r"\\varnothing(?![A-Za-z])", "∅"), (r"\\emptyset(?![A-Za-z])", "∅"),
+        (r"\\mid(?![A-Za-z])", "|"), (r"\\lfloor(?![A-Za-z])", "⌊"), (r"\\rfloor(?![A-Za-z])", "⌋"),
+        (r"\\(?:ldots|cdots|dots)(?![A-Za-z])", "…"), (r"\\%", "%"),
+    ]
+
+    def _py_latex_to_unicode(tex):
+        s = str(tex or "").strip()
+        s = re.sub(r"\\text\{([^{}]*)\}", r"\1", s)
+        s = re.sub(r"\\mathbb\{([A-Za-z])\}", lambda m: {"R": "ℝ", "N": "ℕ", "Z": "ℤ", "Q": "ℚ", "C": "ℂ"}.get(m.group(1), m.group(1)), s)
+        s = re.sub(r"\\(?:left|right)\s*", "", s)
+        s = re.sub(r"\\[,;:!]", " ", s)
+        s = re.sub(r"\\overline\s*\{([^{}]+)\}", lambda m: "".join(c if c == " " else (c + "\u0304") for c in m.group(1).strip()), s)
+        s = re.sub(r"\\(?:overrightarrow|vec)\s*\{([^{}]+)\}", lambda m: m.group(1).strip() + "\u20D7", s)
+        for _ in range(4):
+            s = re.sub(r"\\sqrt\[([^\[\]]+)\]\{([^{}]+)\}", lambda m: f"{m.group(1)}√({m.group(2)})", s)
+            s = re.sub(r"\\sqrt\{([^{}]+)\}", lambda m: f"√({m.group(1)})", s)
+            s = re.sub(r"\\d?frac\{([^{}]+)\}\{([^{}]+)\}", lambda m: f"({m.group(1).strip()})/({m.group(2).strip()})", s)
+        for pat, rep in _PY_SYM_MAP:
+            s = re.sub(pat, rep, s)
+        s = re.sub(r"\\(sin|cos|tan|sec|csc|cot|log|ln|lim|det)\b", r" \1", s)
+        s = re.sub(r"\^\s*°|\^\{\s*°\s*\}", "°", s)
+        s = re.sub(r"[{}]", "", s)
+        s = re.sub(r"\s+", " ", s).strip()
+        return f"\u200E{s}\u200E" if is_sec else format_stage_digits(s, is_sec=False)
+
     def add_ar_run(p, text, size=13, bold=False, color=None, font_name="Traditional Arabic", is_ltr=False, apply_math_font=False, is_math_span=False):
         if not text:
             return None
         text_str = str(text)
+        if "$" in text_str or "\\(" in text_str or "\\[" in text_str:
+            def _wrap_py_tex(m):
+                conv = _py_latex_to_unicode(m.group(1))
+                return f'<span class="sec-math ltr-math" dir="ltr">{conv}</span>' if is_sec else conv
+            text_str = re.sub(r"\$\$([\s\S]+?)\$\$", _wrap_py_tex, text_str)
+            text_str = re.sub(r"\\\[([\s\S]+?)\\\]", _wrap_py_tex, text_str)
+            text_str = re.sub(r"\\\(([\s\S]+?)\\\)", _wrap_py_tex, text_str)
+            text_str = re.sub(r"(?<!\\)\$([^$]+?)\$", _wrap_py_tex, text_str)
+        if is_sec:
+            text_str = re.sub(r"([0-9A-Za-z\)])°(?!\u200E)", "\\1°\u200E", text_str)
         # Convert .ar-mixed and .ar-frac spans into clean text before parsing scripts
         text_str = re.sub(
             r'<span class="ar-mixed"[^>]*>\s*<span class="ar-frac"[^>]*><span class="ar-frac-num">([\s\S]*?)</span><span class="ar-frac-den">([\s\S]*?)</span></span>\s*<span class="ar-mixed-whole">([\s\S]*?)</span>\s*</span>',

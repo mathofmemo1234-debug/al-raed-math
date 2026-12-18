@@ -1135,9 +1135,25 @@
       return '[ ' + rows.join(' ; ') + ' ]';
     });
     s = s.replace(/\\text\{([^{}]*)\}/g, '$1');
-    s = s.replace(/\\mathbb\{([A-Za-z])\}/g, '$1');
+    s = s.replace(/\\mathbb\{([A-Za-z])\}/g, function (_, ch) {
+      return ({ R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' }[ch]) || ch;
+    });
     s = s.replace(/\\left\s*/g, '').replace(/\\right\s*/g, '');
     s = s.replace(/\\[,;:!]/g, ' ');
+    // Resolve \overline{...}, \overrightarrow{...}, \vec{...}, \hat{...}
+    s = s.replace(/\\overline\s*\{([^{}]+)\}/g, function (_, inner) {
+      return Array.from(inner.trim()).map(function (ch) { return ch === ' ' ? ' ' : (ch + '\u0304'); }).join('');
+    });
+    s = s.replace(/\\(?:overrightarrow|vec)\s*\{([^{}]+)\}/g, function (_, inner) {
+      return inner.trim() + '\u20D7';
+    });
+    s = s.replace(/\\(?:widehat|hat)\s*\{([^{}]+)\}/g, function (_, inner) {
+      return inner.trim() + '\u0302';
+    });
+    s = s.replace(/\\xrightarrow(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, function (_, label) {
+      const lbl = label.trim();
+      return lbl ? (' →(' + lbl + ') ') : ' → ';
+    });
     // Resolve \sqrt[n]{...} and \sqrt{...} (inner-out up to 4 passes)
     for (let pass = 0; pass < 4; pass++) {
       s = s.replace(/\\sqrt\[([^\[\]]+)\]\{([^{}]+)\}/g, function (_, n, inner) {
@@ -1159,17 +1175,28 @@
     s = s.replace(/\\lim_\{([^{}]+)\}/g, 'lim($1) ');
     // Common symbols (MUST run BEFORE stripping backslashes from \sin, \csc, etc., so \theta\csc stays delimited!)
     const symMap = [
-      [/\\circ(?![A-Za-z])/g, '°'], [/\\theta(?![A-Za-z])/g, 'θ'], [/\\alpha(?![A-Za-z])/g, 'α'], [/\\beta(?![A-Za-z])/g, 'β'],
-      [/\\pi(?![A-Za-z])/g, 'π'], [/\\Delta(?![A-Za-z])/g, 'Δ'], [/\\infty(?![A-Za-z])/g, '∞'], [/\\pm(?![A-Za-z])/g, '±'],
-      [/\\mp(?![A-Za-z])/g, '∓'], [/\\le(?![A-Za-z])/g, '≤'], [/\\ge(?![A-Za-z])/g, '≥'], [/\\ne(?![A-Za-z])/g, '≠'],
-      [/\\approx(?![A-Za-z])/g, '≈'], [/\\times(?![A-Za-z])/g, '×'], [/\\cdot(?![A-Za-z])/g, '·'], [/\\div(?![A-Za-z])/g, '÷'],
-      [/\\iff(?![A-Za-z])/g, '⇔'], [/\\Rightarrow(?![A-Za-z])/g, '⇒'], [/\\rightarrow(?![A-Za-z])/g, '→'], [/\\to(?![A-Za-z])/g, '→'],
-      [/\\in(?![A-Za-z])/g, '∈'], [/\\notin(?![A-Za-z])/g, '∉'], [/\\cup(?![A-Za-z])/g, '∪'], [/\\cap(?![A-Za-z])/g, '∩'],
-      [/\\setminus(?![A-Za-z])/g, ' \\ '], [/\\varnothing(?![A-Za-z])/g, '∅'], [/\\mid(?![A-Za-z])/g, '|'],
-      [/\\lfloor(?![A-Za-z])/g, '⌊'], [/\\rfloor(?![A-Za-z])/g, '⌋'], [/\\\%/g, '%']
+      [/\\circ(?![A-Za-z])/g, '°'], [/\\theta(?![A-Za-z])/g, 'θ'], [/\\alpha(?![A-Za-z])/g, 'α'],
+      [/\\beta(?![A-Za-z])/g, 'β'], [/\\gamma(?![A-Za-z])/g, 'γ'], [/\\lambda(?![A-Za-z])/g, 'λ'],
+      [/\\mu(?![A-Za-z])/g, 'μ'], [/\\pi(?![A-Za-z])/g, 'π'], [/\\Delta(?![A-Za-z])/g, 'Δ'],
+      [/\\Omega(?![A-Za-z])/g, 'Ω'], [/\\infty(?![A-Za-z])/g, '∞'], [/\\pm(?![A-Za-z])/g, '±'],
+      [/\\mp(?![A-Za-z])/g, '∓'], [/\\le(?![A-Za-z])/g, '≤'], [/\\ge(?![A-Za-z])/g, '≥'],
+      [/\\ne(?![A-Za-z])/g, '≠'], [/\\approx(?![A-Za-z])/g, '≈'], [/\\cong(?![A-Za-z])/g, '≅'],
+      [/\\sim(?![A-Za-z])/g, '∼'], [/\\times(?![A-Za-z])/g, '×'], [/\\cdot(?![A-Za-z])/g, '·'],
+      [/\\div(?![A-Za-z])/g, '÷'], [/\\measuredangle(?![A-Za-z])/g, '∡'], [/\\angle(?![A-Za-z])/g, '∠'],
+      [/\\triangle(?![A-Za-z])/g, '△'], [/\\perp(?![A-Za-z])/g, '⊥'], [/\\parallel(?![A-Za-z])/g, '∥'],
+      [/\\implies(?![A-Za-z])/g, '⇒'], [/\\iff(?![A-Za-z])/g, '⇔'], [/\\Rightarrow(?![A-Za-z])/g, '⇒'],
+      [/\\leftrightarrow(?![A-Za-z])/g, '↔'], [/\\leftarrow(?![A-Za-z])/g, '←'],
+      [/\\rightarrow(?![A-Za-z])/g, '→'], [/\\to(?![A-Za-z])/g, '→'],
+      [/\\land(?![A-Za-z])/g, '∧'], [/\\lor(?![A-Za-z])/g, '∨'],
+      [/\\notin(?![A-Za-z])/g, '∉'], [/\\in(?![A-Za-z])/g, '∈'],
+      [/\\subseteq(?![A-Za-z])/g, '⊆'], [/\\subset(?![A-Za-z])/g, '⊂'],
+      [/\\cup(?![A-Za-z])/g, '∪'], [/\\cap(?![A-Za-z])/g, '∩'],
+      [/\\setminus(?![A-Za-z])/g, ' \\ '], [/\\varnothing(?![A-Za-z])/g, '∅'], [/\\emptyset(?![A-Za-z])/g, '∅'],
+      [/\\mid(?![A-Za-z])/g, '|'], [/\\lfloor(?![A-Za-z])/g, '⌊'], [/\\rfloor(?![A-Za-z])/g, '⌋'],
+      [/\\(?:ldots|cdots|dots)(?![A-Za-z])/g, '…'], [/\\\%/g, '%']
     ];
     symMap.forEach(function (pair) { s = s.replace(pair[0], pair[1]); });
-    s = s.replace(/\\(sin|cos|tan|sec|csc|cot|log|ln|lim)\b/g, ' $1');
+    s = s.replace(/\\(sin|cos|tan|sec|csc|cot|log|ln|lim|det)\b/g, ' $1');
     // Degree power ^° -> °
     s = s.replace(/\^\s*°/g, '°').replace(/\^\{\s*°\s*\}/g, '°');
     // Exponents and subscripts

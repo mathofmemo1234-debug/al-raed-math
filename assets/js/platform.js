@@ -1537,6 +1537,8 @@
       if (window.QuestionBank) window.QuestionBank.render(viewportArea);
     } else if (state.activeView === 'exam-builder') {
       if (window.ExamBuilder) window.ExamBuilder.render(viewportArea);
+    } else if (state.activeView === 'followup') {
+      if (window.FollowUpManager) window.FollowUpManager.render(viewportArea);
     } else if (state.activeView === 'visual-tree') {
       renderVisualTree();
     } else if (state.activeView === 'suites') {

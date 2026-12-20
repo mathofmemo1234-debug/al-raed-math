@@ -5,7 +5,7 @@
  * ==========================================================================
  */
 
-const CACHE_NAME = 'alraed-platform-v42';
+const CACHE_NAME = 'alraed-platform-v43';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   './assets/js/exam_builder.js',
   './assets/js/exam_exporter.js',
   './assets/js/whiteboard_manager.js',
+  './assets/js/followup_manager.js',
   './assets/vendor/katex/katex.min.css',
   './assets/vendor/katex/katex.min.js',
   './assets/vendor/katex/auto-render.min.js',

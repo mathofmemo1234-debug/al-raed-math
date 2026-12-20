@@ -91,6 +91,11 @@
         <span class="nav-chip-label">الاختبارات</span>
       </button>
 
+      <button type="button" class="nav-chip-btn" id="btn-open-whiteboard" onclick="window.WhiteboardManager && window.WhiteboardManager.open()" title="فتح السبورة التفاعلية (tldraw)">
+        <span class="nav-chip-icon">✏️</span>
+        <span class="nav-chip-label">السبورة</span>
+      </button>
+
       <!-- Organized More Tools Dropdown -->
       <div class="nav-more-wrap" id="nav-more-wrap">
         <button type="button" class="nav-chip-btn nav-more-trigger" onclick="window.Platform.toggleMoreMenu(event)" title="خريطة المناهج والأدوات الإضافية">
@@ -209,6 +214,10 @@
         <button class="mobile-nav-item" onclick="window.Platform.switchView('exam-builder'); window.Platform.closeMobileNav();">
           <span class="m-icon">📝</span>
           <span class="m-label">منشئ الاختبارات المدرسية</span>
+        </button>
+        <button class="mobile-nav-item" onclick="window.WhiteboardManager && window.WhiteboardManager.open(); window.Platform.closeMobileNav();" style="background:rgba(59,130,246,0.22); color:#93c5fd; font-weight:800;">
+          <span class="m-icon">✏️</span>
+          <span class="m-label">السبورة التفاعلية (tldraw)</span>
         </button>
         <button class="mobile-nav-item" onclick="window.Platform.switchView('visual-tree'); window.Platform.closeMobileNav();">
           <span class="m-icon">🗺️</span>
@@ -337,6 +346,7 @@
   <script src="assets/js/concept_explainer.js?v=20261216_v39"></script>
   <script src="assets/js/photo_solver.js?v=20261216_v39"></script>
   <script src="assets/js/pwa_manager.js?v=20261216_v38"></script>
+  <script src="assets/js/whiteboard_manager.js?v=20261220_v1"></script>
   <script src="assets/js/platform.js?v=20261216_v38"></script>
 
 </body>

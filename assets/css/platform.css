@@ -255,10 +255,10 @@ body {
 }
 
 .nav-center-search {
-  flex: 1;
-  min-width: 220px;
-  max-width: 440px;
-  margin: 0 14px;
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 340px;
+  margin: 0 8px;
   position: relative;
   display: flex;
   align-items: center;
@@ -541,12 +541,14 @@ body {
 /* Breakpoint 1: Standard Laptops & Desktops (1200px - 1420px) */
 @media (max-width: 1420px) {
   .platform-navbar {
-    padding: 0 12px;
+    padding: 4px 12px;
+    gap: 8px;
   }
   .nav-center-search {
-    min-width: 150px;
-    max-width: 280px;
-    margin: 0 8px;
+    flex: 1 1 110px;
+    min-width: 0;
+    max-width: 230px;
+    margin: 0 6px;
   }
   .nav-chip-btn {
     padding: 0 9px;
@@ -555,19 +557,20 @@ body {
     height: 34px;
   }
   .nav-actions {
-    gap: 4px;
+    gap: 5px;
   }
 }
 
-/* Breakpoint 2: Medium Laptops (1040px - 1240px) */
+/* Breakpoint 2: Medium Laptops (1060px - 1240px) */
 @media (max-width: 1240px) {
   .nav-teacher-tag {
     display: none;
   }
   .nav-center-search {
-    min-width: 130px;
-    max-width: 220px;
-    margin: 0 6px;
+    flex: 1 1 80px;
+    min-width: 0;
+    max-width: 175px;
+    margin: 0 4px;
   }
   .nav-center-search .nav-search-kbd {
     display: none;
@@ -575,46 +578,39 @@ body {
   .nav-search-input {
     padding-left: 12px;
   }
-  /* Collapse secondary chips to icon-only buttons with clean tooltips */
-  #btn-theme-toggle .nav-chip-label,
-  .platform-navbar .nav-chip-btn[onclick*="'suites'"] .nav-chip-label,
-  .platform-navbar .nav-chip-btn[onclick*="'vault'"] .nav-chip-label,
-  .platform-navbar .nav-chip-btn[onclick*="'builder'"] .nav-chip-label {
+  #btn-theme-toggle .nav-chip-label {
     display: none;
   }
-  #btn-theme-toggle,
-  .platform-navbar .nav-chip-btn[onclick*="'suites'"],
-  .platform-navbar .nav-chip-btn[onclick*="'vault'"],
-  .platform-navbar .nav-chip-btn[onclick*="'builder'"] {
-    padding: 0 10px;
+  #btn-theme-toggle {
+    padding: 0;
     border-radius: 50%;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     justify-content: center;
   }
 }
 
-/* Breakpoint 3: Small Laptops / Tablets Landscape (860px - 1039px) */
-@media (max-width: 1040px) {
+/* Breakpoint 3: Small Laptops / Tablets Landscape (940px - 1080px) */
+@media (max-width: 1080px) {
   .nav-brand .nav-title-text {
-    font-size: 0.95rem;
+    font-size: 0.94rem;
   }
   .nav-brand .nav-badge-pill {
     display: none;
   }
   .nav-center-search {
-    min-width: 110px;
-    max-width: 160px;
+    flex: 1 1 60px;
+    min-width: 0;
+    max-width: 135px;
   }
-  /* Also collapse question-bank to icon only */
-  .platform-navbar .nav-chip-btn[onclick*="'question-bank'"] .nav-chip-label {
+  .platform-navbar .nav-chip-btn[data-view="question-bank"] .nav-chip-label {
     display: none;
   }
-  .platform-navbar .nav-chip-btn[onclick*="'question-bank'"] {
-    padding: 0 10px;
+  .platform-navbar .nav-chip-btn[data-view="question-bank"] {
+    padding: 0;
     border-radius: 50%;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     justify-content: center;
   }
   .nav-auth-chip .auth-chip-text {
@@ -626,8 +622,8 @@ body {
   }
 }
 
-/* Breakpoint 4: Tablets Portrait & Mobile (< 860px) */
-@media (max-width: 860px) {
+/* Breakpoint 4: Tablets Portrait & Mobile (< 940px) */
+@media (max-width: 940px) {
   .nav-more-wrap,
   .nav-chip-btn:not(.mobile-menu-toggle) {
     display: none !important;
@@ -645,8 +641,9 @@ body {
     color: #ffffff;
   }
   .nav-center-search {
-    max-width: 140px;
-    min-width: 90px;
+    flex: 1 1 80px;
+    max-width: 180px;
+    min-width: 0;
     margin: 0 4px;
   }
   .nav-search-input::placeholder {
@@ -654,21 +651,22 @@ body {
   }
 }
 
-/* Breakpoint 5: Mobile Phones (< 600px) */
-@media (max-width: 600px) {
+/* Breakpoint 5: Mobile Phones (< 720px) */
+@media (max-width: 720px) {
   .platform-navbar {
-    height: 52px;
+    height: 54px;
     padding: 0 8px;
+    gap: 6px;
   }
   .nav-brand .nav-logo {
     width: 32px;
     height: 32px;
   }
   .nav-brand .nav-title-text {
-    font-size: 0.88rem;
+    font-size: 0.86rem;
   }
   .nav-center-search {
-    display: none; /* Accessible in mobile drawer */
+    display: none;
   }
 }
 
@@ -2921,8 +2919,6 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   color: #065f46;
   font-size: 0.76rem;
   line-height: 1.55;
-}
-  line-height: 1.6;
 }
 .qb-q-actions {
   display: flex;
@@ -7562,12 +7558,15 @@ html {
 .nav-brand-group {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
+  gap: 10px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-width: max-content;
 }
 
 .nav-subject-wrap {
   position: relative;
+  flex-shrink: 0;
 }
 
 .nav-subject-trigger {
@@ -8196,7 +8195,10 @@ html {
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 940px) {
+  .nav-brand-group {
+    gap: 7px;
+  }
   .nav-subject-trigger {
     padding: 5px 9px;
     font-size: 0.78rem;

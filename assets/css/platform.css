@@ -255,14 +255,15 @@ body {
 }
 
 .nav-center-search {
-  flex: 1 1 140px;
+  flex: 1 1 120px;
   min-width: 0;
-  max-width: 340px;
-  margin: 0 8px;
+  max-width: 300px;
+  margin: 0 6px;
   position: relative;
   display: flex;
   align-items: center;
   height: 36px;
+  overflow: hidden;
 }
 
 .nav-search-input {
@@ -321,9 +322,10 @@ body {
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
   flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .nav-more-wrap {
@@ -497,20 +499,24 @@ body {
 .nav-chip-icon .exam-count-badge {
   position: absolute;
   top: -6px;
-  left: -8px;
+  right: -7px;
+  left: auto;
+  margin: 0;
   background: #f59e0b;
   color: #ffffff;
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   font-weight: 800;
   min-width: 16px;
   height: 16px;
-  padding: 0 3px;
+  padding: 0 4px;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 1.5px solid #0f172a;
   box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+  pointer-events: none;
+  z-index: 2;
   animation: pulseAttention 2s infinite ease-in-out;
 }
 
@@ -534,42 +540,43 @@ body {
   min-width: max-content !important;
 }
 
+.nav-chip-btn.icon-only-desktop {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+
+.nav-chip-btn.icon-only-desktop .nav-chip-label {
+  display: none;
+}
+
 /* ==========================================================================
    Full Responsive Layout Engine Across All Viewports (ضبط الرؤية الكاملة)
    ========================================================================== */
 
-/* Breakpoint 1: Standard Laptops & Desktops (1200px - 1420px) */
-@media (max-width: 1420px) {
+/* Breakpoint 1: Standard Laptops & Desktops (1200px - 1440px) */
+@media (max-width: 1440px) {
   .platform-navbar {
     padding: 4px 12px;
     gap: 8px;
   }
-  .nav-center-search {
-    flex: 1 1 110px;
-    min-width: 0;
-    max-width: 230px;
-    margin: 0 6px;
-  }
-  .nav-chip-btn {
-    padding: 0 9px;
-    font-size: 0.77rem;
-    gap: 5px;
-    height: 34px;
-  }
-  .nav-actions {
-    gap: 5px;
-  }
-}
-
-/* Breakpoint 2: Medium Laptops (1060px - 1240px) */
-@media (max-width: 1240px) {
+  .nav-brand .nav-badge-pill,
   .nav-teacher-tag {
     display: none;
   }
+  .nav-brand-group {
+    gap: 8px;
+  }
+  .nav-subject-trigger {
+    padding: 5px 10px;
+    font-size: 0.8rem;
+  }
   .nav-center-search {
-    flex: 1 1 80px;
-    min-width: 0;
-    max-width: 175px;
+    flex: 1 1 100px;
+    min-width: 90px;
+    max-width: 190px;
     margin: 0 4px;
   }
   .nav-center-search .nav-search-kbd {
@@ -578,39 +585,60 @@ body {
   .nav-search-input {
     padding-left: 12px;
   }
-  #btn-theme-toggle .nav-chip-label {
+  .nav-chip-btn:not(.icon-only-desktop) {
+    padding: 0 8px;
+    font-size: 0.74rem;
+    gap: 4px;
+    height: 33px;
+  }
+  .nav-actions {
+    gap: 4px;
+  }
+  .nav-auth-chip .auth-chip-role {
     display: none;
   }
-  #btn-theme-toggle {
+}
+
+/* Breakpoint 2: Medium Laptops (1060px - 1240px) */
+@media (max-width: 1240px) {
+  .nav-center-search {
+    flex: 1 1 80px;
+    min-width: 75px;
+    max-width: 155px;
+    margin: 0 2px;
+  }
+  .platform-navbar .nav-chip-btn[data-view="followup"] .nav-chip-label {
+    display: none;
+  }
+  .platform-navbar .nav-chip-btn[data-view="followup"] {
     padding: 0;
     border-radius: 50%;
-    width: 34px;
-    height: 34px;
+    width: 33px;
+    height: 33px;
     justify-content: center;
   }
 }
 
-/* Breakpoint 3: Small Laptops / Tablets Landscape (940px - 1080px) */
-@media (max-width: 1080px) {
+/* Breakpoint 3: Small Laptops / Tablets Landscape (941px - 1120px) */
+@media (max-width: 1120px) {
   .nav-brand .nav-title-text {
-    font-size: 0.94rem;
-  }
-  .nav-brand .nav-badge-pill {
-    display: none;
+    font-size: 0.92rem;
   }
   .nav-center-search {
     flex: 1 1 60px;
     min-width: 0;
     max-width: 135px;
   }
-  .platform-navbar .nav-chip-btn[data-view="question-bank"] .nav-chip-label {
+  .platform-navbar .nav-chip-btn[data-view="question-bank"] .nav-chip-label,
+  .platform-navbar #btn-open-whiteboard .nav-chip-label {
     display: none;
   }
-  .platform-navbar .nav-chip-btn[data-view="question-bank"] {
+  .platform-navbar .nav-chip-btn[data-view="question-bank"],
+  .platform-navbar #btn-open-whiteboard {
     padding: 0;
     border-radius: 50%;
-    width: 34px;
-    height: 34px;
+    width: 33px;
+    height: 33px;
     justify-content: center;
   }
   .nav-auth-chip .auth-chip-text {

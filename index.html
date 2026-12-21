@@ -23,6 +23,7 @@
   
   <!-- Stylesheet -->
   <link rel="stylesheet" href="assets/css/platform.css?v=20261216_v39">
+  <link rel="stylesheet" href="assets/css/ixl_theme.css?v=20261221_v1">
   
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -39,7 +40,7 @@
   <!-- ================= Top Navigation Bar (Unified & Clutter-Free) ================= -->
   <header class="platform-navbar">
     <div class="nav-brand-group">
-      <div class="nav-brand" onclick="window.Platform.switchView('cockpit')" title="العودة إلى مركز الدرس">
+      <div class="nav-brand" onclick="window.Platform.switchView('ixl-home')" title="العودة إلى الصفحة الرئيسية (الصفوف)">
         <img src="assets/img/my_logo.png" alt="شعار المنصة" class="nav-logo" onerror="this.style.display='none'">
         <div class="nav-titles">
           <div class="nav-title-row">
@@ -73,7 +74,12 @@
 
     <!-- Unified Primary Actions (Zero Duplication) -->
     <div class="nav-actions">
-      <button type="button" class="nav-chip-btn view-tab-btn active" data-view="cockpit" title="مركز الدرس التفاعلي">
+      <button type="button" class="nav-chip-btn view-tab-btn active" data-view="ixl-home" title="الصفوف والمهارات (طراز IXL)">
+        <span class="nav-chip-icon">🏠</span>
+        <span class="nav-chip-label">الصفوف</span>
+      </button>
+
+      <button type="button" class="nav-chip-btn view-tab-btn" data-view="cockpit" title="مركز الدرس التفاعلي">
         <span class="nav-chip-icon">🎯</span>
         <span class="nav-chip-label">الدرس</span>
       </button>
@@ -357,7 +363,8 @@
   <script src="assets/js/pwa_manager.js?v=20261216_v38"></script>
   <script src="assets/js/whiteboard_manager.js?v=20261220_v1"></script>
   <script src="assets/js/followup_manager.js?v=20261220_v1"></script>
-  <script src="assets/js/platform.js?v=20261220_v43"></script>
+  <script src="assets/js/ixl_directory.js?v=20261221_v1"></script>
+  <script src="assets/js/platform.js?v=20261221_v44"></script>
 
 </body>
 </html>

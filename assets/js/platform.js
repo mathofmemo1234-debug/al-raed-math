@@ -10,7 +10,7 @@
 
   const NAV_STORAGE_KEY = 'alraed_platform_nav_v1';
   const QUIZ_SESSION_KEY = 'alraed_platform_quiz_v1';
-  const VALID_VIEWS = new Set(['cockpit', 'question-bank', 'exam-builder', 'visual-tree', 'suites', 'vault', 'builder', 'subject-hub']);
+  const VALID_VIEWS = new Set(['ixl-home', 'ixl-grade', 'cockpit', 'question-bank', 'exam-builder', 'visual-tree', 'suites', 'vault', 'builder', 'subject-hub']);
   const VALID_TABS = new Set(['prep', 'summary', 'explain', 'worksheet', 'tools', 'quiz', 'downloads']);
 
   let pendingScrollRestore = null;
@@ -19,10 +19,11 @@
   // Global State
   const state = {
     activeSubject: 'math',
+    activeGradeId: null,
     currentLessonId: 'g6-t1-c1-l1',
     selectedPlaceholder: null, // { subjectId, gradeId, termId }
     builderPrefill: null, // { subjectId, gradeId, termId }
-    activeView: 'cockpit', // 'cockpit' | 'question-bank' | 'exam-builder' | 'visual-tree' | 'suites' | 'vault' | 'builder' | 'subject-hub'
+    activeView: 'ixl-home', // 'ixl-home' | 'ixl-grade' | 'cockpit' | 'question-bank' | 'exam-builder' | 'visual-tree' | 'suites' | 'vault' | 'builder' | 'subject-hub'
     activeLessonTab: 'prep', // 'prep' | 'summary' | 'explain' | 'worksheet' | 'tools' | 'quiz' | 'downloads'
     termFilter: 'all',
     searchQuery: '',
@@ -118,6 +119,15 @@
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem(QUIZ_SESSION_KEY, JSON.stringify(state.quizScores || {}));
+      }
+      if (window.IXLDirectory && typeof window.IXLDirectory.recordSkillScore === 'function') {
+        Object.keys(state.quizScores || {}).forEach(lid => {
+          const rec = state.quizScores[lid];
+          if (rec && rec.answeredCount > 0) {
+            const pct = Math.round((rec.correctCount / rec.answeredCount) * 100);
+            window.IXLDirectory.recordSkillScore(lid, pct);
+          }
+        });
       }
     } catch (e) {}
   }
@@ -674,10 +684,13 @@
         if (window.QuestionBank && typeof window.QuestionBank.setBook === 'function') window.QuestionBank.setBook('soc_g1m', { fromSubjectSwitch: true });
         if (window.ExamBuilder && typeof window.ExamBuilder.setBook === 'function') window.ExamBuilder.setBook('soc_g1m', { fromSubjectSwitch: true });
       }
-      if (state.activeView === 'subject-hub') {
+      if (state.activeView === 'ixl-grade') {
+        state.activeView = 'ixl-home';
+        state.activeGradeId = null;
+      } else if (state.activeView === 'subject-hub') {
         state.activeView = 'cockpit';
       }
-    } else if (state.activeView !== 'question-bank' && state.activeView !== 'exam-builder') {
+    } else if (state.activeView !== 'question-bank' && state.activeView !== 'exam-builder' && state.activeView !== 'ixl-home') {
       state.activeView = 'subject-hub';
     }
 
@@ -1525,11 +1538,19 @@
   function renderCurrentView() {
     if (!viewportArea) return;
 
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('ixl-fullwidth', state.activeView === 'ixl-home' || state.activeView === 'ixl-grade');
+    }
+
     if (window.ExamBuilder && typeof window.ExamBuilder.updateBadge === 'function') {
       window.ExamBuilder.updateBadge();
     }
 
-    if (state.activeView === 'cockpit') {
+    if (state.activeView === 'ixl-home' && window.IXLDirectory) {
+      window.IXLDirectory.renderHome(viewportArea, { subject: getActiveSubjectObj(), stages: getActiveStages() });
+    } else if (state.activeView === 'ixl-grade' && window.IXLDirectory) {
+      window.IXLDirectory.renderGradeIndex(viewportArea, { subject: getActiveSubjectObj(), stages: getActiveStages(), gradeId: state.activeGradeId });
+    } else if (state.activeView === 'cockpit') {
       renderLessonCockpit();
     } else if (state.activeView === 'subject-hub') {
       renderSubjectHubView();
@@ -2597,6 +2618,14 @@
     }, 40);
   }
 
+  function openGrade(gradeId) {
+    state.activeGradeId = gradeId || null;
+    if (window.IXLDirectory && typeof window.IXLDirectory.resetGradeFilters === 'function') {
+      window.IXLDirectory.resetGradeFilters();
+    }
+    switchView('ixl-grade');
+  }
+
   function switchView(viewName) {
     state.activeView = viewName;
     pendingScrollRestore = null;
@@ -3097,6 +3126,7 @@
     selectFirstLessonOfTerm,
     selectFirstLessonOfChapter,
     switchLessonTab,
+    openGrade,
     switchView,
     answerMCQ,
     answerTF,

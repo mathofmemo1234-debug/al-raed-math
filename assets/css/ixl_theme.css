@@ -1,0 +1,814 @@
+/* ==========================================================================
+   منصة الرائد التعليمية — واجهة وفهرسة على طراز IXL.com
+   Grade-First, Spacious, Zero-Clutter RTL Design
+   ========================================================================== */
+
+:root {
+  --ixl-green: #52b700;
+  --ixl-green-dark: #3f9100;
+  --ixl-green-soft: #eef9e4;
+  --ixl-blue: #00aeef;
+  --ixl-blue-dark: #008cc2;
+  --ixl-bg: #f4f8fb;
+  --ixl-card: #ffffff;
+  --ixl-border: #e2eaf2;
+  --ixl-text: #1e293b;
+  --ixl-muted: #64748b;
+  --ixl-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  --ixl-shadow-hover: 0 12px 28px rgba(15, 23, 42, 0.10);
+}
+
+body[data-theme="dark"] {
+  --ixl-bg: #0f172a;
+  --ixl-card: #1e293b;
+  --ixl-border: #334155;
+  --ixl-text: #f1f5f9;
+  --ixl-muted: #94a3b8;
+  --ixl-green-soft: rgba(82, 183, 0, 0.15);
+  --ixl-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  --ixl-shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* Full-width clean layout on IXL Home & Grade Index (Zero Sidebar Clutter) */
+body.ixl-fullwidth .app-sidebar,
+body.ixl-fullwidth #sidebar-open-pill {
+  display: none !important;
+}
+
+body.ixl-fullwidth .app-container {
+  display: block !important;
+  background: var(--ixl-bg);
+}
+
+body.ixl-fullwidth .app-viewport {
+  margin-right: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  background: var(--ixl-bg);
+}
+
+/* Top Navbar IXL Accent Refresh */
+.platform-navbar {
+  border-bottom: 3px solid var(--ixl-green) !important;
+}
+
+.nav-chip-btn.active[data-view="ixl-home"] {
+  background: var(--ixl-green) !important;
+  color: #fff !important;
+  border-color: var(--ixl-green) !important;
+}
+
+/* ================= Main IXL Wrapper ================= */
+.ixl-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  font-family: 'Cairo', 'Tajawal', sans-serif;
+  color: var(--ixl-text);
+}
+
+/* ================= Hero Banner ================= */
+.ixl-hero {
+  background: linear-gradient(135deg, #52b700 0%, #2f9e44 55%, #008cc2 100%);
+  border-radius: 20px;
+  padding: 34px 36px;
+  color: #ffffff;
+  margin-bottom: 28px;
+  box-shadow: 0 10px 30px rgba(82, 183, 0, 0.18);
+  position: relative;
+  overflow: hidden;
+}
+
+.ixl-hero::after {
+  content: '';
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.ixl-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.ixl-hero-title {
+  margin: 0 0 6px;
+  font-size: 1.85rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.ixl-hero-sub {
+  margin: 0;
+  font-size: 1rem;
+  opacity: 0.94;
+  font-weight: 500;
+}
+
+.ixl-hero-stats {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ixl-stat-pill {
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+/* Subject Tabs Bar (IXL Style) */
+.ixl-subject-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.14);
+  padding: 8px;
+  border-radius: 14px;
+}
+
+.ixl-subject-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ixl-subject-tab:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ixl-subject-tab.active {
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+}
+
+/* ================= Stage Filter & Quick Search Row ================= */
+.ixl-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.ixl-stage-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ixl-stage-pill {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ixl-border);
+  background: var(--ixl-card);
+  color: var(--ixl-text);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.ixl-stage-pill:hover {
+  border-color: var(--ixl-green);
+  color: var(--ixl-green-dark);
+}
+
+.ixl-stage-pill.active {
+  background: var(--ixl-green);
+  border-color: var(--ixl-green);
+  color: #ffffff;
+}
+
+.ixl-search-box {
+  position: relative;
+  min-width: 280px;
+  flex: 0 1 360px;
+}
+
+.ixl-search-box input {
+  width: 100%;
+  padding: 10px 40px 10px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ixl-border);
+  background: var(--ixl-card);
+  color: var(--ixl-text);
+  font-family: inherit;
+  font-size: 0.94rem;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ixl-search-box input:focus {
+  border-color: var(--ixl-blue);
+  box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.15);
+}
+
+.ixl-search-icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ixl-muted);
+  pointer-events: none;
+  font-size: 1rem;
+}
+
+/* ================= Grade Cards Grid (IXL Signature) ================= */
+.ixl-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 16px;
+}
+
+.ixl-section-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ixl-text);
+}
+
+.ixl-grade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 22px;
+  margin-bottom: 36px;
+}
+
+.ixl-grade-card {
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  border-top: 5px solid var(--grade-color, #52b700);
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: var(--ixl-shadow);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ixl-grade-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--ixl-shadow-hover);
+  border-color: var(--grade-color, #52b700);
+}
+
+.ixl-grade-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ixl-grade-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--grade-color, #52b700);
+  color: #ffffff;
+  font-size: 1.15rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.ixl-grade-title {
+  margin: 0 0 3px;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--ixl-text);
+}
+
+.ixl-grade-meta {
+  font-size: 0.85rem;
+  color: var(--ixl-muted);
+  font-weight: 600;
+}
+
+.ixl-grade-preview {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ixl-grade-preview li {
+  font-size: 0.9rem;
+  color: var(--ixl-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ixl-grade-preview li::before {
+  content: '•';
+  color: var(--grade-color, #52b700);
+  font-weight: 900;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.ixl-grade-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid var(--ixl-border);
+}
+
+.ixl-skill-count {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ixl-muted);
+}
+
+.ixl-enter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--grade-color, #52b700);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+}
+
+/* Secondary / Ready Grades (Compact, Zero Clutter) */
+.ixl-more-grades-details {
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  border-radius: 14px;
+  padding: 14px 20px;
+  margin-bottom: 32px;
+}
+
+.ixl-more-grades-details summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: var(--ixl-muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ixl-more-grades-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ixl-mini-grade-btn {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--ixl-border);
+  background: var(--ixl-bg);
+  color: var(--ixl-text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ixl-mini-grade-btn:hover {
+  border-color: var(--ixl-green);
+  color: var(--ixl-green-dark);
+}
+
+/* Solved PDFs Shelf */
+.ixl-pdf-shelf {
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: var(--ixl-shadow);
+}
+
+.ixl-pdf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ixl-pdf-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ixl-border);
+  background: var(--ixl-bg);
+  color: var(--ixl-text);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: all 0.16s ease;
+}
+
+.ixl-pdf-link:hover {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+  transform: translateY(-2px);
+}
+
+/* ================= Grade Skill Index Page (IXL Skill Plan) ================= */
+.ixl-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--ixl-muted);
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.ixl-breadcrumb button {
+  background: none;
+  border: none;
+  color: var(--ixl-blue-dark);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ixl-breadcrumb button:hover {
+  text-decoration: underline;
+}
+
+.ixl-grade-switcher {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.ixl-grade-pill {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ixl-border);
+  background: var(--ixl-card);
+  color: var(--ixl-text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ixl-grade-pill:hover {
+  border-color: var(--grade-color, #52b700);
+}
+
+.ixl-grade-pill.active {
+  background: var(--grade-color, #52b700);
+  border-color: var(--grade-color, #52b700);
+  color: #ffffff;
+}
+
+.ixl-grade-banner {
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  border-right: 6px solid var(--grade-color, #52b700);
+  border-radius: 16px;
+  padding: 22px 26px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  box-shadow: var(--ixl-shadow);
+}
+
+.ixl-grade-banner h1 {
+  margin: 0 0 4px;
+  font-size: 1.55rem;
+  font-weight: 900;
+}
+
+.ixl-grade-banner p {
+  margin: 0;
+  color: var(--ixl-muted);
+  font-size: 0.94rem;
+}
+
+/* IXL Multi-Column Skill Chapters Grid */
+.ixl-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+
+.ixl-chapter-card {
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--ixl-shadow);
+}
+
+.ixl-chapter-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid var(--ixl-bg);
+}
+
+.ixl-chapter-letter {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--grade-color, #52b700);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ixl-chapter-title {
+  margin: 0 0 2px;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--ixl-text);
+  line-height: 1.35;
+}
+
+.ixl-chapter-sub {
+  font-size: 0.8rem;
+  color: var(--ixl-muted);
+  font-weight: 600;
+}
+
+.ixl-skill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ixl-skill-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+  text-align: right;
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  color: var(--ixl-text);
+}
+
+.ixl-skill-item:hover {
+  background: var(--ixl-green-soft);
+  color: var(--ixl-green-dark);
+}
+
+.ixl-skill-code {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--grade-color, #52b700);
+  min-width: 34px;
+  flex-shrink: 0;
+}
+
+.ixl-skill-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.4;
+  flex: 1;
+}
+
+.ixl-skill-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.ixl-core-star {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef9e4;
+  color: #3f9100;
+  border: 1px solid #c6eb9f;
+  flex-shrink: 0;
+}
+
+/* IXL SmartScore / Mastery Level Badges */
+.ixl-mastery-pill {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.ixl-mastery-pill.lvl-0 {
+  background: var(--ixl-bg);
+  color: var(--ixl-muted);
+  border-color: var(--ixl-border);
+}
+
+.ixl-mastery-pill.lvl-1 {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+.ixl-mastery-pill.lvl-2 {
+  background: #eef9e4;
+  color: #3f9100;
+  border-color: #bbf7d0;
+}
+
+.ixl-mastery-pill.lvl-3 {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.ixl-mastery-pill.lvl-4 {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+}
+
+/* Grade Mastery Progress Bar */
+.ixl-progress-wrap {
+  margin-top: 10px;
+}
+
+.ixl-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ixl-muted);
+  margin-bottom: 5px;
+}
+
+.ixl-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ixl-bg);
+  overflow: hidden;
+  border: 1px solid var(--ixl-border);
+}
+
+.ixl-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ixl-green), var(--ixl-blue));
+  transition: width 0.3s ease;
+}
+
+/* IXL Mastery Legend Bar */
+.ixl-mastery-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  border-radius: 14px;
+  padding: 14px 20px;
+  margin-bottom: 22px;
+  box-shadow: var(--ixl-shadow);
+}
+
+.ixl-legend-items {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ixl-core-skills-strip {
+  background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%);
+  border: 1.5px solid #bbf7d0;
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+}
+
+body[data-theme="dark"] .ixl-core-skills-strip {
+  background: rgba(82, 183, 0, 0.08);
+  border-color: rgba(82, 183, 0, 0.3);
+}
+
+.ixl-core-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ixl-core-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--ixl-card);
+  border: 1px solid var(--ixl-border);
+  color: var(--ixl-text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.ixl-core-chip:hover {
+  border-color: var(--ixl-green);
+  transform: translateY(-2px);
+  box-shadow: var(--ixl-shadow);
+}
+
+@media (max-width: 768px) {
+  .ixl-page {
+    padding: 18px 14px 48px;
+  }
+  .ixl-hero {
+    padding: 24px 20px;
+  }
+  .ixl-hero-title {
+    font-size: 1.45rem;
+  }
+  .ixl-grade-grid,
+  .ixl-skills-grid {
+    grid-template-columns: 1fr;
+  }
+}

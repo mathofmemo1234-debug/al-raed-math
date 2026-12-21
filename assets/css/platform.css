@@ -559,43 +559,73 @@ body {
 /* Breakpoint 1: Standard Laptops & Desktops (1200px - 1440px) */
 @media (max-width: 1440px) {
   .platform-navbar {
-    padding: 4px 12px;
+    padding: 4px 10px;
+    gap: 6px;
+  }
+  .nav-brand {
     gap: 8px;
+  }
+  .nav-brand .nav-logo {
+    width: 32px;
+    height: 32px;
+  }
+  .nav-brand .nav-title-text {
+    font-size: 0.92rem;
   }
   .nav-brand .nav-badge-pill,
   .nav-teacher-tag {
     display: none;
   }
   .nav-brand-group {
-    gap: 8px;
+    gap: 6px;
   }
   .nav-subject-trigger {
-    padding: 5px 10px;
-    font-size: 0.8rem;
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    gap: 4px;
   }
   .nav-center-search {
-    flex: 1 1 100px;
-    min-width: 90px;
-    max-width: 190px;
-    margin: 0 4px;
+    flex: 1 1 80px;
+    min-width: 75px;
+    max-width: 165px;
+    margin: 0 2px;
   }
   .nav-center-search .nav-search-kbd {
     display: none;
   }
   .nav-search-input {
     padding-left: 12px;
+    padding-right: 30px;
+    font-size: 0.76rem;
   }
   .nav-chip-btn:not(.icon-only-desktop) {
-    padding: 0 8px;
-    font-size: 0.74rem;
+    padding: 0 7px;
+    font-size: 0.72rem;
     gap: 4px;
-    height: 33px;
+    height: 32px;
   }
   .nav-actions {
     gap: 4px;
   }
+  .nav-auth-chip {
+    padding: 3px 6px;
+    gap: 5px;
+  }
   .nav-auth-chip .auth-chip-role {
     display: none;
+  }
+  .auth-chip-btn {
+    padding: 3px 6px;
+    font-size: 0.71rem;
+  }
+}
+
+@media (max-width: 1360px) {
+  .nav-auth-chip .auth-chip-text {
+    display: none;
+  }
+  .auth-chip-avatar {
+    font-size: 1rem;
   }
 }
 
@@ -5166,6 +5196,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.2s;
 }

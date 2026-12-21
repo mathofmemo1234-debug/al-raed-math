@@ -160,6 +160,11 @@
         height: 100%;
         border: none;
         display: block;
+        visibility: visible;
+      }
+      .wb-iframe.wb-behind {
+        visibility: hidden;
+        pointer-events: none;
       }
       .wb-state-box {
         position: absolute;
@@ -557,9 +562,23 @@
     markReady();
   }
 
+  function hasMountedTldraw() {
+    try {
+      const doc = iframeEl && iframeEl.contentDocument;
+      if (!doc) return Boolean(isReady);
+      const ui = doc.querySelector('.tlui-layout');
+      const canvas = doc.querySelector('.tl-canvas');
+      if (!ui || !canvas) return false;
+      const rect = canvas.getBoundingClientRect();
+      return rect.width > 80 && rect.height > 80;
+    } catch (_) {
+      return Boolean(isReady);
+    }
+  }
+
   function loadFrame(forceReload) {
     if (!iframeEl) return;
-    if (!forceReload && iframeEl.getAttribute('src') && isReady) return;
+    if (!forceReload && iframeEl.getAttribute('src') && isReady && hasMountedTldraw()) return;
     clearTimers();
     showLoader();
     loadTimer = setTimeout(function () {
@@ -567,14 +586,14 @@
         fallbackToLocal('تأخر تحميل tldraw — تم تفعيل السبورة الفورية تلقائياً');
       }
     }, 9000);
-    iframeEl.setAttribute('src', getWhiteboardUrl(Boolean(forceReload)));
+    iframeEl.setAttribute('src', getWhiteboardUrl(Boolean(forceReload) || Boolean(iframeEl.getAttribute('src'))));
   }
 
   function switchMode(mode) {
     activeMode = mode;
     const isLocal = mode === 'local';
     if (localWrapEl) localWrapEl.classList.toggle('active', isLocal);
-    if (iframeEl) iframeEl.style.display = isLocal ? 'none' : 'block';
+    if (iframeEl) iframeEl.classList.toggle('wb-behind', isLocal);
     if (reloadBtnEl) reloadBtnEl.style.display = isLocal ? 'none' : 'inline-flex';
     if (badgeEl) badgeEl.textContent = isLocal ? 'السبورة الفورية' : 'tldraw';
     const labelEl = overlayEl && overlayEl.querySelector('#wb-btn-mode-label');
@@ -587,7 +606,9 @@
       resizeLocalCanvases();
     } else {
       hideToast();
-      loadFrame(false);
+      requestAnimationFrame(function () {
+        loadFrame(false);
+      });
     }
   }
 
@@ -934,7 +955,9 @@
       initLocalBoard();
       resizeLocalCanvases();
     } else {
-      loadFrame(false);
+      requestAnimationFrame(function () {
+        loadFrame(false);
+      });
     }
   }
 

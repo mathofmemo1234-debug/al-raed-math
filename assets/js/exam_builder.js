@@ -32,7 +32,7 @@
   const CUSTOM_FULL_HEADER_STORAGE_KEY = 'raed_exam_custom_full_header_v1';
   const PROFILE_KEYS = [
     'ministry', 'district', 'schoolCompany', 'school', 'teacher', 'principal', 'examDate',
-    'includeLogo', 'includeMoeLogo', 'includeRibbons', 'includeStudentBox', 'includeBorder', 'includeTeacher', 'includePrincipal'
+    'includeHeader', 'includeLogo', 'includeMoeLogo', 'includeRibbons', 'includeStudentBox', 'includeBorder', 'includeTeacher', 'includePrincipal'
   ];
 
   const MATH_FONT_PRESETS = [
@@ -399,6 +399,7 @@
       instructions: isSec
         ? 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام الإنجليزية المعتمدة في المرحلة الثانوية (0-9)، وتأكد من مراجعة إجاباتك قبل التسليم.'
         : 'أجب عن جميع الأسئلة التالية مستعملاً الأرقام العربية المشرقية، وتأكد من مراجعة إجاباتك قبل التسليم.',
+      includeHeader: true,
       includeLogo: true,
       includeMoeLogo: true,
       includeRibbons: true,
@@ -1327,7 +1328,7 @@
   function updateHeaderField(key, val) {
     const utils = getUtils();
     const isSec = isSecondaryBook();
-    const boolKeys = ['includeLogo', 'includeMoeLogo', 'includeRibbons', 'includeStudentBox', 'includeBorder', 'includeTeacher', 'includePrincipal'];
+    const boolKeys = ['includeHeader', 'includeLogo', 'includeMoeLogo', 'includeRibbons', 'includeStudentBox', 'includeBorder', 'includeTeacher', 'includePrincipal'];
     if (boolKeys.indexOf(key) !== -1) {
       state.header[key] = !!val;
     } else if (key === 'customLogoDataUrl' || key === 'customFullHeaderDataUrl') {
@@ -1337,7 +1338,11 @@
     }
     saveProfile(state.header);
     saveDraft();
-    if (state.showPreview) renderPreviewOnly();
+    if (key === 'includeHeader') {
+      render();
+    } else if (state.showPreview) {
+      renderPreviewOnly();
+    }
   }
 
   function uploadSchoolLogo(input) {
@@ -3012,11 +3017,16 @@
 
         <!-- تحرير الترويسة الرسمية وخيارات الورقة -->
         <div class="eb-card">
-          <div class="eb-card-header">
+          <div class="eb-card-header" style="flex-wrap:wrap; gap:10px;">
             <h3>🏛️ إعدادات الترويسة الرسمية وبيانات ورقة الاختبار</h3>
+            <label class="qb-checkbox-toggle" style="margin:0; padding:6px 12px; border-radius:8px; border:1px solid ${state.header.includeHeader === false ? '#ef4444' : '#cbd5e1'}; background:${state.header.includeHeader === false ? '#fef2f2' : '#f8fafc'}; font-weight:700; color:${state.header.includeHeader === false ? '#b91c1c' : '#0f172a'};">
+              <input type="checkbox" ${state.header.includeHeader === false ? 'checked' : ''} onchange="window.ExamBuilder.updateHeaderField('includeHeader', !this.checked)">
+              <span>🚫 عدم وجود ترويسة (إخفاء الترويسة أعلى الاختبار)</span>
+            </label>
             <span class="eb-hint">${isSec ? 'جميع الأرقام تحوّل تلقائياً إلى الأرقام الإنجليزية المعتمدة (0-9)' : 'جميع الأرقام تحوّل تلقائياً إلى الأرقام العربية المشرقية (٠-٩)'}</span>
           </div>
-          <div class="eb-header-form">
+          ${state.header.includeHeader === false ? '<div style="margin:0 0 12px; padding:10px 14px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; font-size:0.9rem; font-weight:600;">✓ تم تفعيل وضع «بدون ترويسة»: لن تظهر الترويسة الرسمية أو الكليشة المخصصة في المعاينة أو الطباعة أو ملف Word.</div>' : ''}
+          <div class="eb-header-form" style="${state.header.includeHeader === false ? 'display:none;' : ''}">
             <div class="eb-field">
               <label>الدولة / الوزارة:</label>
               <input type="text" value="${utils.escapeHtml(dNum(state.header.ministry))}" onchange="window.ExamBuilder.updateHeaderField('ministry', this.value)">
@@ -3086,7 +3096,7 @@
             </div>
           </div>
 
-          <div class="eb-logo-picker">
+          <div class="eb-logo-picker" style="${state.header.includeHeader === false ? 'display:none;' : ''}">
             <img class="eb-logo-preview" src="${utils.escapeHtml(state.header.customLogoDataUrl || 'assets/img/my_logo.png')}" alt="شعار المدرسة المعتمد">
             <div class="eb-logo-picker-info">
               <strong>شعار المدرسة أو الترويسة الكاملة في ملف الوورد:</strong>

@@ -244,6 +244,7 @@
     const totalMarks = computeTotalMarks(questions, options);
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
     const sections = groupQuestions(questions, options.groupByType !== false, options);
+    const includeHeader = header.includeHeader !== false;
     const includeLogo = header.includeLogo !== false;
     const includeMoeLogo = header.includeMoeLogo !== false;
     const includeRibbons = header.includeRibbons !== false;
@@ -480,9 +481,11 @@
     }).join('');
 
     const examDateStr = (header.examDate || '').trim();
-    const headerBlockHtml = customFullHeaderSrc
-      ? '<div class="a4-doc-custom-hdr" style="text-align:center; border-bottom:3px solid #3F9E35; padding-bottom:6px; margin-bottom:6px;"><img src="' + utils.escapeHtml(customFullHeaderSrc) + '" alt="الترويسة المخصصة" style="max-width:100%; max-height:115px; width:auto; display:block; margin:0 auto;"></div>'
-      : `
+    const headerBlockHtml = !includeHeader
+      ? ''
+      : (customFullHeaderSrc
+        ? '<div class="a4-doc-custom-hdr" style="text-align:center; border-bottom:3px solid #3F9E35; padding-bottom:6px; margin-bottom:6px;"><img src="' + utils.escapeHtml(customFullHeaderSrc) + '" alt="الترويسة المخصصة" style="max-width:100%; max-height:115px; width:auto; display:block; margin:0 auto;"></div>'
+        : `
       <table class="a4-doc-hdr-tbl" dir="rtl">
         <tr>
           <td class="a4-doc-hdr-right">${rightLinesHtml}</td>
@@ -494,7 +497,7 @@
           </td>
           <td class="a4-doc-hdr-left">${logoHtml}</td>
         </tr>
-      </table>`;
+      </table>`);
 
     const studentBoxHtml = includeStudentBox ? `
       <table class="a4-doc-stu-tbl" dir="rtl">
@@ -1468,6 +1471,7 @@
     const totalMarks = computeTotalMarks(questions, options);
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
     const sections = groupQuestions(questions, options.groupByType !== false, options);
+    const includeHeader = header.includeHeader !== false;
     const includeLogo = header.includeLogo !== false;
     const includeMoeLogo = header.includeMoeLogo !== false;
     const includeRibbons = header.includeRibbons !== false;
@@ -1580,7 +1584,9 @@
       customFullHdrAsset = decodeDataUrlToBytes(header.customFullHeaderDataUrl);
     }
 
-    if (customFullHdrAsset) {
+    if (!includeHeader) {
+      // خيار عدم وجود ترويسة
+    } else if (customFullHdrAsset) {
       const chPara = assetParaXml('__custom_full_hdr__', customFullHdrAsset, bannerWidthCm, 3.2);
       if (chPara) bodyParts.push(chPara);
       bodyParts.push(wPara('', { before: 15, after: 20 }));
@@ -2166,19 +2172,20 @@
     }));
 
     const existingAssets = Object.assign({}, examData._offlineAssets || {});
+    const includeHeader = header.includeHeader !== false;
     const logoSrc = (header.customLogoDataUrl || '').trim() || 'assets/img/my_logo.png';
     const fullHdrSrc = (header.customFullHeaderDataUrl || '').trim();
     const assetFetches = await Promise.all([
       header.includeRibbons === false
         ? Promise.resolve(null)
         : (existingAssets.topRibbon ? Promise.resolve(existingAssets.topRibbon) : fetchImageAsset('assets/img/exam_top_ribbon.png')),
-      (header.includeMoeLogo === false || fullHdrSrc)
+      (!includeHeader || header.includeMoeLogo === false || fullHdrSrc)
         ? Promise.resolve(null)
         : (existingAssets.moeLogo ? Promise.resolve(existingAssets.moeLogo) : fetchImageAsset('assets/img/moe_logo.png')),
       header.includeRibbons === false
         ? Promise.resolve(null)
         : (existingAssets.bottomRibbon ? Promise.resolve(existingAssets.bottomRibbon) : fetchImageAsset('assets/img/exam_bottom_ribbon.png')),
-      (header.includeLogo === false || fullHdrSrc)
+      (!includeHeader || header.includeLogo === false || fullHdrSrc)
         ? Promise.resolve(null)
         : (existingAssets.schoolLogo ? Promise.resolve(existingAssets.schoolLogo) : fetchImageAsset(logoSrc))
     ]);

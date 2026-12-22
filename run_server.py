@@ -483,6 +483,7 @@ def build_docx_bytes(payload):
     questions = payload.get("questions") or []
     options = payload.get("options") or {}
 
+    include_header = bool(header.get("includeHeader", True))
     include_logo = bool(header.get("includeLogo", True))
     include_answer_key = bool(options.get("includeAnswerKey", True))
     group_by_type = bool(options.get("groupByType", True))
@@ -907,6 +908,7 @@ def build_docx_bytes(payload):
     GREEN = RGBColor(0x04, 0x78, 0x57)
 
     # ---- 1. Top Decorative Ribbon + Official 3-Col or Custom Full Header + Green Line ----
+    include_header = bool(header.get("includeHeader", True))
     include_ribbons = bool(header.get("includeRibbons", True))
     include_moe_logo = bool(header.get("includeMoeLogo", True))
     include_student_box = bool(header.get("includeStudentBox", True))
@@ -919,8 +921,10 @@ def build_docx_bytes(payload):
         set_p_rtl(p_rib_top, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.0)
         add_picture_fit(p_rib_top, top_rib_bytes, max_width_cm=18.5, max_height_cm=1.1, is_paragraph=True)
 
-    full_hdr_bytes, _ = resolve_image_bytes(custom_full_hdr) if custom_full_hdr else (None, None)
-    if full_hdr_bytes:
+    full_hdr_bytes, _ = resolve_image_bytes(custom_full_hdr) if (include_header and custom_full_hdr) else (None, None)
+    if not include_header:
+        pass
+    elif full_hdr_bytes:
         p_ch = doc.add_paragraph()
         set_p_rtl(p_ch, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=4, line_spacing=1.0)
         add_picture_fit(p_ch, full_hdr_bytes, max_width_cm=18.5, max_height_cm=3.2, is_paragraph=True)
@@ -1446,6 +1450,7 @@ def build_exam_html(payload):
     questions = payload.get("questions") or []
     options = payload.get("options") or {}
 
+    include_header = bool(header.get("includeHeader", True))
     include_logo = bool(header.get("includeLogo", True))
     include_answer_key = bool(options.get("includeAnswerKey", True))
     group_by_type = bool(options.get("groupByType", True))
@@ -1886,7 +1891,7 @@ def build_exam_html(payload):
       <tr>
         <td>
           {top_rib_html}
-          <table class="hdr-tbl" dir="rtl">
+          {"" if not include_header else f'''<table class="hdr-tbl" dir="rtl">
             <tr>
               <td class="hdr-right">{right_lines_html}</td>
               <td class="hdr-mid">
@@ -1897,7 +1902,7 @@ def build_exam_html(payload):
               </td>
               <td class="hdr-left">{school_logo_html}</td>
             </tr>
-          </table>
+          </table>'''}
 
           <table class="stu-tbl" dir="rtl">
             <tr>

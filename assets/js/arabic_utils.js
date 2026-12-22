@@ -2218,7 +2218,7 @@
       const qNum = opts.numbered ? (isSec ? String(startNum + i) : toEasternDigits(startNum + i)) : (isSec ? '1' : '١');
       const qText = formatMathForWordHtml(q.q || q.statement || '', opts);
       const figHtml = buildWordFigHtml(q, imageMap, isSec);
-      const lineCount = Math.max(2, Math.min(6, toWesternNumber(q.lines, 3)));
+      const lineCount = Math.max(2, Math.min(10, toWesternNumber(q.lines, 3)));
       let linesHtml = '';
       for (let l = 0; l < lineCount; l++) {
         linesHtml += (l === 0 ? 'الحل / ' : '') + '..............................................................................................' + (l < lineCount - 1 ? '<br/>' : '');
@@ -2256,16 +2256,28 @@
     const isSec = !!opts.isSecondary;
 
     const calcMarks = function (arr) {
-      if (opts.essayChooseOne) {
-        let s = 0, maxE = 0, eCnt = 0;
-        arr.forEach(function (q) {
-          const m = toWesternNumber(q.marks !== undefined ? q.marks : 1, 1);
-          const qt = q.type || (q.options ? 'mcq' : (typeof q.is_true === 'boolean' ? 'tf' : 'essay'));
-          if (qt === 'essay') { eCnt++; if (m > maxE) maxE = m; } else { s += m; }
-        });
-        return s + (eCnt > 0 ? maxE : 0);
+      let reqE = null;
+      if (opts.essayRequiredCount !== undefined && opts.essayRequiredCount !== null && String(opts.essayRequiredCount) !== 'all') {
+        const parsedReq = parseInt(String(opts.essayRequiredCount), 10);
+        if (!isNaN(parsedReq) && parsedReq >= 1) reqE = parsedReq;
+      } else if (opts.essayChooseOne) {
+        reqE = 1;
       }
-      return arr.reduce(function (s, q) { return s + toWesternNumber(q.marks !== undefined ? q.marks : 1, 1); }, 0);
+      let s = 0;
+      const eMarks = [];
+      arr.forEach(function (q) {
+        const m = toWesternNumber(q.marks !== undefined ? q.marks : 1, 1);
+        const qt = q.type || (q.options ? 'mcq' : (typeof q.is_true === 'boolean' ? 'tf' : 'essay'));
+        if (qt === 'essay') eMarks.push(m);
+        else s += m;
+      });
+      if (reqE !== null && reqE >= 1 && eMarks.length > reqE) {
+        eMarks.sort(function (a, b) { return b - a; });
+        for (let k = 0; k < reqE; k++) s += eMarks[k];
+      } else {
+        for (let k = 0; k < eMarks.length; k++) s += eMarks[k];
+      }
+      return Math.round(s * 100) / 100;
     };
     let totalMarks = typeof opts.totalMarks === 'number' ? opts.totalMarks : calcMarks(list);
 
@@ -2422,7 +2434,7 @@
           lines.push(RLM + 'الإجابة النموذجية: ' + ansList);
         }
       } else {
-        const lineCount = Math.max(2, Math.min(6, toWesternNumber(q.lines, 3)));
+        const lineCount = Math.max(2, Math.min(10, toWesternNumber(q.lines, 3)));
         for (let l = 0; l < lineCount; l++) {
           lines.push(RLM + '...........................................................................');
         }

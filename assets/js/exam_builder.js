@@ -484,13 +484,15 @@
       includeAnswerKey: true,
       groupByType: true,
       essaySectionTitle: '',
-      essayChooseOne: false
+      essayChooseOne: false,
+      essayRequiredCount: 'all'
     }, loadFontPrefs()),
     autoGen: {
       chapters: getPreset(initialBookId).periodChapters.slice(),
       mcqCount: 10,
       tfCount: 5,
       essayCount: 3,
+      essayMarksPerQ: 2,
       matchingCount: 0,
       matchingRows: 4
     },
@@ -509,6 +511,11 @@
       matching: 0,
       essay: 0,
       manualPicked: {},
+      archiveFirst: true
+    },
+    revisionBuilder: {
+      open: false,
+      totalCount: 10,
       archiveFirst: true
     },
     customType: 'mcq',
@@ -810,7 +817,7 @@
             Object.assign({}, makeDefaultHeader(bid, state.examType), matchBuiltin.header || {}, loadSavedProfile()),
             bid, state.examType
           );
-          state.options = Object.assign({ includeAnswerKey: true, groupByType: true, essaySectionTitle: '', essayChooseOne: false }, loadFontPrefs(), matchBuiltin.options || {});
+          state.options = Object.assign({ includeAnswerKey: true, groupByType: true, essaySectionTitle: '', essayChooseOne: false, essayRequiredCount: 'all' }, loadFontPrefs(), matchBuiltin.options || {});
           if (matchBuiltin.autoGen) state.autoGen = Object.assign({}, state.autoGen, matchBuiltin.autoGen);
           state.questions = JSON.parse(JSON.stringify(matchBuiltin.questions));
         }
@@ -829,7 +836,7 @@
         }
         if (parsed.options) {
           // إعدادات الخط المحفوظة عالمياً لها الأولوية على ما كان مخزناً في المسودة القديمة
-          state.options = Object.assign({ includeAnswerKey: true, groupByType: true, essaySectionTitle: '', essayChooseOne: false }, parsed.options, loadFontPrefs());
+          state.options = Object.assign({ includeAnswerKey: true, groupByType: true, essaySectionTitle: '', essayChooseOne: false, essayRequiredCount: 'all' }, parsed.options, loadFontPrefs());
         }
         if (parsed.autoGen) state.autoGen = Object.assign({}, state.autoGen, parsed.autoGen);
         if (Array.isArray(parsed.questions)) {
@@ -982,7 +989,8 @@
       normalizeMatchingQuestion(copy);
     }
     if (copy.marks === undefined) {
-      copy.marks = copy.type === 'matching' ? copy.rightItems.length : (copy.type === 'essay' ? 2 : 1);
+      const defEssayM = Number(state.autoGen && state.autoGen.essayMarksPerQ) || 2;
+      copy.marks = copy.type === 'matching' ? copy.rightItems.length : (copy.type === 'essay' ? defEssayM : 1);
     }
     if (!copy.q && copy.statement) copy.q = copy.statement;
     if (copy.image === undefined || !copy.image) copy.image = copy.fig || '';
@@ -1129,6 +1137,13 @@
     if (key === 'matchingRows') {
       const rows = Math.max(2, Math.min(15, Math.round(utils.toWesternNumber(val, 4))));
       state.autoGen.matchingRows = rows;
+      saveDraft();
+      render();
+      return;
+    }
+    if (key === 'essayMarksPerQ') {
+      const em = Math.max(0.5, Math.min(20, Math.round(utils.toWesternNumber(val, 2) * 2) / 2));
+      state.autoGen.essayMarksPerQ = em;
       saveDraft();
       render();
       return;
@@ -1351,6 +1366,8 @@
     const usedMcqUids = new Set(mcqs.map(function (q) { return q.uid; }));
     const matchings = buildAutoMatchingQuestions(mcqPool, targetMatching, targetMatchingRows, chapters, usedMcqUids);
     const essays = pickBalancedQuestions(essayPool, targetEssay, chapters);
+    const essayM = Math.max(0.5, Math.min(20, utils.toWesternNumber(state.autoGen.essayMarksPerQ, 2)));
+    essays.forEach(function (eq) { eq.marks = essayM; });
 
     state.questions = mcqs.concat(tfs, matchings, essays);
     state.editingIndex = -1;
@@ -1481,6 +1498,26 @@
     if (fileEl) fileEl.value = '';
   }
 
+  function applyEssayMarksToExisting() {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    const m = Math.max(0.5, Math.min(20, Math.round(utils.toWesternNumber(state.autoGen.essayMarksPerQ, 2) * 2) / 2));
+    state.autoGen.essayMarksPerQ = m;
+    let cnt = 0;
+    state.questions.forEach(function (q) {
+      if (q && q.type !== 'mcq' && q.type !== 'tf' && q.type !== 'matching') {
+        q.marks = m;
+        cnt++;
+      }
+    });
+    saveDraft();
+    render();
+    if (utils) {
+      const d = function (v) { return isSec ? utils.toWesternDigits(String(v)) : utils.toEasternDigits(String(v)); };
+      utils.showToast('✓ تم ضبط درجة (' + d(m) + ') على ' + d(cnt) + ' سؤال مقالي وتحديث المجموع الكلي!', 'success', isSec);
+    }
+  }
+
   function updateOptionField(key, val) {
     if (key === 'essaySectionTitle') {
       const utils = getUtils();
@@ -1491,7 +1528,24 @@
       render();
       return;
     }
+    if (key === 'essayRequiredCount') {
+      const s = String(val || 'all').trim();
+      if (s === 'all') {
+        state.options.essayRequiredCount = 'all';
+        state.options.essayChooseOne = false;
+      } else {
+        const n = Math.max(1, Math.min(10, parseInt(s, 10) || 1));
+        state.options.essayRequiredCount = String(n);
+        state.options.essayChooseOne = (n === 1);
+      }
+      saveDraft();
+      render();
+      return;
+    }
     state.options[key] = !!val;
+    if (key === 'essayChooseOne') {
+      state.options.essayRequiredCount = state.options.essayChooseOne ? '1' : 'all';
+    }
     saveDraft();
     if (key === 'essayChooseOne') {
       render();
@@ -1897,7 +1951,7 @@
     const choiceLetters = (isSec && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : utils.CHOICE_LETTERS;
     const t = state.customType;
     const text = utils.formatMathExponents(normDigits(document.getElementById('eb-cust-q').value.trim()), isSec);
-    const defaultMark = t === 'matching' ? state.customMatchingRows : (t === 'essay' ? 2 : 1);
+    const defaultMark = t === 'matching' ? state.customMatchingRows : (t === 'essay' ? (Number(state.autoGen.essayMarksPerQ) || 2) : 1);
     const marks = Math.max(0.5, Math.min(20, utils.toWesternNumber(document.getElementById('eb-cust-marks').value, defaultMark)));
     const capEl = document.getElementById('eb-cust-img-cap');
     const customCap = capEl ? normDigits(capEl.value.trim()) : '';
@@ -2878,6 +2932,245 @@
       '</div>';
   }
 
+  function openRevisionBuilder() {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    if (!state.questions.length) {
+      if (utils) utils.showToast('يرجى إضافة أو توليد أسئلة للاختبار أولاً قبل تكوين المراجعة.', 'warning', isSec);
+      return;
+    }
+    state.revisionBuilder.totalCount = Math.max(2, state.questions.length);
+    state.revisionBuilder.open = true;
+    state.subsetBuilder.open = false;
+    state.showArchive = false;
+    render();
+  }
+
+  function closeRevisionBuilder() {
+    state.revisionBuilder.open = false;
+    render();
+  }
+
+  function setRevisionCount(val) {
+    const utils = getUtils();
+    const approved = isUserApproved();
+    const n = Math.max(2, Math.min(approved ? 100 : 25, Math.round(utils.toWesternNumber(val, state.questions.length || 10))));
+    state.revisionBuilder.totalCount = n;
+    render();
+  }
+
+  function toggleRevisionArchiveFirst(checked) {
+    state.revisionBuilder.archiveFirst = !!checked;
+  }
+
+  function collectCurriculumPoolForRevision(examQuestions) {
+    const utils = getUtils();
+    const bookData = getBookData();
+    const chapters = bookData.chapters || [];
+    const examChapIds = new Set(
+      (examQuestions || []).map(function (q) { return q && q.chapterId; }).filter(Boolean)
+    );
+    const chosenChapIds = (state.autoGen.chapters && state.autoGen.chapters.length)
+      ? new Set(state.autoGen.chapters)
+      : examChapIds;
+    const sameChapPool = [];
+    const otherChapPool = [];
+
+    const existingUids = new Set((examQuestions || []).map(function (q) { return q && q.uid; }).filter(Boolean));
+    const normStem = function (q) {
+      const t = (q && (q.q || q.statement)) || '';
+      return utils && utils.normalizeSearchText ? utils.normalizeSearchText(t) : String(t).trim().toLowerCase();
+    };
+    const existingStems = new Set((examQuestions || []).map(normStem).filter(Boolean));
+
+    chapters.forEach(function (ch) {
+      const inTargetChap = chosenChapIds.size === 0 || chosenChapIds.has(ch.id) || examChapIds.has(ch.id);
+      (ch.lessons || []).forEach(function (les) {
+        const qb = les.question_bank || {};
+        ['mcq', 'tf', 'essay'].forEach(function (qt) {
+          (qb[qt] || []).forEach(function (rawQ, qIdx) {
+            const uid = les.id + '-' + qt + '-' + qIdx;
+            if (existingUids.has(uid)) return;
+            const stem = normStem(rawQ);
+            if (stem && existingStems.has(stem)) return;
+            const qObj = cloneQuestionForExam(Object.assign({}, rawQ, {
+              uid: uid,
+              gradeId: state.bookId,
+              type: qt,
+              typeLabel: qt === 'mcq' ? 'اختيار من متعدد' : (qt === 'tf' ? 'صواب وخطأ' : 'مسألة مقالية'),
+              chapterId: ch.id,
+              chapterNumber: ch.number,
+              chapterTitle: ch.title,
+              lessonId: les.id,
+              lessonNumber: les.number,
+              lessonTitle: les.title
+            }));
+            if (inTargetChap) sameChapPool.push(qObj);
+            else otherChapPool.push(qObj);
+          });
+        });
+      });
+    });
+    return { sameChapPool: sameChapPool, otherChapPool: otherChapPool };
+  }
+
+  function applyRevisionBuilder() {
+    const utils = getUtils();
+    const isSec = isSecondaryBook();
+    if (!state.questions.length) return;
+    const dNum = function (v) { return isSec ? utils.toWesternDigits(String(v)) : utils.toEasternDigits(String(v)); };
+    const totalM = Math.max(2, Math.min(100, Math.round(utils.toWesternNumber(state.revisionBuilder.totalCount, state.questions.length))));
+    const want60 = Math.round(totalM * 0.60);
+    const want40 = Math.max(0, totalM - want60);
+
+    const pools = collectCurriculumPoolForRevision(state.questions);
+    const freshPool = shuffleArrayCopy(pools.sameChapPool).concat(shuffleArrayCopy(pools.otherChapPool));
+    const chosen60 = [];
+    for (let i = 0; i < want60 && i < freshPool.length; i++) {
+      const f = freshPool[i];
+      f.uid = 'rev60-' + Date.now() + '-' + i;
+      chosen60.push(f);
+    }
+
+    // إن لم يكفِ المخزون الكلي، نولّد تنويعات من بقية الأسئلة لسد الـ 60%
+    let fallbackCursor = 0;
+    while (chosen60.length < want60 && state.questions.length) {
+      const base = cloneQuestionForExam(state.questions[fallbackCursor % state.questions.length]);
+      fallbackCursor++;
+      const res = regenerateQuestionNumbersAndOptions(base, isSec);
+      const qVar = res.q || base;
+      qVar.uid = 'rev60v-' + Date.now() + '-' + chosen60.length;
+      chosen60.push(qVar);
+    }
+
+    // الـ 40%: نفس أسئلة الاختبار مع تغيير أماكن الخيارات أو تغيير الأرقام
+    const transformRank = function (q) {
+      const probe = regenerateQuestionNumbersAndOptions(cloneQuestionForExam(q), isSec);
+      if (probe.mode === 'numbers') return 0;
+      if (q.type === 'mcq' || q.type === 'matching' || probe.mode === 'shuffled') return 1;
+      return 2;
+    };
+    const prioritizedExam = shuffleArrayCopy(state.questions).sort(function (a, b) {
+      return transformRank(a) - transformRank(b);
+    });
+
+    const chosen40 = [];
+    let modifiedNumsOrChoices = 0;
+    for (let k = 0; k < want40; k++) {
+      const orig = prioritizedExam[k % prioritizedExam.length];
+      const cp = cloneQuestionForExam(orig);
+      cp.uid = 'rev40-' + Date.now() + '-' + k;
+      if (cp.type === 'matching') {
+        const shuffledM = shuffleLeftItemsAndMatches(cp.leftItems || [], cp.matches || []);
+        cp.leftItems = shuffledM.leftItems;
+        cp.matches = shuffledM.matches;
+        modifiedNumsOrChoices++;
+      } else {
+        const res = regenerateQuestionNumbersAndOptions(cp, isSec);
+        if (res.mode === 'numbers' || res.mode === 'shuffled') modifiedNumsOrChoices++;
+        if (res.q && res.q.type === 'mcq' && res.mode === 'numbers') {
+          // تغيير إضافي لأماكن الخيارات عند الرغبة
+          const tagged = (res.q.options || []).map(function (t, idxO) { return { t: t, c: idxO === res.q.correct }; });
+          const sh = shuffleArrayCopy(tagged);
+          res.q.options = sh.map(function (x) { return x.t; });
+          res.q.correct = sh.findIndex(function (x) { return x.c; });
+        }
+        chosen40.push(res.q || cp);
+        continue;
+      }
+      chosen40.push(cp);
+    }
+
+    // حفظ نسخة أصلية من الاختبار في الأرشيف تلقائياً قبل استبداله بالمراجعة
+    if (state.revisionBuilder.archiveFirst && state.questions.length) {
+      const now = new Date();
+      const hdr = Object.assign({}, state.header);
+      delete hdr.customLogoDataUrl;
+      const list = readArchive();
+      list.unshift({
+        id: 'ar_' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+        title: (state.header.examTitle || 'اختبار') + ' (نسخة قبل المراجعة)',
+        savedAt: now.toISOString(),
+        bookId: state.bookId,
+        examType: state.examType,
+        header: hdr,
+        options: JSON.parse(JSON.stringify(state.options)),
+        autoGen: JSON.parse(JSON.stringify(state.autoGen)),
+        questions: JSON.parse(JSON.stringify(state.questions))
+      });
+      writeArchive(list);
+    }
+
+    const typeRank = { mcq: 0, tf: 1, matching: 2, essay: 3 };
+    const combined = chosen60.concat(chosen40);
+    if (state.options.groupByType !== false) {
+      combined.sort(function (a, b) {
+        return (typeRank[a.type] !== undefined ? typeRank[a.type] : 3) - (typeRank[b.type] !== undefined ? typeRank[b.type] : 3);
+      });
+    }
+
+    const curTitle = (state.header.examTitle || 'اختبار الرياضيات').trim();
+    if (curTitle.indexOf('مراجعة') !== 0) {
+      state.header.examTitle = 'مراجعة ' + curTitle;
+    }
+
+    state.questions = combined;
+    state.selectedIndices = {};
+    state.editingIndex = -1;
+    state.revisionBuilder.open = false;
+    saveDraft(true);
+    render();
+    if (utils) {
+      utils.showToast(
+        '📝 تم تكوين ورقة المراجعة (' + dNum(combined.length) + ' سؤالاً): ' +
+        dNum(chosen60.length) + ' جديدة من المنهج (60%) + ' +
+        dNum(chosen40.length) + ' من أسئلة الاختبار بتغيير الأرقام/الخيارات (40%، مع حفظ الاختبار الأصلي بالأرشيف)!',
+        'success',
+        isSec
+      );
+    }
+  }
+
+  function renderRevisionBuilderPanel(utils, isSec) {
+    const rb = state.revisionBuilder;
+    const dNum = function (v) {
+      const s = v === null || v === undefined ? '' : String(v);
+      return isSec ? utils.toWesternDigits(s) : utils.toEasternDigits(s);
+    };
+    const totalM = Math.max(2, Number(rb.totalCount) || state.questions.length || 10);
+    const cnt60 = Math.round(totalM * 0.60);
+    const cnt40 = Math.max(0, totalM - cnt60);
+    const pools = collectCurriculumPoolForRevision(state.questions);
+    const availBank = pools.sameChapPool.length + pools.otherChapPool.length;
+
+    return '<div class="eb-card eb-subset-card" style="border-color:#0284c7;">' +
+      '<div class="eb-card-header">' +
+      '<h3>📝 تكوين مراجعة للاختبار (من المنهج 60% + نفس أسئلة الاختبار 40% بعد التعديل)</h3>' +
+      '<button type="button" class="nav-btn" onclick="window.ExamBuilder.closeRevisionBuilder()">✖️ إغلاق</button>' +
+      '</div>' +
+      '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px; align-items:end;">' +
+      '<div class="eb-field" style="margin:0;">' +
+      '<label>عدد أسئلة المراجعة المطلوب:</label>' +
+      '<input id="eb-rev-count" type="number" min="2" max="100" value="' + totalM + '" onchange="window.ExamBuilder.setRevisionCount(this.value)">' +
+      '</div>' +
+      '<div class="eb-sum-pill" style="padding:10px 12px; justify-content:center;">🆕 أسئلة جديدة من المنهج (60%): <strong>' + dNum(cnt60) + '</strong></div>' +
+      '<div class="eb-sum-pill" style="padding:10px 12px; justify-content:center;">🔄 من الاختبار بتغيير الأرقام/الخيارات (40%): <strong>' + dNum(cnt40) + '</strong></div>' +
+      '</div>' +
+      '<div style="font-size:0.84rem; color:#475569; margin-bottom:10px;">' +
+      'أسئلة الاختبار الحالي: <strong>' + dNum(state.questions.length) + '</strong> • أسئلة جديدة متاحة في نفس الفصول/الكتاب: <strong>' + dNum(availBank) + '</strong>' +
+      '</div>' +
+      '<div class="eb-subset-footer">' +
+      '<label class="qb-checkbox-toggle">' +
+      '<input type="checkbox" ' + (rb.archiveFirst ? 'checked' : '') + ' onchange="window.ExamBuilder.toggleRevisionArchiveFirst(this.checked)">' +
+      '<span>حفظ الاختبار الأصلي في الأرشيف قبل التكوين</span>' +
+      '</label>' +
+      '<button type="button" class="nav-btn primary" onclick="window.ExamBuilder.applyRevisionBuilder()">' +
+      '✅ إنشاء ورقة المراجعة الآن (' + dNum(totalM) + ' سؤالاً)' +
+      '</button>' +
+      '</div>' +
+      '</div>';
+  }
+
   function renderArchivePanel(utils, isSec) {
     const list = readArchive();
     const dNum = function (v) {
@@ -2951,6 +3244,7 @@
       sections: sections,
       totalMarks: getTotalMarks(),
       essayChooseOne: !!state.options.essayChooseOne,
+      essayRequiredCount: state.options.essayRequiredCount || 'all',
       isSecondary: isSecondaryBook(),
       mathFont: state.options.mathFont || 'auto',
       mathFontSize: Number(state.options.mathFontSize) || 15,
@@ -3151,10 +3445,19 @@
                 ${!isUserApproved() ? '<span class="eb-cap-hint">🔒 حد المعاينة: ' + dNum(5) + ' أسئلة</span>' : '<span class="eb-unlimited-hint">🌟 غير محدود</span>'}
               </div>
               <div class="eb-count-box">
-                <label>مسائل مقالية (درجتان):</label>
+                <label>مسائل مقالية (عدد الأسئلة):</label>
                 <input type="text" value="${dNum(state.autoGen.essayCount)}"
                   onchange="window.ExamBuilder.setAutoCount('essayCount', this.value); this.value = ${isSec ? "window.ArabicUtils.toWesternDigits(Math.max(0, window.ArabicUtils.toWesternNumber(this.value, 0)))" : "window.ArabicUtils.toEasternDigits(Math.max(0, window.ArabicUtils.toWesternNumber(this.value, 0)))"}">
                 ${!isUserApproved() ? '<span class="eb-cap-hint">🔒 حد المعاينة: ' + dNum(5) + ' أسئلة</span>' : '<span class="eb-unlimited-hint">🌟 غير محدود</span>'}
+              </div>
+              <div class="eb-count-box">
+                <label>درجة كل سؤال مقالي:</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="number" min="0.5" max="20" step="0.5" style="flex:1;" value="${Number(state.autoGen.essayMarksPerQ) || 2}"
+                    onchange="window.ExamBuilder.setAutoCount('essayMarksPerQ', this.value)">
+                  <button type="button" class="qb-act-btn" title="تطبيق هذه الدرجة على الأسئلة المقالية الموجودة حالياً" onclick="window.ExamBuilder.applyEssayMarksToExisting()">تطبيق</button>
+                </div>
+                <span class="eb-unlimited-hint">تُحسب: عدد الأسئلة × درجة السؤال</span>
               </div>
               <div class="eb-count-box">
                 <label>سؤال مزاوجة (عدد الأسئلة):</label>
@@ -3248,10 +3551,17 @@
               <input type="text" value="${utils.escapeHtml(dNum(state.header.instructions))}" onchange="window.ExamBuilder.updateHeaderField('instructions', this.value)">
             </div>
             <div class="eb-field eb-col-span-2">
-              <label>ترويسة القسم المقالي (اختياري):</label>
+              <label>ترويسة ونظام الأسئلة المقالية (اختيار أو إلزام جميع الأسئلة):</label>
               <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                <input type="text" style="flex:1; min-width:220px;" placeholder="أجب عن المسائل الآتية موضحاً خطوات الحل:" value="${utils.escapeHtml(dNum(state.options.essaySectionTitle || ''))}" onchange="window.ExamBuilder.updateOptionField('essaySectionTitle', this.value)">
-                <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.updateOptionField('essaySectionTitle', 'حل أحد السؤالين التاليين:'); window.ExamBuilder.updateOptionField('essayChooseOne', true);">✨ حل أحد السؤالين التاليين</button>
+                <select id="eb-essay-req-select" style="min-width:210px;" onchange="window.ExamBuilder.updateOptionField('essayRequiredCount', this.value)">
+                  <option value="all" ${(state.options.essayRequiredCount || (state.options.essayChooseOne ? '1' : 'all')) === 'all' ? 'selected' : ''}>الإجابة على جميع الأسئلة المقالية (بدون اختيار)</option>
+                  <option value="1" ${String(state.options.essayRequiredCount || (state.options.essayChooseOne ? '1' : 'all')) === '1' ? 'selected' : ''}>اختر سؤالاً واحداً فقط (حل أحد السؤالين / الأسئلة)</option>
+                  <option value="2" ${String(state.options.essayRequiredCount) === '2' ? 'selected' : ''}>اختر سؤالين فقط من المقالي</option>
+                  <option value="3" ${String(state.options.essayRequiredCount) === '3' ? 'selected' : ''}>اختر ${dNum(3)} أسئلة فقط من المقالي</option>
+                  <option value="4" ${String(state.options.essayRequiredCount) === '4' ? 'selected' : ''}>اختر ${dNum(4)} أسئلة فقط من المقالي</option>
+                  <option value="5" ${String(state.options.essayRequiredCount) === '5' ? 'selected' : ''}>اختر ${dNum(5)} أسئلة فقط من المقالي</option>
+                </select>
+                <input type="text" style="flex:1; min-width:200px;" placeholder="ترويسة مخصصة للمقالي (اختياري)..." value="${utils.escapeHtml(dNum(state.options.essaySectionTitle || ''))}" onchange="window.ExamBuilder.updateOptionField('essaySectionTitle', this.value)">
               </div>
             </div>
           </div>
@@ -3427,7 +3737,7 @@
           <div class="eb-summary-pills">
             <span class="eb-sum-pill">إجمالي الأسئلة: <strong>${dNum(state.questions.length)}</strong></span>
             <span class="eb-sum-pill">اختيارات: <strong>${dNum(mcqCount)}</strong> • صواب/خطأ: <strong>${dNum(tfCount)}</strong> • مزاوجة: <strong>${dNum(matchCount)}</strong> • مقالي: <strong>${dNum(essayCount)}</strong></span>
-            <span class="eb-sum-pill">الصفحات: <strong>${dNum(pagePlan.examPages)}</strong>${state.options.includeAnswerKey !== false ? (' (+' + dNum(1) + ' نموذج إجابة)') : ''}</span>
+            <span class="eb-sum-pill">الصفحات: <strong>${dNum(pagePlan.examPages)}</strong>${state.options.includeAnswerKey !== false ? (' (+' + dNum(1) + ' نموذج إجابة)') : ''}${pagePlan.effectiveFontCfg && pagePlan.effectiveFontCfg.strictScaled ? (' • خط ' + dNum(pagePlan.effectiveFontCfg.mathFontSize) + ' / رسوم ' + dNum(Math.round((pagePlan.effectiveFontCfg.figScale || 1) * 100)) + '%') : ''}</span>
             <span class="eb-sum-pill total">الدرجة الكلية: <strong>${utils.escapeHtml(utils.formatMark(totalMarks, isSec))}</strong></span>
           </div>
           <div class="eb-export-actions">
@@ -3436,6 +3746,9 @@
             </button>
             <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" onclick="window.ExamBuilder.openSubsetBuilder()">
               🎯 تكوين اختبار من المحدد${getSelectedCountInBuilder() ? (' (' + dNum(getSelectedCountInBuilder()) + ')') : ''}
+            </button>
+            <button type="button" class="nav-btn" style="border-color:#0284c7;color:#0369a1;" onclick="window.ExamBuilder.openRevisionBuilder()">
+              📝 تكوين مراجعة للاختبار
             </button>
             <button type="button" class="nav-btn" style="border-color:#d97706;color:#b45309;" onclick="window.ExamBuilder.regenerateQuestionsBulk()">
               🔢 تغيير الأرقام والخيارات (جماعي${getSelectedCountInBuilder() ? (' ' + dNum(getSelectedCountInBuilder())) : ''})
@@ -3459,6 +3772,7 @@
         </div>
 
         ${state.subsetBuilder.open ? renderSubsetBuilderPanel(utils, isSec) : ''}
+        ${state.revisionBuilder.open ? renderRevisionBuilderPanel(utils, isSec) : ''}
         ${state.showArchive ? renderArchivePanel(utils, isSec) : ''}
 
         <!-- معاينة ورقة الاختبار A4 الحية -->
@@ -3938,6 +4252,7 @@
     setExamType: setExamType,
     toggleAutoChapter: toggleAutoChapter,
     setAutoCount: setAutoCount,
+    applyEssayMarksToExisting: applyEssayMarksToExisting,
     generateBalancedExam: generateBalancedExam,
     updateHeaderField: updateHeaderField,
     uploadSchoolLogo: uploadSchoolLogo,
@@ -3966,6 +4281,11 @@
     fillSubsetManualRandom: fillSubsetManualRandom,
     toggleSubsetArchiveFirst: toggleSubsetArchiveFirst,
     applySubsetBuilder: applySubsetBuilder,
+    openRevisionBuilder: openRevisionBuilder,
+    closeRevisionBuilder: closeRevisionBuilder,
+    setRevisionCount: setRevisionCount,
+    toggleRevisionArchiveFirst: toggleRevisionArchiveFirst,
+    applyRevisionBuilder: applyRevisionBuilder,
     regenerateQuestionAt: regenerateQuestionAt,
     regenerateQuestionsBulk: regenerateQuestionsBulk,
     syncFromCloud: syncFromCloud,

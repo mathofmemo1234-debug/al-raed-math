@@ -337,6 +337,128 @@
         cursor: pointer;
         outline: none;
       }
+      .wb-btn.wb-btn-snip {
+        background: rgba(124, 58, 237, 0.9);
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+      .wb-btn.wb-btn-snip:hover {
+        background: rgba(109, 40, 217, 1);
+      }
+      .wb-snip-menu {
+        position: absolute;
+        top: 54px;
+        left: 16px;
+        z-index: 20;
+        background: #ffffff;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.25);
+        padding: 8px;
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 240px;
+        direction: rtl;
+      }
+      .wb-snip-menu.open {
+        display: flex;
+      }
+      .wb-snip-opt {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: none;
+        background: #f8fafc;
+        color: #0f172a;
+        padding: 9px 12px;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-align: right;
+        cursor: pointer;
+      }
+      .wb-snip-opt:hover {
+        background: #eff6ff;
+        color: #1d4ed8;
+      }
+      .wb-crop-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100050;
+        display: none;
+        flex-direction: column;
+        background: rgba(15, 23, 42, 0.92);
+        font-family: 'Cairo', 'Tajawal', sans-serif;
+      }
+      .wb-crop-overlay.open {
+        display: flex;
+      }
+      .wb-crop-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 14px;
+        background: #0f172a;
+        color: #ffffff;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        direction: rtl;
+        flex-shrink: 0;
+      }
+      .wb-crop-tools {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .wb-cbtn {
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.1);
+        color: #f8fafc;
+        padding: 6px 11px;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .wb-cbtn:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+      .wb-cbtn.active {
+        background: #2563eb;
+        border-color: #60a5fa;
+      }
+      .wb-cbtn.ok {
+        background: #059669;
+        border-color: #34d399;
+      }
+      .wb-cbtn.cancel {
+        background: #dc2626;
+        border-color: #f87171;
+      }
+      .wb-crop-stage {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        padding: 12px;
+        touch-action: none;
+      }
+      #wb-crop-canvas {
+        max-width: 100%;
+        max-height: 100%;
+        border-radius: 6px;
+        box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+        cursor: crosshair;
+        touch-action: none;
+      }
       @media (max-width: 720px) {
         .wb-topbar {
           padding: 0 8px;
@@ -366,6 +488,10 @@
           <span class="wb-badge" id="wb-mode-badge">tldraw</span>
         </div>
         <div class="wb-actions">
+          <button type="button" class="wb-btn wb-btn-snip" id="wb-btn-snip" title="أخذ لقطة شاشة أو تحديد جزء (مستطيل / حر) وإدراجه في السبورة">
+            <span>📷</span>
+            <span>لقطة للسبورة</span>
+          </button>
           <button type="button" class="wb-btn wb-btn-accent" id="wb-btn-mode" title="التبديل إلى السبورة الفورية السريعة (تعمل دائماً وبدون إنترنت)">
             <span>⚡</span>
             <span id="wb-btn-mode-label">السبورة الفورية</span>
@@ -383,6 +509,17 @@
             <span>إغلاق</span>
           </button>
         </div>
+      </div>
+      <div id="wb-snip-menu" class="wb-snip-menu">
+        <button type="button" class="wb-snip-opt" id="wb-snip-screen">
+          <span>🖥️</span>
+          <span>التقاط من الشاشة أو المنصة (مستطيل / حر)</span>
+        </button>
+        <button type="button" class="wb-snip-opt" id="wb-snip-file">
+          <span>🖼️</span>
+          <span>اختيار صورة أو لقطة من الجهاز وقصها</span>
+        </button>
+        <input type="file" id="wb-snip-file-input" accept="image/*" style="display:none;">
       </div>
       <div class="wb-frame-wrap">
         <div id="wb-loader" class="wb-state-box">
@@ -478,6 +615,8 @@
       loadFrame(true);
     });
     overlayEl.querySelector('#wb-toast-dismiss').addEventListener('click', hideToast);
+
+    initScreenshotCropper();
 
     iframeEl.addEventListener('load', function () {
       if (activeMode !== 'tldraw') return;
@@ -943,6 +1082,405 @@
     link.download = 'سبورة-الرائد-' + new Date().toISOString().slice(0, 10) + '.png';
     link.href = out.toDataURL('image/png');
     link.click();
+  }
+
+  // ================= Screenshot Capture + Rectangle / Freeform Crop =================
+  let cropOverlayEl = null;
+  let cropCanvas = null;
+  let cropCtx = null;
+  let snipMenuEl = null;
+  let cropSourceImg = null;
+  let cropMode = 'rect'; // 'rect' | 'freeform' | 'full'
+  let cropActive = false;
+  let cropRect = null;
+  let cropPoly = [];
+  let cropScale = 1;
+  let lastCroppedCanvas = null;
+
+  function ensureCropOverlay() {
+    if (cropOverlayEl) return cropOverlayEl;
+    cropOverlayEl = document.createElement('div');
+    cropOverlayEl.id = 'wb-crop-overlay';
+    cropOverlayEl.className = 'wb-crop-overlay';
+    cropOverlayEl.innerHTML = `
+      <div class="wb-crop-bar">
+        <div class="wb-crop-tools">
+          <span style="font-weight:800;font-size:0.9rem;margin-left:6px;">✂️ تحديد الجزء المطلوب للسبورة:</span>
+          <button type="button" class="wb-cbtn active" data-cropmode="rect">🔲 مستطيل</button>
+          <button type="button" class="wb-cbtn" data-cropmode="freeform">✂️ قص حر</button>
+          <button type="button" class="wb-cbtn" data-cropmode="full">🖼️ كامل اللقطة</button>
+          <button type="button" class="wb-cbtn" id="wb-crop-reset">↩️ مسح التحديد</button>
+        </div>
+        <div class="wb-crop-tools">
+          <button type="button" class="wb-cbtn ok" id="wb-crop-insert">✅ إدراج في السبورة</button>
+          <button type="button" class="wb-cbtn cancel" id="wb-crop-cancel">✕ إلغاء</button>
+        </div>
+      </div>
+      <div class="wb-crop-stage" id="wb-crop-stage">
+        <canvas id="wb-crop-canvas"></canvas>
+      </div>
+    `;
+    document.body.appendChild(cropOverlayEl);
+    cropCanvas = cropOverlayEl.querySelector('#wb-crop-canvas');
+    cropCtx = cropCanvas.getContext('2d');
+
+    cropOverlayEl.querySelectorAll('[data-cropmode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        cropMode = btn.getAttribute('data-cropmode');
+        cropOverlayEl.querySelectorAll('[data-cropmode]').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        if (cropMode === 'full' && cropSourceImg) {
+          cropRect = { x: 0, y: 0, w: cropCanvas.width, h: cropCanvas.height };
+          cropPoly = [];
+        } else {
+          cropRect = null;
+          cropPoly = [];
+        }
+        drawCropPreview();
+      });
+    });
+
+    cropOverlayEl.querySelector('#wb-crop-reset').addEventListener('click', function () {
+      cropRect = null;
+      cropPoly = [];
+      drawCropPreview();
+    });
+    cropOverlayEl.querySelector('#wb-crop-cancel').addEventListener('click', function () {
+      cropOverlayEl.classList.remove('open');
+    });
+    cropOverlayEl.querySelector('#wb-crop-insert').addEventListener('click', applyCropAndInsert);
+
+    cropCanvas.addEventListener('pointerdown', function (e) {
+      if (!cropSourceImg) return;
+      if (cropMode === 'full') {
+        cropMode = 'rect';
+        cropOverlayEl.querySelectorAll('[data-cropmode]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-cropmode') === 'rect');
+        });
+      }
+      const r = cropCanvas.getBoundingClientRect();
+      const px = ((e.clientX - r.left) / (r.width || 1)) * cropCanvas.width;
+      const py = ((e.clientY - r.top) / (r.height || 1)) * cropCanvas.height;
+      cropActive = true;
+      try { cropCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      if (cropMode === 'rect') {
+        cropRect = { sx: px, sy: py, x: px, y: py, w: 0, h: 0 };
+        cropPoly = [];
+      } else {
+        cropPoly = [{ x: px, y: py }];
+        cropRect = null;
+      }
+      drawCropPreview();
+    });
+
+    cropCanvas.addEventListener('pointermove', function (e) {
+      if (!cropActive) return;
+      const r = cropCanvas.getBoundingClientRect();
+      const px = Math.max(0, Math.min(cropCanvas.width, ((e.clientX - r.left) / (r.width || 1)) * cropCanvas.width));
+      const py = Math.max(0, Math.min(cropCanvas.height, ((e.clientY - r.top) / (r.height || 1)) * cropCanvas.height));
+      if (cropMode === 'rect' && cropRect) {
+        cropRect.x = Math.min(cropRect.sx, px);
+        cropRect.y = Math.min(cropRect.sy, py);
+        cropRect.w = Math.abs(px - cropRect.sx);
+        cropRect.h = Math.abs(py - cropRect.sy);
+      } else if (cropMode === 'freeform') {
+        cropPoly.push({ x: px, y: py });
+      }
+      drawCropPreview();
+    });
+
+    function finishCropDrag(e) {
+      if (!cropActive) return;
+      cropActive = false;
+      try { cropCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      drawCropPreview();
+    }
+    cropCanvas.addEventListener('pointerup', finishCropDrag);
+    cropCanvas.addEventListener('pointercancel', finishCropDrag);
+
+    return cropOverlayEl;
+  }
+
+  function openCropperWithImage(imgEl) {
+    ensureCropOverlay();
+    cropSourceImg = imgEl;
+    cropOverlayEl.classList.add('open');
+
+    const stage = cropOverlayEl.querySelector('#wb-crop-stage');
+    const stRect = stage.getBoundingClientRect();
+    const maxW = Math.max(360, stRect.width - 24);
+    const maxH = Math.max(260, stRect.height - 24);
+    const nw = imgEl.naturalWidth || imgEl.width || 1280;
+    const nh = imgEl.naturalHeight || imgEl.height || 720;
+    cropScale = Math.min(maxW / nw, maxH / nh, 1);
+
+    cropCanvas.width = Math.max(100, Math.round(nw * cropScale));
+    cropCanvas.height = Math.max(100, Math.round(nh * cropScale));
+    cropMode = 'rect';
+    cropRect = null;
+    cropPoly = [];
+    cropOverlayEl.querySelectorAll('[data-cropmode]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-cropmode') === 'rect');
+    });
+    drawCropPreview();
+  }
+
+  function drawCropPreview() {
+    if (!cropCtx || !cropSourceImg) return;
+    const w = cropCanvas.width, h = cropCanvas.height;
+    cropCtx.clearRect(0, 0, w, h);
+    cropCtx.drawImage(cropSourceImg, 0, 0, w, h);
+
+    const hasRect = cropRect && cropRect.w > 6 && cropRect.h > 6;
+    const hasPoly = cropPoly && cropPoly.length > 4;
+    if (!hasRect && !hasPoly) return;
+
+    cropCtx.save();
+    cropCtx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+    cropCtx.beginPath();
+    cropCtx.rect(0, 0, w, h);
+    if (hasRect) {
+      cropCtx.rect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+    } else if (hasPoly) {
+      cropCtx.moveTo(cropPoly[0].x, cropPoly[0].y);
+      for (let i = 1; i < cropPoly.length; i++) cropCtx.lineTo(cropPoly[i].x, cropPoly[i].y);
+      cropCtx.closePath();
+    }
+    cropCtx.fill('evenodd');
+    cropCtx.restore();
+
+    cropCtx.save();
+    cropCtx.strokeStyle = '#38bdf8';
+    cropCtx.lineWidth = 2.5;
+    cropCtx.setLineDash([7, 4]);
+    cropCtx.beginPath();
+    if (hasRect) {
+      cropCtx.rect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+    } else if (hasPoly) {
+      cropCtx.moveTo(cropPoly[0].x, cropPoly[0].y);
+      for (let i = 1; i < cropPoly.length; i++) cropCtx.lineTo(cropPoly[i].x, cropPoly[i].y);
+      cropCtx.closePath();
+    }
+    cropCtx.stroke();
+    cropCtx.restore();
+  }
+
+  function applyCropAndInsert() {
+    if (!cropSourceImg) return;
+    const inv = 1 / (cropScale || 1);
+    const nw = cropSourceImg.naturalWidth || cropSourceImg.width;
+    const nh = cropSourceImg.naturalHeight || cropSourceImg.height;
+    const out = document.createElement('canvas');
+    const octx = out.getContext('2d');
+
+    if (cropMode === 'freeform' && cropPoly.length > 4) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      cropPoly.forEach(function (p) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      });
+      const sx = Math.max(0, Math.round(minX * inv));
+      const sy = Math.max(0, Math.round(minY * inv));
+      const sw = Math.max(10, Math.min(nw - sx, Math.round((maxX - minX) * inv)));
+      const sh = Math.max(10, Math.min(nh - sy, Math.round((maxY - minY) * inv)));
+      out.width = sw;
+      out.height = sh;
+      octx.save();
+      octx.beginPath();
+      octx.moveTo((cropPoly[0].x * inv) - sx, (cropPoly[0].y * inv) - sy);
+      for (let i = 1; i < cropPoly.length; i++) {
+        octx.lineTo((cropPoly[i].x * inv) - sx, (cropPoly[i].y * inv) - sy);
+      }
+      octx.closePath();
+      octx.clip();
+      octx.drawImage(cropSourceImg, sx, sy, sw, sh, 0, 0, sw, sh);
+      octx.restore();
+    } else if (cropRect && cropRect.w > 6 && cropRect.h > 6) {
+      const sx = Math.max(0, Math.round(cropRect.x * inv));
+      const sy = Math.max(0, Math.round(cropRect.y * inv));
+      const sw = Math.max(10, Math.min(nw - sx, Math.round(cropRect.w * inv)));
+      const sh = Math.max(10, Math.min(nh - sy, Math.round(cropRect.h * inv)));
+      out.width = sw;
+      out.height = sh;
+      octx.drawImage(cropSourceImg, sx, sy, sw, sh, 0, 0, sw, sh);
+    } else {
+      out.width = nw;
+      out.height = nh;
+      octx.drawImage(cropSourceImg, 0, 0);
+    }
+
+    lastCroppedCanvas = out;
+    cropOverlayEl.classList.remove('open');
+    insertCroppedCanvasToBoard(out);
+  }
+
+  function stampCanvasOnLocalBoard(srcCanvas) {
+    if (!srcCanvas) return;
+    initLocalBoard();
+    resizeLocalCanvases();
+    const stage = overlayEl.querySelector('#wb-local-stage');
+    const st = stage.getBoundingClientRect();
+    const maxW = Math.max(200, st.width * 0.78);
+    const maxH = Math.max(160, st.height * 0.78);
+    const ratio = Math.min(maxW / srcCanvas.width, maxH / srcCanvas.height, 1);
+    const dw = Math.round(srcCanvas.width * ratio);
+    const dh = Math.round(srcCanvas.height * ratio);
+    const dx = Math.round((st.width - dw) / 2);
+    const dy = Math.round((st.height - dh) / 2);
+    drawCtx.save();
+    drawCtx.globalCompositeOperation = 'source-over';
+    drawCtx.globalAlpha = 1;
+    drawCtx.drawImage(srcCanvas, dx, dy, dw, dh);
+    drawCtx.restore();
+    pushHistory();
+  }
+
+  function insertCroppedCanvasToBoard(srcCanvas) {
+    if (!srcCanvas) return;
+    if (activeMode === 'local') {
+      stampCanvasOnLocalBoard(srcCanvas);
+      showToastWithAction('تم إدراج اللقطة في السبورة الفورية ✓', null);
+      return;
+    }
+
+    srcCanvas.toBlob(function (blob) {
+      if (!blob) {
+        switchMode('local');
+        stampCanvasOnLocalBoard(srcCanvas);
+        return;
+      }
+      let injected = false;
+      try {
+        const doc = iframeEl && iframeEl.contentDocument;
+        const win = iframeEl && iframeEl.contentWindow;
+        if (doc && win) {
+          const file = new File([blob], 'whiteboard-capture.png', { type: 'image/png' });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          const target = doc.querySelector('.tl-canvas') || doc.querySelector('.tl-container') || doc.body;
+          if (target) {
+            win.focus();
+            const pasteEvt = new win.ClipboardEvent('paste', {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: dt
+            });
+            target.dispatchEvent(pasteEvt);
+            const dropEvt = new win.DragEvent('drop', {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: dt
+            });
+            target.dispatchEvent(dropEvt);
+            injected = true;
+          }
+        }
+      } catch (_) {}
+
+      try {
+        if (navigator.clipboard && window.ClipboardItem) {
+          navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]).catch(function () {});
+        }
+      } catch (_) {}
+
+      showToastWithAction(
+        injected ? 'تم إرسال اللقطة إلى السبورة (أو اضغط Ctrl+V للصقها)' : 'اللقطة جاهزة — اضغط Ctrl+V أو أدرجها في السبورة الفورية',
+        function () {
+          hideToast();
+          switchMode('local');
+          setTimeout(function () { stampCanvasOnLocalBoard(srcCanvas); }, 80);
+        }
+      );
+    }, 'image/png');
+  }
+
+  function showToastWithAction(msg, onUseLocal) {
+    if (!toastEl) return;
+    const msgEl = toastEl.querySelector('#wb-toast-msg');
+    const retryBtn = toastEl.querySelector('#wb-toast-retry-tldraw');
+    if (msgEl) msgEl.textContent = msg;
+    if (retryBtn) {
+      if (typeof onUseLocal === 'function') {
+        retryBtn.style.display = 'inline-block';
+        retryBtn.textContent = '⚡ إدراج بالسبورة الفورية';
+        retryBtn.onclick = onUseLocal;
+      } else {
+        retryBtn.style.display = 'none';
+      }
+    }
+    toastEl.classList.remove('hidden');
+  }
+
+  async function captureScreenToCropper() {
+    if (snipMenuEl) snipMenuEl.classList.remove('open');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      alert('المتصفح الحالي لا يدعم التقاط الشاشة المباشر؛ يمكنك اختيار صورة من الجهاز.');
+      overlayEl.querySelector('#wb-snip-file-input').click();
+      return;
+    }
+    const wasOpen = overlayEl.classList.contains('open');
+    overlayEl.style.visibility = 'hidden';
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { preferCurrentTab: true },
+        audio: false
+      });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise(function (res) { setTimeout(res, 180); });
+
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth || 1280;
+      c.height = video.videoHeight || 720;
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      stream.getTracks().forEach(function (t) { t.stop(); });
+
+      overlayEl.style.visibility = 'visible';
+      if (!wasOpen) overlayEl.classList.add('open');
+
+      const img = new Image();
+      img.onload = function () { openCropperWithImage(img); };
+      img.src = c.toDataURL('image/png');
+    } catch (err) {
+      overlayEl.style.visibility = 'visible';
+    }
+  }
+
+  function initScreenshotCropper() {
+    snipMenuEl = overlayEl.querySelector('#wb-snip-menu');
+    const snipBtn = overlayEl.querySelector('#wb-btn-snip');
+    const fileInput = overlayEl.querySelector('#wb-snip-file-input');
+
+    snipBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      snipMenuEl.classList.toggle('open');
+    });
+    overlayEl.addEventListener('click', function (e) {
+      if (snipMenuEl && !snipMenuEl.contains(e.target) && e.target !== snipBtn) {
+        snipMenuEl.classList.remove('open');
+      }
+    });
+    overlayEl.querySelector('#wb-snip-screen').addEventListener('click', captureScreenToCropper);
+    overlayEl.querySelector('#wb-snip-file').addEventListener('click', function () {
+      snipMenuEl.classList.remove('open');
+      fileInput.click();
+    });
+    fileInput.addEventListener('change', function () {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () { openCropperWithImage(img); };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(f);
+      fileInput.value = '';
+    });
   }
 
   // ================= Public API =================

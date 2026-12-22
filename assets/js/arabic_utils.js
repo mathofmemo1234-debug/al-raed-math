@@ -1928,13 +1928,19 @@
         const w = Math.max(1, Math.round(nw * ratio));
         const h = Math.max(1, Math.round(nh * ratio));
         let outUrl = dataUrl;
-        if (!outUrl && typeof document !== 'undefined') {
+        const isSvgData = /^data:image\/svg\+xml/i.test(outUrl || fallbackUrl || '');
+        if ((!outUrl || isSvgData) && typeof document !== 'undefined') {
           try {
+            const scale = isSvgData ? 2 : 1;
             const canvas = document.createElement('canvas');
-            canvas.width = nw;
-            canvas.height = nh;
+            canvas.width = Math.max(1, Math.round(nw * scale));
+            canvas.height = Math.max(1, Math.round(nh * scale));
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, nw, nh);
+            if (isSvgData) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             outUrl = canvas.toDataURL('image/png');
           } catch (e) {
             outUrl = fallbackUrl || '';

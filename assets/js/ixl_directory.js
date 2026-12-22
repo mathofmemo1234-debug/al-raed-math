@@ -34,6 +34,15 @@
     { label: 'ثالث متوسط — الفصل الخامس (أنظمة المعادلات الخطية)', file: 'الفصل_الخامس_أنظمة_المعادلات_الخطية_ثالث_متوسط_محلول_بالكامل_أ_محمد_عبدالله.pdf', grade: 'g3m' }
   ];
 
+  const SUBJECT_BOOKS = [
+    { subject: 'arabic', grade: 'g1m', label: 'كتاب لغتي الخالدة — أول متوسط (الفصل الدراسي الأول - PDF)', file: 'assets/books/arabic_g1m_t1.pdf' },
+    { subject: 'english', grade: 'g1m', label: 'كتاب Super Goal 1 — أول متوسط (PDF)', file: 'assets/books/english_sg1.pdf' },
+    { subject: 'social', grade: 'g1m', label: 'كتاب الدراسات الاجتماعية — أول متوسط (PDF)', file: 'assets/books/social_g1m.pdf' },
+    { subject: 'science', grade: 'g1m', label: 'كتاب العلوم — أول متوسط (الجزء ١: ص ١–٧٥ PDF)', file: 'assets/books/science_g1m_p1.pdf' },
+    { subject: 'science', grade: 'g1m', label: 'كتاب العلوم — أول متوسط (الجزء ٢: ص ٧٦–١٥٠ PDF)', file: 'assets/books/science_g1m_p2.pdf' },
+    { subject: 'science', grade: 'g1m', label: 'كتاب العلوم — أول متوسط (الجزء ٣: ص ١٥١–٢٢٦ PDF)', file: 'assets/books/science_g1m_p3.pdf' }
+  ];
+
   let activeStageFilter = 'all';
   let homeSearchQuery = '';
   let gradeTermFilter = 'all';
@@ -320,7 +329,7 @@
         ${sub.id === 'math' ? `
           <section class="ixl-pdf-shelf">
             <div class="ixl-section-heading" style="margin-bottom:4px;">
-              <h2>📕 الكتب المحلولة بالكامل بخط اليد (PDF)</h2>
+              <h2>📕 الكتب المحلولة بالكامل بخط واضح ومعتمد (Simplified Arabic — PDF)</h2>
             </div>
             <p style="margin:0; font-size:0.88rem; color:var(--ixl-muted);">حلول مفصلة باللون الأحمر وبأرقام عربية وكسور عمودية — أ. محمد عبدالله</p>
             <div class="ixl-pdf-grid">
@@ -333,6 +342,27 @@
             </div>
           </section>
         ` : ''}
+
+        ${(() => {
+          const subjectBooks = SUBJECT_BOOKS.filter(b => b.subject === sub.id);
+          if (!subjectBooks.length) return '';
+          return `
+            <section class="ixl-pdf-shelf">
+              <div class="ixl-section-heading" style="margin-bottom:4px;">
+                <h2>📘 الكتب الدراسية المعتمدة (${esc(sub.name)} — PDF)</h2>
+              </div>
+              <p style="margin:0; font-size:0.88rem; color:var(--ixl-muted);">تحميل وعرض كتاب الطالب مباشرة داخل المنصة</p>
+              <div class="ixl-pdf-grid">
+                ${subjectBooks.map(book => `
+                  <a class="ixl-pdf-link" href="${encodeURI(book.file)}" target="_blank" rel="noopener">
+                    <span>📘</span>
+                    <span>${esc(book.label)}</span>
+                  </a>
+                `).join('')}
+              </div>
+            </section>
+          `;
+        })()}
       </div>
     `;
   }
@@ -387,9 +417,10 @@
       });
     });
 
-    const gradePdfs = sub.id === 'math'
-      ? SOLVED_PDFS.filter(p => p.grade === current.grade.id)
-      : [];
+    const gradePdfs = [
+      ...(sub.id === 'math' ? SOLVED_PDFS.filter(p => p.grade === current.grade.id).map(p => ({ ...p, icon: '📕' })) : []),
+      ...SUBJECT_BOOKS.filter(b => b.subject === sub.id && b.grade === current.grade.id).map(b => ({ ...b, icon: '📘' }))
+    ];
 
     container.innerHTML = `
       <div class="ixl-page" style="--grade-color:${current.color}">
@@ -489,7 +520,7 @@
           <div class="ixl-pdf-grid" style="margin-bottom:24px;">
             ${gradePdfs.map(pdf => `
               <a class="ixl-pdf-link" href="${encodeURI(pdf.file)}" target="_blank" rel="noopener">
-                <span>📕</span>
+                <span>${pdf.icon || '📕'}</span>
                 <span>${esc(pdf.label)}</span>
               </a>
             `).join('')}

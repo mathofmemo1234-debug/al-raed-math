@@ -2074,8 +2074,40 @@
     return ((examData.header && examData.header.examTitle) || fallback).replace(/[\\/:*?"<>|]/g, '_');
   }
 
+  function rasterizeSvgToPngAsset(svgSrc) {
+    return new Promise(function (resolve) {
+      if (!svgSrc || typeof Image === 'undefined' || typeof document === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const nw = img.naturalWidth || img.width || 360;
+          const nh = img.naturalHeight || img.height || 220;
+          const scale = 2;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(nw * scale));
+          canvas.height = Math.max(1, Math.round(nh * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const pngUrl = canvas.toDataURL('image/png');
+          const dec = decodeDataUrlToBytes(pngUrl);
+          resolve(dec ? { bytes: dec.bytes, width: nw, height: nh, ext: 'png' } : null);
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = svgSrc;
+    });
+  }
+
   async function fetchImageAsset(src) {
     if (!src) return null;
+    if (/^data:image\/svg\+xml/i.test(src)) return rasterizeSvgToPngAsset(src);
     if (/^data:image\//i.test(src)) return decodeDataUrlToBytes(src);
     if (typeof fetch !== 'function') return null;
     if (typeof window !== 'undefined' && window.location && !/^https?:/i.test(window.location.protocol)) {
@@ -2084,6 +2116,10 @@
     try {
       const resp = await fetch(src);
       if (!resp.ok) return null;
+      if (/\.svg(?:$|\?)/i.test(src) || (resp.headers && /svg/i.test(resp.headers.get('content-type') || ''))) {
+        const svgText = await resp.text();
+        return rasterizeSvgToPngAsset('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText));
+      }
       const buf = await resp.arrayBuffer();
       const bytes = new Uint8Array(buf);
       const dims = parseImageDimensions(bytes);
@@ -2100,6 +2136,16 @@
 
     const clonedQuestions = await Promise.all(questions.map(async function (q) {
       if (!q || !q.image || q._imagePngBytes) return q;
+      if (/^data:image\/svg\+xml/i.test(q.image)) {
+        if (!cache[q.image]) cache[q.image] = rasterizeSvgToPngAsset(q.image);
+        const svgRes = await cache[q.image];
+        if (!svgRes) return q;
+        return Object.assign({}, q, {
+          _imagePngBytes: svgRes.bytes,
+          _imageWidthPx: svgRes.width,
+          _imageHeightPx: svgRes.height
+        });
+      }
       if (/^data:image\//i.test(q.image)) {
         const dec = decodeDataUrlToBytes(q.image);
         if (!dec) return q;

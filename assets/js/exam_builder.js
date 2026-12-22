@@ -675,14 +675,151 @@
     }
   }
 
-  function pushDraftToCloud(draftObj, immediate) {
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      let done = false;
+      const t = setTimeout(function () {
+        if (!done) { done = true; reject(new Error('timeout')); }
+      }, ms || 4500);
+      Promise.resolve(promise).then(function (val) {
+        if (!done) { done = true; clearTimeout(t); resolve(val); }
+      }, function (err) {
+        if (!done) { done = true; clearTimeout(t); reject(err); }
+      });
+    });
+  }
+
+  function getFirestoreRestUrl(docId) {
+    try {
+      const cfg = global.FIREBASE_CONFIG;
+      const pid = cfg && cfg.projectId;
+      if (!pid || !docId) return '';
+      return 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(pid) +
+        '/databases/(default)/documents/' + CLOUD_COLLECTION + '/' + encodeURIComponent(docId);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function toFsVal(v) {
+    if (v === null || v === undefined) return { nullValue: null };
+    const t = typeof v;
+    if (t === 'boolean') return { booleanValue: v };
+    if (t === 'number') {
+      if (!Number.isFinite(v)) return { nullValue: null };
+      if (Number.isInteger(v) && Math.abs(v) <= 9007199254740991) return { integerValue: String(v) };
+      return { doubleValue: v };
+    }
+    if (t === 'string') return { stringValue: v };
+    if (Array.isArray(v)) return { arrayValue: { values: v.map(toFsVal) } };
+    if (t === 'object') {
+      const fields = {};
+      Object.keys(v).forEach(function (k) {
+        if (v[k] !== undefined) fields[k] = toFsVal(v[k]);
+      });
+      return { mapValue: { fields: fields } };
+    }
+    return { stringValue: String(v) };
+  }
+
+  function toFsMap(obj) {
+    const fields = {};
+    if (obj && typeof obj === 'object') {
+      Object.keys(obj).forEach(function (k) {
+        if (obj[k] !== undefined) fields[k] = toFsVal(obj[k]);
+      });
+    }
+    return fields;
+  }
+
+  function fromFsVal(fv) {
+    if (!fv || typeof fv !== 'object') return null;
+    if ('nullValue' in fv) return null;
+    if ('booleanValue' in fv) return !!fv.booleanValue;
+    if ('integerValue' in fv) return Number(fv.integerValue);
+    if ('doubleValue' in fv) return Number(fv.doubleValue);
+    if ('stringValue' in fv) return String(fv.stringValue);
+    if ('arrayValue' in fv) {
+      const arr = fv.arrayValue && Array.isArray(fv.arrayValue.values) ? fv.arrayValue.values : [];
+      return arr.map(fromFsVal);
+    }
+    if ('mapValue' in fv) {
+      return fromFsMap(fv.mapValue && fv.mapValue.fields);
+    }
+    return null;
+  }
+
+  function fromFsMap(fields) {
+    const out = {};
+    if (fields && typeof fields === 'object') {
+      Object.keys(fields).forEach(function (k) {
+        out[k] = fromFsVal(fields[k]);
+      });
+    }
+    return out;
+  }
+
+  async function fsRestGet(docId) {
+    const url = getFirestoreRestUrl(docId);
+    if (!url || typeof fetch !== 'function') throw new Error('rest-unavailable');
+    const resp = await withTimeout(fetch(url, { method: 'GET', cache: 'no-store' }), 8000);
+    if (resp.status === 404) return { exists: false, data: function () { return null; } };
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const json = await resp.json();
+    const parsed = fromFsMap(json && json.fields);
+    return { exists: true, data: function () { return parsed; } };
+  }
+
+  async function fsRestSet(docId, obj) {
+    const url = getFirestoreRestUrl(docId);
+    if (!url || typeof fetch !== 'function') throw new Error('rest-unavailable');
+    const resp = await withTimeout(fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: toFsMap(obj) })
+    }), 12000);
+    if (!resp.ok) {
+      let bodyTxt = '';
+      try { bodyTxt = await resp.text(); } catch (e) {}
+      throw new Error('HTTP ' + resp.status + (bodyTxt ? (': ' + bodyTxt.slice(0, 160)) : ''));
+    }
+    return true;
+  }
+
+  async function cloudDocGet(docId) {
     const db = getFirestoreDb();
+    if (db) {
+      try {
+        return await withTimeout(db.collection(CLOUD_COLLECTION).doc(docId).get(), 4500);
+      } catch (sdkErr) {
+        console.warn('Firestore SDK get failed, falling back to REST:', docId, sdkErr && sdkErr.message);
+      }
+    }
+    return await fsRestGet(docId);
+  }
+
+  async function cloudDocSet(docId, payload) {
+    const db = getFirestoreDb();
+    if (db) {
+      try {
+        await withTimeout(db.collection(CLOUD_COLLECTION).doc(docId).set(payload), 4500);
+        return true;
+      } catch (sdkErr) {
+        console.warn('Firestore SDK set failed, falling back to REST:', docId, sdkErr && sdkErr.message);
+      }
+    }
+    return await fsRestSet(docId, payload);
+  }
+
+  function pushDraftToCloud(draftObj, immediate) {
     const owner = getCloudOwnerKey();
-    if (!db || !owner || !draftObj || !draftObj.bookId) return;
+    if (!owner || !draftObj || !draftObj.bookId) return;
+    if (!getFirestoreDb() && !getFirestoreRestUrl('x')) return;
     const docId = owner + '__draft_' + draftObj.bookId;
     const doWrite = function () {
       try {
-        db.collection(CLOUD_COLLECTION).doc(docId).set(draftObj).then(function () {
+        const cleanDraft = JSON.parse(JSON.stringify(draftObj));
+        cloudDocSet(docId, cleanDraft).then(function () {
           cloudSyncMeta.cloudOk = true;
         }).catch(function () {
           cloudSyncMeta.cloudOk = false;
@@ -699,41 +836,44 @@
   }
 
   function pushArchiveToCloud(list) {
-    const db = getFirestoreDb();
     const owner = getCloudOwnerKey();
-    if (!db || !owner || !Array.isArray(list)) return;
+    if (!owner || !Array.isArray(list)) return Promise.resolve(false);
+    if (!getFirestoreDb() && !getFirestoreRestUrl('x')) return Promise.resolve(false);
     const docId = owner + '__archive';
     try {
       const userEntries = JSON.parse(JSON.stringify(list.filter(function (e) { return e && e.id && !e.builtin; })));
-      db.collection(CLOUD_COLLECTION).doc(docId).set({
+      return cloudDocSet(docId, {
         entries: userEntries,
         updatedAt: Date.now()
       }).then(function () {
         const wasOffline = !cloudSyncMeta.cloudOk;
         cloudSyncMeta.cloudOk = true;
-        if (wasOffline && state.showArchive && state.container && isActiveInViewport()) {
+        if (wasOffline && state.container && isActiveInViewport()) {
           render();
         }
+        return true;
       }).catch(function (err) {
         console.warn('ExamBuilder cloud archive push error:', err);
         cloudSyncMeta.cloudOk = false;
         const utils = getUtils();
         if (utils && err) {
           const msg = String(err.message || err.code || '');
-          if (/size|exceed|invalid-argument|permission/i.test(msg)) {
+          if (/size|exceed|invalid-argument|permission|403|400/i.test(msg)) {
             utils.showToast('⚠️ تعذرت مزامنة الأرشيف سحابياً: ' + msg, 'warning', isSecondaryBook());
           }
         }
+        return false;
       });
     } catch (e) {
       console.warn('ExamBuilder cloud archive serialize error:', e);
+      return Promise.resolve(false);
     }
   }
 
   async function syncFromCloud(forceRefresh, targetBookId) {
-    const db = getFirestoreDb();
     const owner = getCloudOwnerKey();
-    if (!db || !owner) return false;
+    if (!owner) return false;
+    if (!getFirestoreDb() && !getFirestoreRestUrl('x')) return false;
     const bid = targetBookId || state.bookId;
     if (!forceRefresh && cloudSyncMeta.syncedOwner === owner && cloudSyncMeta.syncedBooks[bid]) {
       return false;
@@ -744,8 +884,8 @@
     let changed = false;
 
     try {
-      // 1. مزامنة الأرشيف السحابي ودمجه مع المحلي
-      const archDoc = await db.collection(CLOUD_COLLECTION).doc(owner + '__archive').get();
+      // 1. مزامنة الأرشيف السحابي ودمجه مع المحلي (مع بديل REST عند بطء/تعطل WebChannel)
+      const archDoc = await cloudDocGet(owner + '__archive');
       cloudSyncMeta.cloudOk = true;
       const localEntries = readArchive();
       const cloudEntries = (archDoc && archDoc.exists && Array.isArray((archDoc.data() || {}).entries))
@@ -772,7 +912,7 @@
         return item && item.id && !item.builtin && !cloudIds[item.id];
       });
       if (hasUnsyncedLocal) {
-        pushArchiveToCloud(merged);
+        await pushArchiveToCloud(merged);
       }
     } catch (e) {
       console.warn('ExamBuilder cloud archive pull warning:', e);
@@ -780,7 +920,7 @@
 
     try {
       // 2. مزامنة مسودة الكتاب النشط إذا كانت السحابة أحدث أو المحلي فارغ
-      const draftDoc = await db.collection(CLOUD_COLLECTION).doc(owner + '__draft_' + bid).get();
+      const draftDoc = await cloudDocGet(owner + '__draft_' + bid);
       if (draftDoc && draftDoc.exists) {
         const cd = draftDoc.data();
         if (cd && Array.isArray(cd.questions) && cd.questions.length) {
@@ -3262,10 +3402,11 @@
         '</div></div>';
     }).join('') : '<div style="text-align:center; padding:18px; color:var(--text-muted);">لا توجد اختبارات مؤرشفة بعد. اضغط «🗂️ أرشفة الاختبار» لحفظ الاختبار الحالي.</div>';
     const cloudConnected = !!cloudSyncMeta.cloudOk;
+    const canSync = !!getCloudOwnerKey();
     return '<div class="eb-card eb-archive-card">' +
       '<div class="eb-card-header"><h3>🗂️ أرشيف الاختبارات (' + dNum(list.length) + ')' + (cloudConnected ? ' <span style="font-size:0.75rem;color:#059669;font-weight:700;">☁️ متزامن سحابياً</span>' : '') + '</h3>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-      (cloudConnected ? '<button type="button" class="nav-btn" onclick="window.ExamBuilder.syncFromCloud(true)">🔄 تحديث السحابة</button>' : '') +
+      (canSync ? '<button type="button" class="nav-btn" onclick="window.ExamBuilder.syncFromCloud(true)">🔄 تحديث السحابة</button>' : '') +
       '<button type="button" class="nav-btn" onclick="window.ExamBuilder.toggleArchivePanel()">🔼 إخفاء الأرشيف</button></div></div>' +
       '<div class="eb-archive-list">' + rows + '</div></div>';
   }

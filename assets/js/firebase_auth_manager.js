@@ -93,6 +93,7 @@
           }
           authService = window.firebase.auth();
           firestoreService = window.firebase.firestore();
+          try { firestoreService.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
           if (cfg.measurementId && typeof window.firebase.analytics === 'function') {
             try { window.firebase.analytics(); } catch (e) {}
           }

@@ -16,8 +16,9 @@
   const ARCHIVE_STORAGE_KEY = 'raed_exam_archive_v1';
   const ARCHIVE_DISMISSED_KEY = 'raed_exam_archive_dismissed_v1';
   const CLOUD_COLLECTION = 'exam_builder_cloud';
-  const GAP_LEVELS = ['compact', 'normal', 'wide'];
+  const GAP_LEVELS = ['compact', 'normal', 'wide', 'extra'];
   const MARGIN_LEVELS = ['narrow', 'normal', 'medium', 'wide'];
+  const TARGET_PAGES_OPTIONS = ['auto', '2', '3', '4', '5', '6', '8'];
   // الإعدادات الافتراضية المعتمدة: خط 15 غامق أسود (قابلة للتحرير)
   const FONT_DEFAULTS = {
     mathFont: 'auto',
@@ -26,7 +27,8 @@
     mathFontScope: 'all',
     mathFontColor: '#000000',
     questionGap: 'normal',
-    pageMargin: 'normal'
+    pageMargin: 'normal',
+    targetPages: 'auto'
   };
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
   const CUSTOM_FULL_HEADER_STORAGE_KEY = 'raed_exam_custom_full_header_v1';
@@ -268,6 +270,7 @@
       if (/^#[0-9a-fA-F]{6}$/.test(String(parsed.mathFontColor || ''))) defaults.mathFontColor = parsed.mathFontColor;
       if (GAP_LEVELS.indexOf(parsed.questionGap) !== -1) defaults.questionGap = parsed.questionGap;
       if (MARGIN_LEVELS.indexOf(parsed.pageMargin) !== -1) defaults.pageMargin = parsed.pageMargin;
+      if (TARGET_PAGES_OPTIONS.indexOf(String(parsed.targetPages || 'auto')) !== -1) defaults.targetPages = String(parsed.targetPages || 'auto');
     } catch (e) { /* ignore */ }
     return defaults;
   }
@@ -282,7 +285,8 @@
         mathFontScope: optsObj.mathFontScope || 'all',
         mathFontColor: optsObj.mathFontColor || FONT_DEFAULTS.mathFontColor,
         questionGap: optsObj.questionGap || FONT_DEFAULTS.questionGap,
-        pageMargin: optsObj.pageMargin || FONT_DEFAULTS.pageMargin
+        pageMargin: optsObj.pageMargin || FONT_DEFAULTS.pageMargin,
+        targetPages: TARGET_PAGES_OPTIONS.indexOf(String(optsObj.targetPages || 'auto')) !== -1 ? String(optsObj.targetPages || 'auto') : 'auto'
       }));
     } catch (e) { /* ignore */ }
   }
@@ -1468,6 +1472,8 @@
       state.options.mathFontColor = /^#[0-9a-fA-F]{6}$/.test(String(val || '')) ? String(val).toLowerCase() : FONT_DEFAULTS.mathFontColor;
     } else if (key === 'questionGap') {
       state.options.questionGap = GAP_LEVELS.indexOf(val) !== -1 ? val : 'normal';
+    } else if (key === 'targetPages') {
+      state.options.targetPages = TARGET_PAGES_OPTIONS.indexOf(String(val || 'auto')) !== -1 ? String(val || 'auto') : 'auto';
     } else if (key === 'pageMargin') {
       state.options.pageMargin = MARGIN_LEVELS.indexOf(val) !== -1 ? val : 'normal';
     } else if (key === 'stepMargin') {
@@ -1481,6 +1487,13 @@
     } else if (key === 'mathFontScope') {
       state.options.mathFontScope = (val === 'math' || val === 'all') ? val : 'all';
     }
+    saveDraft();
+    render();
+  }
+
+  function toggleQuestionPageBreak(idx) {
+    if (!state.questions[idx] || idx === 0) return;
+    state.questions[idx].pageBreakBefore = !state.questions[idx].pageBreakBefore;
     saveDraft();
     render();
   }
@@ -1693,7 +1706,7 @@
       const ansEl = document.getElementById('eb-edit-ans-' + idx);
       const linesEl = document.getElementById('eb-edit-lines-' + idx);
       q.ans = utils.formatMathExponents(normDigits((ansEl && ansEl.value) || ''), qIsSec);
-      q.lines = Math.max(2, Math.min(6, Math.round(utils.toWesternNumber(linesEl && linesEl.value, 3))));
+      q.lines = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(linesEl && linesEl.value, 3))));
     }
 
     state.editingIndex = -1;
@@ -1801,7 +1814,7 @@
       normalizeMatchingQuestion(newQ);
     } else {
       newQ.ans = utils.formatMathExponents(normDigits(document.getElementById('eb-cust-ans').value.trim()), isSec);
-      newQ.lines = Math.max(2, Math.min(6, Math.round(utils.toWesternNumber(document.getElementById('eb-cust-lines').value, 3))));
+      newQ.lines = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(document.getElementById('eb-cust-lines').value, 3))));
     }
 
     state.questions.push(newQ);
@@ -2895,6 +2908,10 @@
 
     const preset = getPreset(state.bookId);
 
+    const pagePlan = (global.ExamExporter && typeof global.ExamExporter.computePagePlan === 'function')
+      ? global.ExamExporter.computePagePlan(getExamPayload())
+      : { examPages: 1, totalPages: 1 };
+
     const previewHtml = (state.showPreview && global.ExamExporter)
       ? global.ExamExporter.buildExamPreviewHTML(getExamPayload(), { forPrint: false })
       : '';
@@ -3165,6 +3182,19 @@
                   <option value="compact" ${state.options.questionGap === 'compact' ? 'selected' : ''}>متقاربة</option>
                   <option value="normal" ${(state.options.questionGap || 'normal') === 'normal' ? 'selected' : ''}>مناسبة (الافتراضي)</option>
                   <option value="wide" ${state.options.questionGap === 'wide' ? 'selected' : ''}>واسعة</option>
+                  <option value="extra" ${state.options.questionGap === 'extra' ? 'selected' : ''}>واسعة جداً (٣٨ px — لتوزيع على صفحات أكثر)</option>
+                </select>
+              </div>
+              <div class="eb-field">
+                <label>عدد صفحات الاختبار (A4 / Word):</label>
+                <select id="eb-target-pages-select" onchange="window.ExamBuilder.updateFontOption('targetPages', this.value)">
+                  <option value="auto" ${(state.options.targetPages || 'auto') === 'auto' ? 'selected' : ''}>تلقائي حسب المحتوى</option>
+                  <option value="2" ${String(state.options.targetPages) === '2' ? 'selected' : ''}>صفحتان (${dNum(2)})</option>
+                  <option value="3" ${String(state.options.targetPages) === '3' ? 'selected' : ''}>${dNum(3)} صفحات</option>
+                  <option value="4" ${String(state.options.targetPages) === '4' ? 'selected' : ''}>${dNum(4)} صفحات</option>
+                  <option value="5" ${String(state.options.targetPages) === '5' ? 'selected' : ''}>${dNum(5)} صفحات</option>
+                  <option value="6" ${String(state.options.targetPages) === '6' ? 'selected' : ''}>${dNum(6)} صفحات</option>
+                  <option value="8" ${String(state.options.targetPages) === '8' ? 'selected' : ''}>${dNum(8)} صفحات</option>
                 </select>
               </div>
               <div class="eb-field">
@@ -3236,6 +3266,7 @@
           <div class="eb-summary-pills">
             <span class="eb-sum-pill">إجمالي الأسئلة: <strong>${dNum(state.questions.length)}</strong></span>
             <span class="eb-sum-pill">اختيارات: <strong>${dNum(mcqCount)}</strong> • صواب/خطأ: <strong>${dNum(tfCount)}</strong> • مزاوجة: <strong>${dNum(matchCount)}</strong> • مقالي: <strong>${dNum(essayCount)}</strong></span>
+            <span class="eb-sum-pill">الصفحات: <strong>${dNum(pagePlan.examPages)}</strong>${state.options.includeAnswerKey !== false ? (' (+' + dNum(1) + ' نموذج إجابة)') : ''}</span>
             <span class="eb-sum-pill total">الدرجة الكلية: <strong>${utils.escapeHtml(utils.formatMark(totalMarks, isSec))}</strong></span>
           </div>
           <div class="eb-export-actions">
@@ -3547,6 +3578,7 @@
             <span class="q-badge">س ${qDNum(idx + 1)}</span>
             <span class="qb-pill chapter-pill">${utils.escapeHtml(qDNum((q.chapterNumber || '') + ' • ' + (q.lessonTitle || '')))}</span>
             <span class="qb-pill">${utils.escapeHtml(typeLabel)}</span>
+            ${(idx > 0 && q.pageBreakBefore) ? '<span class="qb-pill" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;">📄 بداية صفحة جديدة</span>' : ''}
           </div>
           <div class="eb-q-card-controls">
             <label class="eb-inline-mark">
@@ -3556,6 +3588,7 @@
             </label>
             <button type="button" class="qb-act-btn" title="تحريك لأعلى" onclick="window.ExamBuilder.moveQuestion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>⬆️</button>
             <button type="button" class="qb-act-btn" title="تحريك لأسفل" onclick="window.ExamBuilder.moveQuestion(${idx}, 1)" ${idx === state.questions.length - 1 ? 'disabled' : ''}>⬇️</button>
+            ${idx > 0 ? `<button type="button" class="qb-act-btn" style="${q.pageBreakBefore ? 'background:#fef3c7;border-color:#d97706;color:#92400e;font-weight:700;' : ''}" title="بدء صفحة جديدة قبل هذا السؤال في الاختبار" onclick="window.ExamBuilder.toggleQuestionPageBreak(${idx})">${q.pageBreakBefore ? '📄 إزالة الفاصل' : '📄 صفحة جديدة'}</button>` : ''}
             <button type="button" class="qb-act-btn" style="border-color:#f59e0b;color:#b45309;" title="تغيير الأرقام والخيارات وضبط الإجابة تلقائياً" onclick="window.ExamBuilder.regenerateQuestionAt(${idx})">🔢 تغيير الأرقام</button>
             <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.toggleEdit(${idx})">${isEditing ? '🔼 إغلاق' : '✏️ تعديل'}</button>
             <button type="button" class="qb-act-btn" title="تكرار السؤال" onclick="window.ExamBuilder.duplicateQuestion(${idx})">📄 تكرار</button>
@@ -3719,6 +3752,7 @@
     clearCustomQuestionImage: clearCustomQuestionImage,
     updateOptionField: updateOptionField,
     updateFontOption: updateFontOption,
+    toggleQuestionPageBreak: toggleQuestionPageBreak,
     archiveCurrentExam: archiveCurrentExam,
     restoreArchivedExam: restoreArchivedExam,
     deleteArchivedExam: deleteArchivedExam,

@@ -3478,7 +3478,20 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .a4-c-ans { width: 105px; text-align: center; font-weight: 700; }
 .a4-essay-line { border-bottom: 1px dotted #94a3b8; height: 22px; }
 .a4-footer { text-align: center; margin-top: 16px; padding-top: 8px; border-top: 1.5px solid #1e3a8a; font-weight: 800; color: #1e3a8a; }
-.a4-page-break { border-top: 2px dashed #94a3b8; margin: 22px 0; }
+.a4-page-break { border-top: 2px dashed #94a3b8; margin: 22px 0; position: relative; text-align: center; }
+.a4-page-divider[data-page-label]::after {
+  content: "📄 بداية " attr(data-page-label);
+  display: inline-block;
+  position: relative;
+  top: -12px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 11px;
+  font-weight: 800;
+}
 .a4-ak-header { text-align: center; font-size: 15px; font-weight: 800; color: #047857; border: 2px solid #047857; background: #ecfdf5; padding: 8px; margin-bottom: 10px; }
 .a4-ak-tbl th, .a4-ak-tbl td { border: 1px solid #6ee7b7; padding: 5px 8px; font-size: 12px; }
 .a4-ak-tbl th { background: #d1fae5; color: #065f46; }

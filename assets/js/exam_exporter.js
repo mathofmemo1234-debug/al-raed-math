@@ -49,8 +49,21 @@
       : 'bold';
     const mathFontScope = (o.mathFontScope === 'math' || o.mathFontScope === 'all') ? o.mathFontScope : 'all';
     const mathFontColor = /^#[0-9a-fA-F]{6}$/.test(String(o.mathFontColor || '')) ? String(o.mathFontColor).toLowerCase() : '#000000';
-    const gapKey = (['compact', 'normal', 'wide'].indexOf(o.questionGap) !== -1) ? o.questionGap : 'normal';
-    const gapMap = { compact: { px: 4, tw: 60 }, normal: { px: 12, tw: 170 }, wide: { px: 20, tw: 280 } };
+    const gapKey = (['compact', 'normal', 'wide', 'extra'].indexOf(o.questionGap) !== -1) ? o.questionGap : 'normal';
+    const gapMap = {
+      compact: { px: 4, tw: 60 },
+      normal: { px: 12, tw: 170 },
+      wide: { px: 20, tw: 280 },
+      extra: { px: 38, tw: 520 }
+    };
+    const rawTarget = o.targetPages;
+    let targetPages = 'auto';
+    if (rawTarget !== undefined && rawTarget !== null && String(rawTarget) !== 'auto' && String(rawTarget).trim() !== '') {
+      const parsedTp = parseInt(String(rawTarget), 10);
+      if (!isNaN(parsedTp) && parsedTp >= 2 && parsedTp <= 12) {
+        targetPages = parsedTp;
+      }
+    }
     const marginKey = (['narrow', 'normal', 'medium', 'wide'].indexOf(o.pageMargin) !== -1) ? o.pageMargin : 'normal';
     const marginMap = {
       narrow: { mm: 5, padMm: 3, previewMm: 8, docxTw: 454 },
@@ -70,6 +83,7 @@
       questionGap: gapKey,
       gapPx: gapMap[gapKey].px,
       gapTw: gapMap[gapKey].tw,
+      targetPages: targetPages,
       pageMargin: marginKey,
       marginMm: marginMap[marginKey].mm,
       padMm: marginMap[marginKey].padMm,
@@ -80,6 +94,160 @@
       sizeDelta: mathFontSize - 12,
       docArabicFont: docArabicFont,
       docLatinFont: docLatinFont
+    };
+  }
+
+  function estimateQuestionWeight(q, cfg) {
+    if (!q) return 75;
+    const fScale = Math.max(0.85, ((cfg && cfg.mathFontSize) || 15) / 15);
+    const gap = (cfg && cfg.gapPx) ? cfg.gapPx : 12;
+    const qStr = String(q.q || q.statement || '');
+    const textLen = qStr.replace(/<[^>]+>/g, '').length;
+    const extraPromptLines = Math.max(0, Math.floor(textLen / 65));
+    const hasImg = !!(q.image || q.fig);
+    const imgH = hasImg ? ((q.type === 'tf' || isMatchingQuestion(q)) ? 115 : 155) : 0;
+
+    let bodyH = 75;
+    if (q.type === 'mcq') {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      const maxOpt = opts.reduce(function (m, o) { return Math.max(m, String(o || '').length); }, 0);
+      const optExtra = maxOpt > 22 ? Math.ceil((maxOpt - 22) / 18) * 18 : 0;
+      bodyH = (78 + extraPromptLines * 22 + optExtra) * fScale + imgH;
+    } else if (q.type === 'tf') {
+      bodyH = (44 + extraPromptLines * 20) * fScale + imgH;
+    } else if (isMatchingQuestion(q)) {
+      const rLen = Array.isArray(q.rightItems) ? q.rightItems.length : 0;
+      const lLen = Array.isArray(q.leftItems) ? q.leftItems.length : 0;
+      const rc = Math.max(rLen + 1, lLen, 3);
+      bodyH = (72 + rc * 28 + extraPromptLines * 18) * fScale + imgH;
+    } else {
+      const rawL = Number(q.lines);
+      const lc = (!isNaN(rawL) && rawL > 0) ? Math.max(2, Math.min(10, Math.round(rawL))) : 3;
+      bodyH = (46 + extraPromptLines * 22) * fScale + lc * 26 + imgH;
+    }
+    return Math.round(bodyH + gap);
+  }
+
+  function computePagePlan(sectionsOrExamData, headerArg, optionsArg, cfgArg) {
+    let sections = sectionsOrExamData;
+    let header = headerArg;
+    let options = optionsArg;
+    let cfg = cfgArg;
+    if (sectionsOrExamData && !Array.isArray(sectionsOrExamData) && Array.isArray(sectionsOrExamData.questions)) {
+      header = sectionsOrExamData.header || {};
+      options = sectionsOrExamData.options || {};
+      sections = groupQuestions(sectionsOrExamData.questions, options.groupByType !== false, options);
+      cfg = resolveExamFontCfg(options);
+    }
+    sections = Array.isArray(sections) ? sections : [];
+    header = header || {};
+    options = options || {};
+    cfg = cfg || resolveExamFontCfg(options);
+
+    const includeHeader = header.includeHeader !== false;
+    const includeStudentBox = header.includeStudentBox !== false;
+    const hasInstructions = !!((header.instructions || '').trim());
+    const page1Overhead = (includeHeader ? 145 : 10) + (includeStudentBox ? 56 : 0) + (hasInstructions ? 26 : 0) + 18;
+
+    const flat = [];
+    sections.forEach(function (sec, secIdx) {
+      const items = (sec && Array.isArray(sec.items)) ? sec.items : [];
+      items.forEach(function (q, qIdxInSec) {
+        const secBannerW = qIdxInSec === 0 ? 52 : 0;
+        const w = estimateQuestionWeight(q, cfg) + secBannerW;
+        flat.push({ q: q, secIdx: secIdx, qIdxInSec: qIdxInSec, weight: w });
+      });
+    });
+
+    const N = flat.length;
+    const breakFlags = {};
+    if (N === 0) {
+      return {
+        breakSet: breakFlags,
+        examPages: 1,
+        totalPages: 1,
+        targetPages: cfg.targetPages,
+        questionPageNumbers: []
+      };
+    }
+
+    // فواصل الصفحات اليدوية المحددة على الأسئلة
+    for (let i = 1; i < N; i++) {
+      if (flat[i].q && flat[i].q.pageBreakBefore) {
+        breakFlags[i] = true;
+      }
+    }
+
+    // التوزيع المتوازن على عدد صفحات محدد (2..12) إذا اختاره المعلم
+    const targetP = (typeof cfg.targetPages === 'number' && cfg.targetPages >= 2) ? cfg.targetPages : 0;
+    if (targetP >= 2 && N >= 2) {
+      const kPages = Math.min(targetP, N);
+      const prefix = [page1Overhead];
+      for (let i = 0; i < N; i++) {
+        prefix.push(prefix[i] + flat[i].weight);
+      }
+      const totalW = prefix[N];
+      let prevBreak = 0;
+      for (let p = 1; p < kPages; p++) {
+        const idealCum = (totalW * p) / kPages;
+        const minIdx = prevBreak + 1;
+        const maxIdx = N - (kPages - p);
+        if (minIdx > maxIdx) break;
+        let bestIdx = minIdx;
+        let bestDiff = Math.abs(prefix[minIdx] - idealCum);
+        for (let cand = minIdx + 1; cand <= maxIdx; cand++) {
+          const diff = Math.abs(prefix[cand] - idealCum);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = cand;
+          }
+        }
+        breakFlags[bestIdx] = true;
+        prevBreak = bestIdx;
+      }
+    }
+
+    // حساب رقم الصفحة الفعلي المقدّر لكل سؤال وإجمالي الصفحات
+    const marginLoss = ((cfg.marginMm || 8) - 8) * 6;
+    const pageCapacity = Math.max(660, 920 - marginLoss);
+    const questionPageNumbers = [];
+    let curPage = 1;
+    let usedOnPage = page1Overhead;
+
+    for (let i = 0; i < N; i++) {
+      const w = flat[i].weight;
+      if (i > 0) {
+        if (breakFlags[i]) {
+          curPage += 1;
+          usedOnPage = 0;
+        } else if (usedOnPage + w > pageCapacity && usedOnPage > 120) {
+          curPage += 1;
+          usedOnPage = 0;
+        }
+      }
+      questionPageNumbers.push(curPage);
+      usedOnPage += w;
+    }
+
+    // تعيين رقم الصفحة المقابلة عند الفواصل الصريحة لتنسيق المعاينة
+    const explicitBreakPages = {};
+    let explicitPage = 1;
+    for (let i = 0; i < N; i++) {
+      if (i > 0 && breakFlags[i]) {
+        explicitPage += 1;
+        explicitBreakPages[i] = explicitPage;
+      }
+    }
+
+    const includeAnswerKey = options.includeAnswerKey !== false;
+    const closingOverhead = 75;
+    const examPages = (usedOnPage + closingOverhead > pageCapacity + 90) ? (curPage + 1) : curPage;
+    return {
+      breakSet: explicitBreakPages,
+      examPages: examPages,
+      totalPages: examPages + (includeAnswerKey ? 1 : 0),
+      targetPages: cfg.targetPages,
+      questionPageNumbers: questionPageNumbers
     };
   }
 
@@ -254,6 +422,12 @@
     const includeAnswerKey = options.includeAnswerKey !== false;
     const fontCfg = resolveExamFontCfg(options);
     const dynamicFontCss = buildDynamicMathFontCss(fontCfg);
+    const pagePlan = computePagePlan(sections, header, options, fontCfg);
+    const breakSet = pagePlan.breakSet || {};
+    function makeBreakHtml(pageNo) {
+      if (o.forPrint) return '<div class="a4-page-break"></div>';
+      return '<div class="a4-page-break a4-page-divider" data-page-label="صفحة ' + dNum(pageNo) + '"></div>';
+    }
 
     function renderA4Figure(q, extraClass) {
       const imgSrc = q && (q.image || q.fig);
@@ -294,6 +468,9 @@
     const sectionsHtml = sections.map(function (sec) {
       const secMarks = computeTotalMarks(sec.items, options);
       const secMarksStr = utils.formatMarkShort(secMarks, isSec);
+      const secStartFlatIdx = globalQ;
+      const secBreakPage = breakSet[secStartFlatIdx];
+      const secBreakBeforeHtml = (sec.items.length && secBreakPage) ? makeBreakHtml(secBreakPage) : '';
       const secHeader =
         '<div class="a4-doc-sec-bar">' +
         '<div class="a4-doc-sec-title">' + utils.escapeHtml(dNum(sec.title)) + '</div>' +
@@ -303,13 +480,18 @@
         '</table>' +
         '</div>';
 
+      let secLocalIdx = 0;
       const runTables = splitTypeRuns(sec.items).map(function (runGrp) {
         const rtype = runGrp.type;
         const ritems = runGrp.items;
 
         if (rtype === 'mcq') {
           const tbodies = ritems.map(function (q) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalIdx === 0;
+            secLocalIdx++;
             globalQ++;
+            const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
             const qText = formatMathForDoc(q.q || q.statement || '');
             const qOpts = (q.options || []).slice(0, 4);
             while (qOpts.length < 4) qOpts.push('');
@@ -321,6 +503,7 @@
               );
             }).join('');
             return (
+              qBreakHtml +
               '<table class="a4-doc-mcq-tbl" dir="rtl">' +
               '<tbody class="a4-q-pair">' +
               '<tr>' +
@@ -336,7 +519,12 @@
 
         if (rtype === 'tf') {
           return ritems.map(function (q, qi) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalIdx === 0;
+            secLocalIdx++;
             globalQ++;
+            const hasBreakHere = !isFirstInSec && !!breakSet[qFlatIdx];
+            const qBreakHtml = hasBreakHere ? makeBreakHtml(breakSet[qFlatIdx]) : '';
             const rowHtml =
               '<tr>' +
               '<td class="a4-doc-tf-num">' + dNum(globalQ) + '</td>' +
@@ -344,8 +532,9 @@
               '<td class="a4-doc-tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>' +
               '</tr>';
             return (
+              qBreakHtml +
               '<table class="a4-doc-tf-tbl" dir="rtl">' +
-              (qi === 0 ? '<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>' : '') +
+              ((qi === 0 || hasBreakHere) ? '<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>' : '') +
               '<tbody>' + rowHtml + '</tbody>' +
               '</table>'
             );
@@ -354,7 +543,11 @@
 
         if (rtype === 'matching') {
           return ritems.map(function (q) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalIdx === 0;
+            secLocalIdx++;
             globalQ++;
+            const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
             const rowCount = Math.max(rItems.length + 1, lItems.length);
@@ -373,6 +566,7 @@
               );
             }
             return (
+              qBreakHtml +
               '<table class="a4-doc-match-tbl" dir="rtl">' +
               '<thead>' +
               '<tr><th colspan="4" class="a4-doc-m-prompt">' + dNum(globalQ) + ' - ' + promptText + renderA4Figure(q, 'a4-q-fig-tf') + '</th></tr>' +
@@ -390,14 +584,19 @@
         }
 
         const esBodies = ritems.map(function (q) {
+          const qFlatIdx = globalQ;
+          const isFirstInSec = secLocalIdx === 0;
+          secLocalIdx++;
           globalQ++;
+          const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
           const qText = formatMathForDoc(q.q || q.statement || '');
-          const lc = Math.max(2, Math.min(6, Math.round(utils.toWesternNumber(q.lines, 3))));
+          const lc = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(q.lines, 3))));
           let dotsHtml = '';
           for (let l = 0; l < lc; l++) {
             dotsHtml += '<div class="a4-doc-es-dot">' + (l === 0 ? '<strong>الحل / </strong>' : '') + '</div>';
           }
           return (
+            qBreakHtml +
             '<table class="a4-doc-es-tbl" dir="rtl">' +
             '<tbody class="a4-q-pair">' +
             '<tr>' +
@@ -413,7 +612,7 @@
         return esBodies;
       }).join('');
 
-      return '<section class="a4-sec">' + secHeader + runTables + '</section>';
+      return secBreakBeforeHtml + '<section class="a4-sec">' + secHeader + runTables + '</section>';
     }).join('');
 
     let answerKeyHtml = '';
@@ -628,7 +827,8 @@
   .a4-doc-sig-tbl { width: 100%; border-collapse: collapse; border: none; margin-bottom: 6px; }
   .a4-doc-sig-tbl td { width: 50%; border: none; text-align: center; font-weight: 700; font-size: 12px; padding: 2px 6px; }
   .a4-doc-bot-ribbon { width: 100%; max-height: 28px; display: block; object-fit: contain; }
-  .a4-page-break { page-break-before: always; break-before: page; }
+  .a4-page-break { page-break-before: always; break-before: page; border: none !important; margin: 0 !important; height: 0 !important; }
+  .a4-page-divider::after { display: none !important; }
   .a4-ak-header { text-align: center; font-size: 15px; font-weight: 800; color: #047857; border: 2px solid #047857; background: #ecfdf5; padding: 7px; margin-bottom: 8px; }
   .a4-ak-tbl { width: 100%; border-collapse: collapse; }
   .a4-ak-tbl th, .a4-ak-tbl td { border: 1px solid #6ee7b7; padding: 4px 7px; font-size: 11.5px; }
@@ -1665,6 +1865,10 @@
     };
     const noBdr = { top: 'none', left: 'none', bottom: 'none', right: 'none' };
 
+    const docPagePlan = computePagePlan(sections, header, options, fontCfg);
+    const docBreakSet = docPagePlan.breakSet || {};
+    const DOC_PAGE_BREAK = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+
     let globalQ = 0;
     sections.forEach(function (sec) {
       const secMarks = computeTotalMarks(sec.items, options);
@@ -1679,10 +1883,15 @@
         wCell('', shWidths[0], { vMerge: 'continue', borders: noBdr }) +
         wCell(wPara(secRun('          /  ' + secMarksStr, { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), shWidths[1], { borders: boxBdr }) +
         '</w:tr>';
-      bodyParts.push(wPara('', { before: 35, after: 15 }));
+      if (sec.items.length && docBreakSet[globalQ]) {
+        bodyParts.push(DOC_PAGE_BREAK);
+      } else {
+        bodyParts.push(wPara('', { before: 35, after: 15 }));
+      }
       bodyParts.push(wTable(shRows, false, '000000', shWidths));
       bodyParts.push(wPara('', { before: 0, after: 20 }));
 
+      let secLocalDocIdx = 0;
       splitTypeRuns(sec.items).forEach(function (runGrp) {
         const rtype = runGrp.type;
         const ritems = runGrp.items;
@@ -1690,8 +1899,12 @@
         if (rtype === 'mcq') {
           const mcqWidths = scaleCols([567, 482, 1998, 482, 1998, 482, 1998, 482, 1999]);
           const promptSpanW = mcqWidths.slice(1).reduce(function (a, b) { return a + b; }, 0);
-          const rowsXml = ritems.map(function (q) {
+          const rowsMeta = ritems.map(function (q) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalDocIdx === 0;
+            secLocalDocIdx++;
             globalQ++;
+            const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
             const qImgXml = maybeImageXml(q, 10.4, 4.6);
             const promptParas =
               wPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 20 : 0, keepNext: true }) +
@@ -1705,7 +1918,7 @@
               );
             }).join('');
 
-            return (
+            const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(wPara(qRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mcqWidths[0], { vMerge: 'restart', marLeft: 30, marRight: 30 }) +
               wCell(promptParas, promptSpanW, { gridSpan: 8, fill: 'F2F2F2', vAlign: 'top' }) +
@@ -1713,12 +1926,14 @@
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell('', mcqWidths[0], { vMerge: 'continue', marLeft: 30, marRight: 30 }) +
               optCells +
-              '</w:tr>'
-            );
+              '</w:tr>';
+            return { xml: xml, breakBefore: breakBefore };
           });
-          rowsXml.forEach(function (rx, i) {
-            bodyParts.push(wTable(rx, true, '000000', mcqWidths));
-            if (i < rowsXml.length - 1) bodyParts.push(gapPara);
+          rowsMeta.forEach(function (rm, i) {
+            if (rm.breakBefore) bodyParts.push(DOC_PAGE_BREAK);
+            bodyParts.push(wTable(rm.xml, true, '000000', mcqWidths));
+            const nextBreaks = (i + 1 < rowsMeta.length) && rowsMeta[i + 1].breakBefore;
+            if (i < rowsMeta.length - 1 && !nextBreaks) bodyParts.push(gapPara);
           });
         } else if (rtype === 'tf') {
           const tfWidths = scaleCols([794, 8220, 1474]);
@@ -1730,26 +1945,38 @@
               { gridSpan: 3, fill: 'F2F2F2' }
             ) +
             '</w:tr>';
-          const tfRows = ritems.map(function (q) {
+          const tfMeta = ritems.map(function (q) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalDocIdx === 0;
+            secLocalDocIdx++;
             globalQ++;
+            const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
             const tfImg = maybeImageXml(q, 7.0, 3.5);
-            return (
+            const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(wPara(qRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0]) +
               wCell(wPara(qRun(ed(q.statement || q.q || ''), { sizePt: 10.5, color: '000000' }), { before: 0, after: tfImg ? 20 : 0 }) + tfImg, tfWidths[1]) +
               wCell(wPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[2]) +
-              '</w:tr>'
-            );
+              '</w:tr>';
+            return { xml: xml, breakBefore: breakBefore };
           });
-          tfRows.forEach(function (rx, i) {
-            bodyParts.push(wTable((i === 0 ? tfHdr : '') + rx, true, '000000', tfWidths));
-            if (i < tfRows.length - 1) bodyParts.push(gapPara);
+          tfMeta.forEach(function (tm, i) {
+            if (tm.breakBefore) bodyParts.push(DOC_PAGE_BREAK);
+            bodyParts.push(wTable(((i === 0 || tm.breakBefore) ? tfHdr : '') + tm.xml, true, '000000', tfWidths));
+            const nextBreaks = (i + 1 < tfMeta.length) && tfMeta[i + 1].breakBefore;
+            if (i < tfMeta.length - 1 && !nextBreaks) bodyParts.push(gapPara);
           });
         } else if (rtype === 'matching') {
           const mWidths = scaleCols([630, 4150, 1360, 4348]);
           const mTotalW = contentW;
-          ritems.forEach(function (q) {
+          ritems.forEach(function (q, mi) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalDocIdx === 0;
+            secLocalDocIdx++;
             globalQ++;
+            if (!isFirstInSec && docBreakSet[qFlatIdx]) {
+              bodyParts.push(DOC_PAGE_BREAK);
+            }
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
             const rowCount = Math.max(rItems.length + 1, lItems.length);
@@ -1783,20 +2010,25 @@
               );
             }
             bodyParts.push(wTable(promptRow + hdrRowM + bodyRowsM.join(''), true, '000000', mWidths));
-            bodyParts.push(gapPara);
+            const nextBreaksM = (mi + 1 < ritems.length) && !!docBreakSet[globalQ];
+            if (!nextBreaksM) bodyParts.push(gapPara);
           });
         } else {
           const esWidths = scaleCols([794, 9694]);
-          const esRows = ritems.map(function (q) {
+          const esMeta = ritems.map(function (q) {
+            const qFlatIdx = globalQ;
+            const isFirstInSec = secLocalDocIdx === 0;
+            secLocalDocIdx++;
             globalQ++;
+            const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
             const qImgXml = maybeImageXml(q, 10.4, 4.6);
-            const lc = Math.max(2, Math.min(6, Math.round(utils.toWesternNumber(q.lines, 3))));
+            const lc = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(q.lines, 3))));
             let solParas = '';
             for (let l = 0; l < lc; l++) {
               const prefix = l === 0 ? 'الحل /  ' : '';
               solParas += wPara(secRun(prefix + '....................................................................................................', { sizePt: 10, bold: l === 0, color: '475569' }), { before: 20, after: 25 });
             }
-            return (
+            const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(wPara(qRun(ed(globalQ), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), esWidths[0], { vMerge: 'restart' }) +
               wCell(wPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 20 : 0, keepNext: true }) + qImgXml, esWidths[1], { fill: 'F2F2F2', vAlign: 'top' }) +
@@ -1804,16 +2036,21 @@
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell('', esWidths[0], { vMerge: 'continue' }) +
               wCell(solParas, esWidths[1], { vAlign: 'top' }) +
-              '</w:tr>'
-            );
+              '</w:tr>';
+            return { xml: xml, breakBefore: breakBefore };
           });
-          esRows.forEach(function (rx, i) {
-            bodyParts.push(wTable(rx, true, '000000', esWidths));
-            if (i < esRows.length - 1) bodyParts.push(gapPara);
+          esMeta.forEach(function (em, i) {
+            if (em.breakBefore) bodyParts.push(DOC_PAGE_BREAK);
+            bodyParts.push(wTable(em.xml, true, '000000', esWidths));
+            const nextBreaks = (i + 1 < esMeta.length) && esMeta[i + 1].breakBefore;
+            if (i < esMeta.length - 1 && !nextBreaks) bodyParts.push(gapPara);
           });
         }
 
-        bodyParts.push(wPara('', { before: 0, after: 35 }));
+        const runEndsBeforeBreak = !!docBreakSet[globalQ];
+        if (!runEndsBeforeBreak) {
+          bodyParts.push(wPara('', { before: 0, after: 35 }));
+        }
       });
     });
 
@@ -2292,6 +2529,8 @@
     exportDocx: exportDocx,
     exportPdf: exportPdf,
     groupQuestions: groupQuestions,
-    computeTotalMarks: computeTotalMarks
+    computeTotalMarks: computeTotalMarks,
+    computePagePlan: computePagePlan,
+    resolveExamFontCfg: resolveExamFontCfg
   };
 })(typeof window !== 'undefined' ? window : globalThis);

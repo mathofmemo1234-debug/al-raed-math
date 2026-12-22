@@ -417,11 +417,25 @@ def _resolve_exam_font_cfg(options):
     math_size = raw_sz if 9.0 <= raw_sz <= 20.0 else 12.0
     math_style = o.get("mathFontStyle") if o.get("mathFontStyle") in ("normal", "bold", "italic", "bold-italic") else "normal"
     math_scope = o.get("mathFontScope") if o.get("mathFontScope") in ("all", "math") else "all"
+    gap_key = o.get("questionGap") if o.get("questionGap") in ("compact", "normal", "wide", "extra") else "normal"
+    gap_map = {"compact": 4, "normal": 10, "wide": 20, "extra": 38}
+    raw_tp = o.get("targetPages")
+    target_pages = 0
+    if raw_tp is not None and str(raw_tp) != "auto" and str(raw_tp).strip() != "":
+        try:
+            tp_val = int(str(raw_tp))
+            if 2 <= tp_val <= 12:
+                target_pages = tp_val
+        except (TypeError, ValueError):
+            target_pages = 0
     return {
         "mathFont": math_font,
         "mathFontSize": math_size,
         "mathFontStyle": math_style,
         "mathFontScope": math_scope,
+        "questionGap": gap_key,
+        "gapPx": gap_map[gap_key],
+        "targetPages": target_pages,
         "isBold": math_style in ("bold", "bold-italic"),
         "isItalic": math_style in ("italic", "bold-italic"),
         "sizeDelta": math_size - 12.0,
@@ -469,6 +483,100 @@ def _split_type_runs(items):
         else:
             runs[-1]["items"].append(q)
     return runs
+
+
+def _estimate_question_weight_py(q, font_cfg):
+    f_scale = max(0.85, float(font_cfg.get("mathFontSize", 15)) / 15.0)
+    gap = int(font_cfg.get("gapPx", 10))
+    q_str = re.sub(r"<[^>]+>", "", str((q or {}).get("q") or (q or {}).get("statement") or ""))
+    extra_lines = max(0, len(q_str) // 65)
+    has_img = bool((q or {}).get("image") or (q or {}).get("fig"))
+    qt = (q or {}).get("type")
+    img_h = 115 if (has_img and (qt == "tf" or _is_matching_q(q))) else (155 if has_img else 0)
+    if qt == "mcq":
+        opts = (q or {}).get("options") or []
+        max_opt = max((len(str(x or "")) for x in opts), default=0)
+        opt_extra = ((max_opt - 22 + 17) // 18) * 18 if max_opt > 22 else 0
+        body_h = (78 + extra_lines * 22 + opt_extra) * f_scale + img_h
+    elif qt == "tf":
+        body_h = (44 + extra_lines * 20) * f_scale + img_h
+    elif _is_matching_q(q):
+        rc = max(len((q or {}).get("rightItems") or []) + 1, len((q or {}).get("leftItems") or []), 3)
+        body_h = (72 + rc * 28 + extra_lines * 18) * f_scale + img_h
+    else:
+        lc = max(2, min(10, int(round(to_number((q or {}).get("lines", 3), 3)))))
+        body_h = (46 + extra_lines * 22) * f_scale + lc * 26 + img_h
+    return int(round(body_h + gap))
+
+
+def _compute_page_breaks_py(sections, header, font_cfg):
+    include_header = bool((header or {}).get("includeHeader", True))
+    include_student = bool((header or {}).get("includeStudentBox", True))
+    has_ins = bool(((header or {}).get("instructions") or "").strip())
+    page1_overhead = (145 if include_header else 10) + (56 if include_student else 0) + (26 if has_ins else 0) + 18
+
+    flat = []
+    for sec in sections:
+        items = sec.get("items") or []
+        for qi, q in enumerate(items):
+            w = _estimate_question_weight_py(q, font_cfg) + (52 if qi == 0 else 0)
+            flat.append({"q": q, "weight": w})
+
+    n = len(flat)
+    break_indices = set()
+    if n < 2:
+        return break_indices
+
+    for i in range(1, n):
+        if flat[i]["q"] and flat[i]["q"].get("pageBreakBefore"):
+            break_indices.add(i)
+
+    target_p = int(font_cfg.get("targetPages") or 0)
+    if target_p >= 2:
+        k_pages = min(target_p, n)
+        prefix = [page1_overhead]
+        for entry in flat:
+            prefix.append(prefix[-1] + entry["weight"])
+        total_w = prefix[n]
+        prev_b = 0
+        for p in range(1, k_pages):
+            ideal = (total_w * p) / k_pages
+            min_idx = prev_b + 1
+            max_idx = n - (k_pages - p)
+            if min_idx > max_idx:
+                break
+            best_idx = min_idx
+            best_diff = abs(prefix[min_idx] - ideal)
+            for cand in range(min_idx + 1, max_idx + 1):
+                diff = abs(prefix[cand] - ideal)
+                if diff < best_diff:
+                    best_diff = diff
+                    best_idx = cand
+            break_indices.add(best_idx)
+            prev_b = best_idx
+
+    return break_indices
+
+
+def _split_run_by_breaks(ritems, run_start_idx, sec_start_idx, break_indices):
+    chunks = []
+    cur = []
+    cur_break = False
+    for offset, q in enumerate(ritems):
+        g_idx = run_start_idx + offset
+        is_sec_first = (g_idx == sec_start_idx)
+        starts_new_page = (not is_sec_first) and (g_idx in break_indices)
+        if starts_new_page and cur:
+            chunks.append((cur, cur_break))
+            cur = [q]
+            cur_break = True
+        else:
+            if starts_new_page and not cur:
+                cur_break = True
+            cur.append(q)
+    if cur:
+        chunks.append((cur, cur_break))
+    return chunks
 
 
 def build_docx_bytes(payload):
@@ -1049,10 +1157,15 @@ def build_docx_bytes(payload):
 
     # ---- 3. Question Sections (matching exact .doc tables for ANY count of questions) ----
     sections = _group_questions(questions, group_by_type=group_by_type)
+    docx_break_indices = _compute_page_breaks_py(sections, header, font_cfg)
     global_q_num = 0
+    flat_cursor = 0
 
     for sec_obj in sections:
         sec_items = sec_obj["items"]
+        sec_start_flat = flat_cursor
+        if sec_items and sec_start_flat in docx_break_indices:
+            doc.add_page_break()
         sec_marks = sum(to_number(q.get("marks", 1), 1.0) for q in sec_items)
         sec_marks_str = format_num_clean(sec_marks, is_sec=is_sec)
 
@@ -1094,209 +1207,213 @@ def build_docx_bytes(payload):
 
         for run_grp in _split_type_runs(sec_items):
             rtype = run_grp["type"]
-            ritems = run_grp["items"]
+            full_ritems = run_grp["items"]
+            for ritems, chunk_breaks in _split_run_by_breaks(full_ritems, flat_cursor, sec_start_flat, docx_break_indices):
+                if chunk_breaks:
+                    doc.add_page_break()
+                if rtype == "mcq":
+                    # 9-column .doc MCQ Table: Num(1.0) + 4x[Letter(0.85) + Text(3.525)] = 18.5 cm
+                    mcq_widths = [1.0, 0.85, 3.525, 0.85, 3.525, 0.85, 3.525, 0.85, 3.525]
+                    mcq_tbl = doc.add_table(rows=2 * len(ritems), cols=9)
+                    set_table_rtl(mcq_tbl, borders=True, border_color="000000", col_widths_cm=mcq_widths, outer_sz="6", inner_sz="4")
 
-            if rtype == "mcq":
-                # 9-column .doc MCQ Table: Num(1.0) + 4x[Letter(0.85) + Text(3.525)] = 18.5 cm
-                mcq_widths = [1.0, 0.85, 3.525, 0.85, 3.525, 0.85, 3.525, 0.85, 3.525]
-                mcq_tbl = doc.add_table(rows=2 * len(ritems), cols=9)
-                set_table_rtl(mcq_tbl, borders=True, border_color="000000", col_widths_cm=mcq_widths, outer_sz="6", inner_sz="4")
+                    for idx_in_run, q in enumerate(ritems):
+                        global_q_num += 1
+                        r0 = mcq_tbl.rows[2 * idx_in_run]
+                        r1 = mcq_tbl.rows[2 * idx_in_run + 1]
+                        prevent_row_split(r0)
+                        prevent_row_split(r1)
 
-                for idx_in_run, q in enumerate(ritems):
-                    global_q_num += 1
-                    r0 = mcq_tbl.rows[2 * idx_in_run]
-                    r1 = mcq_tbl.rows[2 * idx_in_run + 1]
-                    prevent_row_split(r0)
-                    prevent_row_split(r1)
+                        for ci, w in enumerate(mcq_widths):
+                            set_cell_width_dxa(r0.cells[ci], w)
+                            set_cell_width_dxa(r1.cells[ci], w)
 
-                    for ci, w in enumerate(mcq_widths):
-                        set_cell_width_dxa(r0.cells[ci], w)
-                        set_cell_width_dxa(r1.cells[ci], w)
+                        # Merge col 0 vertically across prompt + options
+                        set_vmerge(r0.cells[0], r1.cells[0])
+                        r0.cells[0].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                        set_cell_margins(r0.cells[0], top=45, bottom=45, left=40, right=40)
+                        set_cell_margins(r1.cells[0], top=45, bottom=45, left=40, right=40)
+                        set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+                        p_num = r0.cells[0].paragraphs[0]
+                        set_p_rtl(p_num, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
+                        add_q_run(p_num, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
-                    # Merge col 0 vertically across prompt + options
-                    set_vmerge(r0.cells[0], r1.cells[0])
-                    r0.cells[0].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                    set_cell_margins(r0.cells[0], top=45, bottom=45, left=40, right=40)
-                    set_cell_margins(r1.cells[0], top=45, bottom=45, left=40, right=40)
-                    set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    p_num = r0.cells[0].paragraphs[0]
-                    set_p_rtl(p_num, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                    add_q_run(p_num, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+                        # Merge cols 1..8 horizontally on prompt row and shade #F2F2F2
+                        prompt_cell = r0.cells[1].merge(r0.cells[8])
+                        set_cell_width_dxa(prompt_cell, sum(mcq_widths[1:]))
+                        set_cell_shading(prompt_cell, "F2F2F2")
+                        prompt_cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                        set_cell_margins(prompt_cell, top=55, bottom=55, left=80, right=80)
+                        p_q = prompt_cell.paragraphs[0]
+                        set_p_rtl(p_q, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
+                        q_text = q.get("q") or q.get("statement") or ""
+                        add_q_run(p_q, q_text, size=12.5, bold=True, color=BLACK)
+                        add_question_image_docx(prompt_cell, q, max_width_cm=10.5, max_height_cm=4.6)
 
-                    # Merge cols 1..8 horizontally on prompt row and shade #F2F2F2
-                    prompt_cell = r0.cells[1].merge(r0.cells[8])
-                    set_cell_width_dxa(prompt_cell, sum(mcq_widths[1:]))
-                    set_cell_shading(prompt_cell, "F2F2F2")
-                    prompt_cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
-                    set_cell_margins(prompt_cell, top=55, bottom=55, left=80, right=80)
-                    p_q = prompt_cell.paragraphs[0]
-                    set_p_rtl(p_q, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
-                    q_text = q.get("q") or q.get("statement") or ""
-                    add_q_run(p_q, q_text, size=12.5, bold=True, color=BLACK)
-                    add_question_image_docx(prompt_cell, q, max_width_cm=10.5, max_height_cm=4.6)
+                        # Populate options row: 4 pairs of letter + option text
+                        opts = (q.get("options") or [])[:4]
+                        while len(opts) < 4:
+                            opts.append("")
+                        for o_i, opt_val in enumerate(opts):
+                            c_let = r1.cells[1 + 2 * o_i]
+                            c_val = r1.cells[2 + 2 * o_i]
+                            c_let.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            c_val.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            set_cell_margins(c_let, top=45, bottom=45, left=30, right=30)
+                            set_cell_margins(c_val, top=45, bottom=45, left=60, right=60)
+                            p_l = c_let.paragraphs[0]
+                            set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+                            add_q_run(p_l, choices[o_i], size=12, bold=True, color=BLACK)
+                            p_v = c_val.paragraphs[0]
+                            set_p_rtl(p_v, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
+                            add_q_run(p_v, opt_val, size=12, bold=False, color=DARK)
 
-                    # Populate options row: 4 pairs of letter + option text
-                    opts = (q.get("options") or [])[:4]
-                    while len(opts) < 4:
-                        opts.append("")
-                    for o_i, opt_val in enumerate(opts):
-                        c_let = r1.cells[1 + 2 * o_i]
-                        c_val = r1.cells[2 + 2 * o_i]
-                        c_let.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                        c_val.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                        set_cell_margins(c_let, top=45, bottom=45, left=30, right=30)
-                        set_cell_margins(c_val, top=45, bottom=45, left=60, right=60)
-                        p_l = c_let.paragraphs[0]
-                        set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                        add_q_run(p_l, choices[o_i], size=12, bold=True, color=BLACK)
-                        p_v = c_val.paragraphs[0]
-                        set_p_rtl(p_v, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-                        add_q_run(p_v, opt_val, size=12, bold=False, color=DARK)
+                elif rtype == "tf":
+                    # 3-column .doc T/F Table: [1.4, 14.5, 2.6] = 18.5 cm
+                    tf_widths = [1.4, 14.5, 2.6]
+                    tf_tbl = doc.add_table(rows=len(ritems) + 1, cols=3)
+                    set_table_rtl(tf_tbl, borders=True, border_color="000000", col_widths_cm=tf_widths, outer_sz="6", inner_sz="4")
 
-            elif rtype == "tf":
-                # 3-column .doc T/F Table: [1.4, 14.5, 2.6] = 18.5 cm
-                tf_widths = [1.4, 14.5, 2.6]
-                tf_tbl = doc.add_table(rows=len(ritems) + 1, cols=3)
-                set_table_rtl(tf_tbl, borders=True, border_color="000000", col_widths_cm=tf_widths, outer_sz="6", inner_sz="4")
-
-                hdr_row = tf_tbl.rows[0]
-                prevent_row_split(hdr_row)
-                for ci, w in enumerate(tf_widths):
-                    set_cell_width_dxa(hdr_row.cells[ci], w)
-                merged_tf_hdr = hdr_row.cells[0].merge(hdr_row.cells[2])
-                set_cell_width_dxa(merged_tf_hdr, sum(tf_widths))
-                set_cell_shading(merged_tf_hdr, "F2F2F2")
-                set_cell_margins(merged_tf_hdr, top=50, bottom=50, left=80, right=80)
-                p_tfh = merged_tf_hdr.paragraphs[0]
-                set_p_rtl(p_tfh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                add_q_run(p_tfh, "ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:", size=12.5, bold=True, color=BLACK)
-
-                for r_i, q in enumerate(ritems, start=1):
-                    global_q_num += 1
-                    row = tf_tbl.rows[r_i]
-                    prevent_row_split(row)
+                    hdr_row = tf_tbl.rows[0]
+                    prevent_row_split(hdr_row)
                     for ci, w in enumerate(tf_widths):
-                        c = row.cells[ci]
-                        set_cell_width_dxa(c, w)
-                        c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                        set_cell_margins(c, top=50, bottom=50, left=70, right=70)
-                    p0 = row.cells[0].paragraphs[0]
-                    set_p_rtl(p0, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    add_q_run(p0, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+                        set_cell_width_dxa(hdr_row.cells[ci], w)
+                    merged_tf_hdr = hdr_row.cells[0].merge(hdr_row.cells[2])
+                    set_cell_width_dxa(merged_tf_hdr, sum(tf_widths))
+                    set_cell_shading(merged_tf_hdr, "F2F2F2")
+                    set_cell_margins(merged_tf_hdr, top=50, bottom=50, left=80, right=80)
+                    p_tfh = merged_tf_hdr.paragraphs[0]
+                    set_p_rtl(p_tfh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
+                    add_q_run(p_tfh, "ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:", size=12.5, bold=True, color=BLACK)
 
-                    p1 = row.cells[1].paragraphs[0]
-                    set_p_rtl(p1, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-                    add_q_run(p1, q.get("statement") or q.get("q") or "", size=12.5, bold=False, color=BLACK)
-                    add_question_image_docx(row.cells[1], q, max_width_cm=7.0, max_height_cm=3.5)
-
-                    p2 = row.cells[2].paragraphs[0]
-                    set_p_rtl(p2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    add_q_run(p2, "(          )", size=12.5, bold=True, color=BLACK)
-
-            elif rtype == "matching":
-                # 4-column Matching Table: [1.1, 7.3, 2.4, 7.7] = 18.5 cm
-                m_widths = [1.1, 7.3, 2.4, 7.7]
-                for q in ritems:
-                    global_q_num += 1
-                    r_items = q.get("rightItems") or []
-                    l_items = q.get("leftItems") or []
-                    row_count = max(len(r_items) + 1, len(l_items))
-                    m_tbl = doc.add_table(rows=row_count + 2, cols=4)
-                    set_table_rtl(m_tbl, borders=True, border_color="000000", col_widths_cm=m_widths, outer_sz="6", inner_sz="4")
-
-                    r_prompt = m_tbl.rows[0]
-                    prevent_row_split(r_prompt)
-                    for ci, w in enumerate(m_widths):
-                        set_cell_width_dxa(r_prompt.cells[ci], w)
-                    merged_mp = r_prompt.cells[0].merge(r_prompt.cells[3])
-                    set_cell_width_dxa(merged_mp, sum(m_widths))
-                    set_cell_shading(merged_mp, "F2F2F2")
-                    set_cell_margins(merged_mp, top=55, bottom=55, left=80, right=80)
-                    p_mp = merged_mp.paragraphs[0]
-                    set_p_rtl(p_mp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
-                    prompt_txt = q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:"
-                    add_q_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
-                    add_question_image_docx(merged_mp, q, max_width_cm=10.0, max_height_cm=4.2)
-
-                    r_hdr = m_tbl.rows[1]
-                    prevent_row_split(r_hdr)
-                    for ci, (w, lbl) in enumerate(zip(m_widths, ["م", "العمود (أ)", "رقم الإجابة", "العمود (ب)"])):
-                        c = r_hdr.cells[ci]
-                        set_cell_width_dxa(c, w)
-                        set_cell_shading(c, "F2F2F2")
-                        c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                        set_cell_margins(c, top=45, bottom=45, left=60, right=60)
-                        p_mh = c.paragraphs[0]
-                        set_p_rtl(p_mh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                        add_q_run(p_mh, lbl, size=12, bold=True, color=BLACK)
-
-                    for r_i in range(row_count):
-                        row = m_tbl.rows[r_i + 2]
+                    for r_i, q in enumerate(ritems, start=1):
+                        global_q_num += 1
+                        row = tf_tbl.rows[r_i]
                         prevent_row_split(row)
-                        has_r = r_i < len(r_items)
-                        has_l = r_i < len(l_items)
-                        vals = [
-                            format_stage_digits(str(r_i + 1), is_sec) if has_r else "",
-                            r_items[r_i] if has_r else "",
-                            "(          )",
-                            l_items[r_i] if has_l else "",
-                        ]
-                        for ci, w in enumerate(m_widths):
+                        for ci, w in enumerate(tf_widths):
                             c = row.cells[ci]
                             set_cell_width_dxa(c, w)
                             c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                            set_cell_margins(c, top=48, bottom=48, left=65, right=65)
-                            p_c = c.paragraphs[0]
-                            align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2) else WD_ALIGN_PARAGRAPH.RIGHT
-                            set_p_rtl(p_c, align, space_before=0, space_after=0)
-                            add_q_run(p_c, vals[ci], size=12, bold=(ci in (0, 2)), color=BLACK)
+                            set_cell_margins(c, top=50, bottom=50, left=70, right=70)
+                        p0 = row.cells[0].paragraphs[0]
+                        set_p_rtl(p0, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+                        add_q_run(p0, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
 
-            else:
-                # 2-column .doc Essay Table: [1.4, 17.1] = 18.5 cm
-                es_widths = [1.4, 17.1]
-                es_tbl = doc.add_table(rows=2 * len(ritems), cols=2)
-                set_table_rtl(es_tbl, borders=True, border_color="000000", col_widths_cm=es_widths, outer_sz="6", inner_sz="4")
+                        p1 = row.cells[1].paragraphs[0]
+                        set_p_rtl(p1, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
+                        add_q_run(p1, q.get("statement") or q.get("q") or "", size=12.5, bold=False, color=BLACK)
+                        add_question_image_docx(row.cells[1], q, max_width_cm=7.0, max_height_cm=3.5)
 
-                for idx_in_run, q in enumerate(ritems):
-                    global_q_num += 1
-                    r0 = es_tbl.rows[2 * idx_in_run]
-                    r1 = es_tbl.rows[2 * idx_in_run + 1]
-                    prevent_row_split(r0)
-                    prevent_row_split(r1)
-                    for ci, w in enumerate(es_widths):
-                        set_cell_width_dxa(r0.cells[ci], w)
-                        set_cell_width_dxa(r1.cells[ci], w)
+                        p2 = row.cells[2].paragraphs[0]
+                        set_p_rtl(p2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+                        add_q_run(p2, "(          )", size=12.5, bold=True, color=BLACK)
 
-                    set_vmerge(r0.cells[0], r1.cells[0])
-                    r0.cells[0].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                    set_cell_margins(r0.cells[0], top=50, bottom=50, left=50, right=50)
-                    set_cell_margins(r1.cells[0], top=50, bottom=50, left=50, right=50)
-                    set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-                    p_en = r0.cells[0].paragraphs[0]
-                    set_p_rtl(p_en, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                    add_q_run(p_en, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+                elif rtype == "matching":
+                    # 4-column Matching Table: [1.1, 7.3, 2.4, 7.7] = 18.5 cm
+                    m_widths = [1.1, 7.3, 2.4, 7.7]
+                    for q in ritems:
+                        global_q_num += 1
+                        r_items = q.get("rightItems") or []
+                        l_items = q.get("leftItems") or []
+                        row_count = max(len(r_items) + 1, len(l_items))
+                        m_tbl = doc.add_table(rows=row_count + 2, cols=4)
+                        set_table_rtl(m_tbl, borders=True, border_color="000000", col_widths_cm=m_widths, outer_sz="6", inner_sz="4")
 
-                    c_ep = r0.cells[1]
-                    set_cell_shading(c_ep, "F2F2F2")
-                    c_ep.vertical_alignment = WD_ALIGN_VERTICAL.TOP
-                    set_cell_margins(c_ep, top=55, bottom=55, left=80, right=80)
-                    p_ep = c_ep.paragraphs[0]
-                    set_p_rtl(p_ep, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
-                    add_q_run(p_ep, q.get("q") or q.get("statement") or "", size=12.5, bold=True, color=BLACK)
-                    add_question_image_docx(c_ep, q, max_width_cm=10.5, max_height_cm=4.6)
+                        r_prompt = m_tbl.rows[0]
+                        prevent_row_split(r_prompt)
+                        for ci, w in enumerate(m_widths):
+                            set_cell_width_dxa(r_prompt.cells[ci], w)
+                        merged_mp = r_prompt.cells[0].merge(r_prompt.cells[3])
+                        set_cell_width_dxa(merged_mp, sum(m_widths))
+                        set_cell_shading(merged_mp, "F2F2F2")
+                        set_cell_margins(merged_mp, top=55, bottom=55, left=80, right=80)
+                        p_mp = merged_mp.paragraphs[0]
+                        set_p_rtl(p_mp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
+                        prompt_txt = q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:"
+                        add_q_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
+                        add_question_image_docx(merged_mp, q, max_width_cm=10.0, max_height_cm=4.2)
 
-                    c_ea = r1.cells[1]
-                    c_ea.vertical_alignment = WD_ALIGN_VERTICAL.TOP
-                    set_cell_margins(c_ea, top=60, bottom=60, left=80, right=80)
-                    lines_count = max(2, min(6, int(round(to_number(q.get("lines", 3), 3)))))
-                    for l_i in range(lines_count):
-                        p_line = c_ea.paragraphs[0] if l_i == 0 else c_ea.add_paragraph()
-                        set_p_rtl(p_line, WD_ALIGN_PARAGRAPH.RIGHT, space_before=2, space_after=3, line_spacing=1.18)
-                        prefix = "الحل /  " if l_i == 0 else ""
-                        add_ar_run(p_line, prefix + ("." * 102), size=11.5, bold=(l_i == 0), color=MUTED)
+                        r_hdr = m_tbl.rows[1]
+                        prevent_row_split(r_hdr)
+                        for ci, (w, lbl) in enumerate(zip(m_widths, ["م", "العمود (أ)", "رقم الإجابة", "العمود (ب)"])):
+                            c = r_hdr.cells[ci]
+                            set_cell_width_dxa(c, w)
+                            set_cell_shading(c, "F2F2F2")
+                            c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            set_cell_margins(c, top=45, bottom=45, left=60, right=60)
+                            p_mh = c.paragraphs[0]
+                            set_p_rtl(p_mh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
+                            add_q_run(p_mh, lbl, size=12, bold=True, color=BLACK)
 
-            p_after_run = doc.add_paragraph()
-            set_p_rtl(p_after_run, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=3, line_spacing=1.0)
+                        for r_i in range(row_count):
+                            row = m_tbl.rows[r_i + 2]
+                            prevent_row_split(row)
+                            has_r = r_i < len(r_items)
+                            has_l = r_i < len(l_items)
+                            vals = [
+                                format_stage_digits(str(r_i + 1), is_sec) if has_r else "",
+                                r_items[r_i] if has_r else "",
+                                "(          )",
+                                l_items[r_i] if has_l else "",
+                            ]
+                            for ci, w in enumerate(m_widths):
+                                c = row.cells[ci]
+                                set_cell_width_dxa(c, w)
+                                c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                                set_cell_margins(c, top=48, bottom=48, left=65, right=65)
+                                p_c = c.paragraphs[0]
+                                align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2) else WD_ALIGN_PARAGRAPH.RIGHT
+                                set_p_rtl(p_c, align, space_before=0, space_after=0)
+                                add_q_run(p_c, vals[ci], size=12, bold=(ci in (0, 2)), color=BLACK)
+
+                else:
+                    # 2-column .doc Essay Table: [1.4, 17.1] = 18.5 cm
+                    es_widths = [1.4, 17.1]
+                    es_tbl = doc.add_table(rows=2 * len(ritems), cols=2)
+                    set_table_rtl(es_tbl, borders=True, border_color="000000", col_widths_cm=es_widths, outer_sz="6", inner_sz="4")
+
+                    for idx_in_run, q in enumerate(ritems):
+                        global_q_num += 1
+                        r0 = es_tbl.rows[2 * idx_in_run]
+                        r1 = es_tbl.rows[2 * idx_in_run + 1]
+                        prevent_row_split(r0)
+                        prevent_row_split(r1)
+                        for ci, w in enumerate(es_widths):
+                            set_cell_width_dxa(r0.cells[ci], w)
+                            set_cell_width_dxa(r1.cells[ci], w)
+
+                        set_vmerge(r0.cells[0], r1.cells[0])
+                        r0.cells[0].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                        set_cell_margins(r0.cells[0], top=50, bottom=50, left=50, right=50)
+                        set_cell_margins(r1.cells[0], top=50, bottom=50, left=50, right=50)
+                        set_p_rtl(r1.cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
+                        p_en = r0.cells[0].paragraphs[0]
+                        set_p_rtl(p_en, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
+                        add_q_run(p_en, format_stage_digits(str(global_q_num), is_sec), size=12.5, bold=True, color=BLACK)
+
+                        c_ep = r0.cells[1]
+                        set_cell_shading(c_ep, "F2F2F2")
+                        c_ep.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                        set_cell_margins(c_ep, top=55, bottom=55, left=80, right=80)
+                        p_ep = c_ep.paragraphs[0]
+                        set_p_rtl(p_ep, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
+                        add_q_run(p_ep, q.get("q") or q.get("statement") or "", size=12.5, bold=True, color=BLACK)
+                        add_question_image_docx(c_ep, q, max_width_cm=10.5, max_height_cm=4.6)
+
+                        c_ea = r1.cells[1]
+                        c_ea.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                        set_cell_margins(c_ea, top=60, bottom=60, left=80, right=80)
+                        lines_count = max(2, min(10, int(round(to_number(q.get("lines", 3), 3)))))
+                        for l_i in range(lines_count):
+                            p_line = c_ea.paragraphs[0] if l_i == 0 else c_ea.add_paragraph()
+                            set_p_rtl(p_line, WD_ALIGN_PARAGRAPH.RIGHT, space_before=2, space_after=3, line_spacing=1.18)
+                            prefix = "الحل /  " if l_i == 0 else ""
+                            add_ar_run(p_line, prefix + ("." * 102), size=11.5, bold=(l_i == 0), color=MUTED)
+
+                flat_cursor += len(ritems)
+                if flat_cursor not in docx_break_indices:
+                    p_after_run = doc.add_paragraph()
+                    set_p_rtl(p_after_run, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=3, line_spacing=1.0)
 
     # ---- 4. Closing Blessing + Teacher & Principal Signatures + Bottom Ribbon ----
     p_end = doc.add_paragraph()
@@ -1498,8 +1615,12 @@ def build_exam_html(payload):
             f'</div>'
         )
 
+    html_break_indices = _compute_page_breaks_py(sections, header, font_cfg)
+    html_cursor = 0
     for sec_obj in sections:
         items = sec_obj["items"]
+        sec_start_html = html_cursor
+        sec_brk_html = '<div class="page-break"></div>' if (items and sec_start_html in html_break_indices) else ""
         sec_marks = sum(to_number(q.get("marks", 1), 1.0) for q in items)
         sec_head = (
             f'<div class="sec-hdr-bar">'
@@ -1514,107 +1635,110 @@ def build_exam_html(payload):
         run_tables = []
         for run_grp in _split_type_runs(items):
             rtype = run_grp["type"]
-            ritems = run_grp["items"]
-            if rtype == "mcq":
-                tbodies = []
-                for q in ritems:
-                    global_q += 1
-                    q_text = _esc_html(q.get("q") or q.get("statement") or "", is_sec=is_sec)
-                    fig_html = render_pdf_fig_html(q)
-                    opts = (q.get("options") or [])[:4]
-                    while len(opts) < 4:
-                        opts.append("")
-                    opt_tds = "".join(
-                        f'<td class="mcq-let">{choices[i]}</td>'
-                        f'<td class="mcq-opt">{_esc_html(opt, is_sec=is_sec)}</td>'
-                        for i, opt in enumerate(opts)
-                    )
-                    tbodies.append(
-                        f'<tbody class="q-pair">'
-                        f'<tr>'
-                        f'<td rowspan="2" class="q-num-cell">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
-                        f'<td colspan="8" class="q-prompt-cell">{q_text}{fig_html}</td>'
-                        f'</tr>'
-                        f'<tr>{opt_tds}</tr>'
-                        f'</tbody>'
-                    )
-                run_tables.append(f'<table class="doc-mcq-tbl" dir="rtl">{"".join(tbodies)}</table>')
-            elif rtype == "tf":
-                rows_html = []
-                for q in ritems:
-                    global_q += 1
-                    fig_html = render_pdf_fig_html(q, "q-fig-tf")
-                    stmt = _esc_html(q.get("statement") or q.get("q") or "", is_sec=is_sec)
-                    rows_html.append(
-                        f'<tr>'
-                        f'<td class="tf-num">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
-                        f'<td class="tf-stmt">{stmt}{fig_html}</td>'
-                        f'<td class="tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
-                        f'</tr>'
-                    )
-                run_tables.append(
-                    f'<table class="doc-tf-tbl" dir="rtl">'
-                    f'<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>'
-                    f'<tbody>{"".join(rows_html)}</tbody>'
-                    f'</table>'
-                )
-            elif rtype == "matching":
-                for q in ritems:
-                    global_q += 1
-                    r_items = q.get("rightItems") or []
-                    l_items = q.get("leftItems") or []
-                    row_count = max(len(r_items) + 1, len(l_items))
-                    fig_html = render_pdf_fig_html(q, "q-fig-tf")
-                    prompt_html = _esc_html(q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:", is_sec=is_sec)
+            full_ritems = run_grp["items"]
+            for ritems, chunk_breaks in _split_run_by_breaks(full_ritems, html_cursor, sec_start_html, html_break_indices):
+                brk_prefix = '<div class="page-break"></div>' if chunk_breaks else ""
+                if rtype == "mcq":
+                    tbodies = []
+                    for q in ritems:
+                        global_q += 1
+                        q_text = _esc_html(q.get("q") or q.get("statement") or "", is_sec=is_sec)
+                        fig_html = render_pdf_fig_html(q)
+                        opts = (q.get("options") or [])[:4]
+                        while len(opts) < 4:
+                            opts.append("")
+                        opt_tds = "".join(
+                            f'<td class="mcq-let">{choices[i]}</td>'
+                            f'<td class="mcq-opt">{_esc_html(opt, is_sec=is_sec)}</td>'
+                            for i, opt in enumerate(opts)
+                        )
+                        tbodies.append(
+                            f'<tbody class="q-pair">'
+                            f'<tr>'
+                            f'<td rowspan="2" class="q-num-cell">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
+                            f'<td colspan="8" class="q-prompt-cell">{q_text}{fig_html}</td>'
+                            f'</tr>'
+                            f'<tr>{opt_tds}</tr>'
+                            f'</tbody>'
+                        )
+                    run_tables.append(f'{brk_prefix}<table class="doc-mcq-tbl" dir="rtl">{"".join(tbodies)}</table>')
+                elif rtype == "tf":
                     rows_html = []
-                    for r_i in range(row_count):
-                        has_r = r_i < len(r_items)
-                        has_l = r_i < len(l_items)
-                        r_num = _esc_html(str(r_i + 1), is_sec=is_sec) if has_r else ""
-                        r_txt = _esc_html(r_items[r_i], is_sec=is_sec) if has_r else ""
-                        l_txt = _esc_html(l_items[r_i], is_sec=is_sec) if has_l else ""
+                    for q in ritems:
+                        global_q += 1
+                        fig_html = render_pdf_fig_html(q, "q-fig-tf")
+                        stmt = _esc_html(q.get("statement") or q.get("q") or "", is_sec=is_sec)
                         rows_html.append(
                             f'<tr>'
-                            f'<td class="m-num">{r_num}</td>'
-                            f'<td class="m-right">{r_txt}</td>'
-                            f'<td class="m-mid">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
-                            f'<td class="m-left">{l_txt}</td>'
+                            f'<td class="tf-num">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
+                            f'<td class="tf-stmt">{stmt}{fig_html}</td>'
+                            f'<td class="tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
                             f'</tr>'
                         )
                     run_tables.append(
-                        f'<table class="doc-match-tbl" dir="rtl">'
-                        f'<thead>'
-                        f'<tr><th colspan="4" class="m-prompt">{_esc_html(str(global_q), is_sec=is_sec)} - {prompt_html}{fig_html}</th></tr>'
-                        f'<tr><th class="m-num">م</th><th class="m-right">العمود (أ)</th><th class="m-mid">رقم الإجابة</th><th class="m-left">العمود (ب)</th></tr>'
-                        f'</thead>'
+                        f'{brk_prefix}<table class="doc-tf-tbl" dir="rtl">'
+                        f'<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>'
                         f'<tbody>{"".join(rows_html)}</tbody>'
                         f'</table>'
                     )
-            else:
-                tbodies = []
-                for q in ritems:
-                    global_q += 1
-                    q_text = _esc_html(q.get("q") or q.get("statement") or "", is_sec=is_sec)
-                    fig_html = render_pdf_fig_html(q)
-                    lc = max(2, min(6, int(round(to_number(q.get("lines", 3), 3)))))
-                    lines_html = "".join(
-                        f'<div class="es-dot">{"<strong>الحل / </strong>" if li == 0 else ""}</div>'
-                        for li in range(lc)
-                    )
-                    tbodies.append(
-                        f'<tbody class="q-pair">'
-                        f'<tr>'
-                        f'<td rowspan="2" class="es-num">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
-                        f'<td class="es-prompt">{q_text}{fig_html}</td>'
-                        f'</tr>'
-                        f'<tr>'
-                        f'<td class="es-sol">{lines_html}</td>'
-                        f'</tr>'
-                        f'</tbody>'
-                    )
-                run_tables.append(f'<table class="doc-es-tbl" dir="rtl">{"".join(tbodies)}</table>')
+                elif rtype == "matching":
+                    for q in ritems:
+                        global_q += 1
+                        r_items = q.get("rightItems") or []
+                        l_items = q.get("leftItems") or []
+                        row_count = max(len(r_items) + 1, len(l_items))
+                        fig_html = render_pdf_fig_html(q, "q-fig-tf")
+                        prompt_html = _esc_html(q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:", is_sec=is_sec)
+                        rows_html = []
+                        for r_i in range(row_count):
+                            has_r = r_i < len(r_items)
+                            has_l = r_i < len(l_items)
+                            r_num = _esc_html(str(r_i + 1), is_sec=is_sec) if has_r else ""
+                            r_txt = _esc_html(r_items[r_i], is_sec=is_sec) if has_r else ""
+                            l_txt = _esc_html(l_items[r_i], is_sec=is_sec) if has_l else ""
+                            rows_html.append(
+                                f'<tr>'
+                                f'<td class="m-num">{r_num}</td>'
+                                f'<td class="m-right">{r_txt}</td>'
+                                f'<td class="m-mid">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
+                                f'<td class="m-left">{l_txt}</td>'
+                                f'</tr>'
+                            )
+                        run_tables.append(
+                            f'{brk_prefix}<table class="doc-match-tbl" dir="rtl">'
+                            f'<thead>'
+                            f'<tr><th colspan="4" class="m-prompt">{_esc_html(str(global_q), is_sec=is_sec)} - {prompt_html}{fig_html}</th></tr>'
+                            f'<tr><th class="m-num">م</th><th class="m-right">العمود (أ)</th><th class="m-mid">رقم الإجابة</th><th class="m-left">العمود (ب)</th></tr>'
+                            f'</thead>'
+                            f'<tbody>{"".join(rows_html)}</tbody>'
+                            f'</table>'
+                        )
+                else:
+                    tbodies = []
+                    for q in ritems:
+                        global_q += 1
+                        q_text = _esc_html(q.get("q") or q.get("statement") or "", is_sec=is_sec)
+                        fig_html = render_pdf_fig_html(q)
+                        lc = max(2, min(10, int(round(to_number(q.get("lines", 3), 3)))))
+                        lines_html = "".join(
+                            f'<div class="es-dot">{"<strong>الحل / </strong>" if li == 0 else ""}</div>'
+                            for li in range(lc)
+                        )
+                        tbodies.append(
+                            f'<tbody class="q-pair">'
+                            f'<tr>'
+                            f'<td rowspan="2" class="es-num">{_esc_html(str(global_q), is_sec=is_sec)}</td>'
+                            f'<td class="es-prompt">{q_text}{fig_html}</td>'
+                            f'</tr>'
+                            f'<tr>'
+                            f'<td class="es-sol">{lines_html}</td>'
+                            f'</tr>'
+                            f'</tbody>'
+                        )
+                    run_tables.append(f'{brk_prefix}<table class="doc-es-tbl" dir="rtl">{"".join(tbodies)}</table>')
+                html_cursor += len(ritems)
 
-        sections_html.append(f'<section class="exam-sec">{sec_head}{"".join(run_tables)}</section>')
+        sections_html.append(f'{sec_brk_html}<section class="exam-sec">{sec_head}{"".join(run_tables)}</section>')
 
     answer_key_html = ""
     if include_answer_key and questions:
@@ -1786,7 +1910,7 @@ def build_exam_html(payload):
   .doc-mcq-tbl, .doc-tf-tbl, .doc-es-tbl, .doc-match-tbl {{
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 6px;
+    margin-bottom: {font_cfg['gapPx']}px;
     border: 1.2px solid #000000;
   }}
   tbody.q-pair {{ break-inside: avoid; page-break-inside: avoid; }}

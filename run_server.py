@@ -290,13 +290,16 @@ def _esc_html(s, is_sec=False):
         text,
     )
 
-    # 3) Secondary powers
+    # 3) Secondary powers (unwrap nested <span class="sec-base"> before escaping so n²/x² render cleanly)
+    def _clean_sec_pow_base(raw_base):
+        return re.sub(r'<span\s+class="[^"]*\bsec-base\b[^"]*"[^>]*>([\s\S]*?)</span>', r'\1', raw_base)
+
     text = re.sub(
         r'<span class="sec-pow"[^>]*>([\s\S]*?)<sup[^>]*>([\s\S]*?)</sup></span>',
         lambda m: _keep(
-            f'<span class="sec-pow">{_esc_plain(m.group(1), True)}<sup>{_esc_plain(m.group(2), True)}</sup></span>'
+            f'<span class="sec-pow">{_esc_plain(_clean_sec_pow_base(m.group(1)), True)}<sup>{_esc_plain(m.group(2), True)}</sup></span>'
             if is_sec
-            else f'<span class="ar-pow"><span class="ar-base">{_esc_plain(m.group(1), False)}</span><sup class="ar-exp">{_esc_plain(m.group(2), False)}</sup></span>'
+            else f'<span class="ar-pow"><span class="ar-base">{_esc_plain(_clean_sec_pow_base(m.group(1)), False)}</span><sup class="ar-exp">{_esc_plain(m.group(2), False)}</sup></span>'
         ),
         text,
     )
@@ -324,22 +327,32 @@ def _esc_html(s, is_sec=False):
         text,
     )
 
-    # 6) Secondary LTR math wrappers (preserve on secondary, unwrap on elementary/middle)
+    # 6) Secondary LTR math wrappers & nested sec-base (preserve on secondary, unwrap on elementary/middle)
     def _restore_inner(raw_inner):
         esc_in = _esc_plain(raw_inner, is_sec=is_sec)
-        for ph, val in saved:
-            esc_in = esc_in.replace(ph, val)
+        for _ in range(3):
+            prev_in = esc_in
+            for ph, val in saved:
+                esc_in = esc_in.replace(ph, val)
+            if esc_in == prev_in:
+                break
         return esc_in
 
     text = re.sub(
-        r'<span class="(sec-math|ltr-math)"[^>]*>([\s\S]*?)</span>',
-        lambda m: _keep(
-            f'<span class="{m.group(1)}" dir="ltr">{_restore_inner(m.group(2))}</span>'
-            if is_sec
-            else _restore_inner(m.group(2))
-        ),
+        r'<span\s+class="[^"]*\bsec-base\b[^"]*"[^>]*>([\s\S]*?)</span>',
+        lambda m: _keep(f'<span class="sec-base">{_restore_inner(m.group(1))}</span>' if is_sec else _restore_inner(m.group(1))),
         text,
     )
+    for _ in range(2):
+        text = re.sub(
+            r'<span\s+class="([^"]*(?:sec-math|ltr-math)[^"]*)"[^>]*>([\s\S]*?)</span>',
+            lambda m: _keep(
+                f'<span class="{m.group(1)}" dir="ltr">{_restore_inner(m.group(2))}</span>'
+                if is_sec
+                else _restore_inner(m.group(2))
+            ),
+            text,
+        )
 
     text = _esc_plain(text, is_sec=is_sec)
     for _ in range(3):
@@ -446,11 +459,12 @@ def _resolve_exam_font_cfg(options):
         raw_sz = float(o.get("mathFontSize", 12))
     except (TypeError, ValueError):
         raw_sz = 12.0
-    math_size = raw_sz if 9.0 <= raw_sz <= 20.0 else 12.0
+    math_size = raw_sz if 7.0 <= raw_sz <= 20.0 else 12.0
     math_style = o.get("mathFontStyle") if o.get("mathFontStyle") in ("normal", "bold", "italic", "bold-italic") else "normal"
     math_scope = o.get("mathFontScope") if o.get("mathFontScope") in ("all", "math") else "all"
     gap_key = o.get("questionGap") if o.get("questionGap") in ("compact", "normal", "wide", "extra") else "normal"
     gap_map = {"compact": 4, "normal": 10, "wide": 20, "extra": 38}
+    gap_tw_map = {"compact": 50, "normal": 120, "wide": 240, "extra": 460}
     raw_tp = o.get("targetPages")
     target_pages = 0
     if raw_tp is not None and str(raw_tp) != "auto" and str(raw_tp).strip() != "":
@@ -460,6 +474,14 @@ def _resolve_exam_font_cfg(options):
                 target_pages = tp_val
         except (TypeError, ValueError):
             target_pages = 0
+    scale_override = None
+    if o.get("_scaleOverride") is not None:
+        try:
+            sv = float(o.get("_scaleOverride"))
+            if 0.25 <= sv <= 1.6:
+                scale_override = sv
+        except (TypeError, ValueError):
+            scale_override = None
     return {
         "mathFont": math_font,
         "mathFontSize": math_size,
@@ -467,19 +489,34 @@ def _resolve_exam_font_cfg(options):
         "mathFontScope": math_scope,
         "questionGap": gap_key,
         "gapPx": gap_map[gap_key],
+        "gapTw": gap_tw_map[gap_key],
         "targetPages": target_pages,
         "isBold": math_style in ("bold", "bold-italic"),
         "isItalic": math_style in ("italic", "bold-italic"),
         "sizeDelta": math_size - 12.0,
+        "baseSizeDelta": math_size - 12.0,
+        "bodyFontPx": 11.5,
         "marginMm": 8.0,
+        "padMm": 4.0,
+        "docxMarTw": 680,
+        "docxTopMarTw": 680,
+        "docxBotMarTw": 680,
+        "docxFooterTw": 300,
+        "docxBorderSpace": 18,
+        "docxLineTw": 0,
         "figScale": 1.0,
         "fontScale": 1.0,
         "hdrScale": 1.0,
+        "scale": 1.0,
         "padPx": 4,
         "padTw": 48,
-        "lineHeight": 1.45,
+        "lineHeight": 1.48,
         "essayDotH": 22,
+        "solBeforeTw": 20,
+        "solAfterTw": 25,
         "strictScaled": False,
+        "docArabicFont": str(o.get("docArabicFont") or "Traditional Arabic"),
+        "scaleOverride": scale_override,
     }
 
 
@@ -577,165 +614,285 @@ def _split_type_runs(items):
     return runs
 
 
+def _get_font_height_factor_py(font_name):
+    f = str(font_name or "").lower()
+    if "cairo" in f:
+        return 1.32
+    if any(k in f for k in ("arial", "tahoma", "calibri", "segoe")):
+        return 1.12
+    if "majalla" in f or "amiri" in f:
+        return 1.14
+    return 1.0
+
+
 def _build_scaled_layout_cfg_py(base_cfg, scale):
     c = dict(base_cfg)
     if abs(scale - 1.0) < 0.015:
         return c
     c["strictScaled"] = True
     c["scale"] = scale
+    c["baseSizeDelta"] = float(base_cfg.get("sizeDelta", 0.0))
     if scale < 1.0:
-        f_scale = max(0.54, scale)
+        f_scale = max(0.40, scale ** 0.90)
         c["fontScale"] = f_scale
-        c["mathFontSize"] = max(8.5, min(20.0, round(float(base_cfg["mathFontSize"]) * f_scale * 2) / 2.0))
+        c["bodyFontPx"] = max(7.2, round(11.5 * f_scale, 1))
+        c["mathFontSize"] = max(7.0, min(20.0, round(float(base_cfg["mathFontSize"]) * f_scale * 2) / 2.0))
         c["sizeDelta"] = c["mathFontSize"] - 12.0
-        c["figScale"] = max(0.38, round(scale * 0.92, 2))
-        c["hdrScale"] = max(0.65, round(scale ** 0.72, 2))
-        c["padPx"] = max(2, int(round(4 * (scale ** 0.85))))
-        c["padTw"] = max(16, int(round(48 * (scale ** 0.9))))
-        c["lineHeight"] = max(1.18, round(1.45 - (1.0 - scale) * 0.55, 2))
-        c["gapPx"] = max(2, int(round(base_cfg["gapPx"] * (scale ** 1.35))))
-        c["essayDotH"] = max(13, int(round(22 * (scale ** 0.9))))
-        c["marginMm"] = 5.0 if scale <= 0.88 else float(base_cfg.get("marginMm", 8.0))
+        c["figScale"] = max(0.28, round(scale ** 1.05, 2))
+        c["hdrScale"] = max(0.55, round(scale ** 0.72, 2))
+        c["padPx"] = max(1, int(round(5 * (scale ** 0.95))))
+        c["padTw"] = max(10, int(round(48 * (scale ** 0.95))))
+        c["lineHeight"] = max(1.12, round(1.48 - (1.0 - scale) * 0.56, 2))
+        c["docxLineTw"] = max(205, int(round(256 - (1.0 - scale) * 80)))
+        c["gapPx"] = max(2, int(round(base_cfg["gapPx"] * (scale ** 1.45))))
+        c["gapTw"] = max(18, int(round(int(base_cfg.get("gapTw", 120)) * (scale ** 1.45))))
+        c["essayDotH"] = max(11, int(round(22 * (scale ** 0.95))))
+        c["solBeforeTw"] = max(4, int(round(20 * (scale ** 1.1))))
+        c["solAfterTw"] = max(4, int(round(25 * (scale ** 1.1))))
+        if scale < 0.94:
+            c["marginMm"] = min(float(base_cfg.get("marginMm", 8.0)), 5.0)
+            c["padMm"] = 2.5
+            c["docxMarTw"] = min(int(base_cfg.get("docxMarTw", 680)), 420)
+            c["docxTopMarTw"] = 360
+            c["docxBotMarTw"] = 450
+            c["docxFooterTw"] = 170
+            c["docxBorderSpace"] = 10
     else:
-        up_font = min(1.12, scale)
+        up_font = min(1.15, scale)
         c["fontScale"] = up_font
+        c["bodyFontPx"] = min(14.0, round(11.5 * min(1.18, scale), 1))
         c["mathFontSize"] = min(20.0, round(float(base_cfg["mathFontSize"]) * up_font * 2) / 2.0)
         c["sizeDelta"] = c["mathFontSize"] - 12.0
-        c["figScale"] = min(1.18, round(scale, 2))
+        c["figScale"] = min(1.25, round(scale, 2))
         c["hdrScale"] = 1.0
-        c["padPx"] = min(8, int(round(4 * scale)))
-        c["padTw"] = min(90, int(round(48 * scale)))
-        c["lineHeight"] = min(1.75, round(1.45 * (scale ** 0.45), 2))
-        c["gapPx"] = min(44, max(int(base_cfg["gapPx"]), int(round(base_cfg["gapPx"] * (scale ** 1.6)))))
-        c["essayDotH"] = min(28, int(round(22 * (scale ** 0.75))))
+        c["padPx"] = min(11, int(round(5 * scale)))
+        c["padTw"] = min(105, int(round(48 * scale)))
+        c["lineHeight"] = min(1.85, round(1.48 * (scale ** 0.45), 2))
+        c["docxLineTw"] = min(280, int(round(240 * (scale ** 0.25))))
+        c["gapPx"] = min(52, max(int(base_cfg["gapPx"]), int(round(base_cfg["gapPx"] * (scale ** 1.6)))))
+        c["gapTw"] = min(620, max(int(base_cfg.get("gapTw", 120)), int(round(int(base_cfg.get("gapTw", 120)) * (scale ** 1.6)))))
+        c["essayDotH"] = min(34, int(round(22 * (scale ** 0.85))))
+        c["solBeforeTw"] = min(45, int(round(20 * scale)))
+        c["solAfterTw"] = min(55, int(round(25 * scale)))
     return c
 
 
-def _estimate_question_weight_py(q, font_cfg):
-    f_scale = max(0.54, float(font_cfg.get("mathFontSize", 15)) / 15.0)
+def _estimate_question_weight_py(q, font_cfg, no_gap=False, is_first_tf_in_run=False, show_match_prompt=False):
+    if not q:
+        return 900
+    f_scale = float(font_cfg.get("fontScale", 1.0))
     fig_s = float(font_cfg.get("figScale", 1.0))
-    lh_ratio = float(font_cfg.get("lineHeight", 1.45)) / 1.45
-    pad_delta = (float(font_cfg.get("padPx", 4)) - 4.0) * 2.2
-    dot_h = float(font_cfg.get("essayDotH", 22))
-    gap = int(font_cfg.get("gapPx", 10))
-    q_str = re.sub(r"<[^>]+>", "", str((q or {}).get("q") or (q or {}).get("statement") or ""))
-    chars_per_line = max(38, int(round(64 / max(0.55, f_scale))))
-    extra_lines = max(0, len(q_str) // chars_per_line)
-    has_img = bool((q or {}).get("image") or (q or {}).get("fig"))
-    qt = (q or {}).get("type")
-    img_h = (112 if (qt == "tf" or _is_matching_q(q)) else 158) * fig_s if has_img else 0.0
+    is_all = font_cfg.get("mathFontScope") == "all"
+    pad_tw = float(font_cfg.get("padTw", 48))
+    line_tw = float(font_cfg.get("docxLineTw") or 0)
+    line_tw_factor = (line_tw / 240.0) if line_tw > 0 else 1.08
+    eff_fam = font_cfg.get("mathFont") if (font_cfg.get("mathFont") and font_cfg.get("mathFont") != "auto") else font_cfg.get("docArabicFont", "Traditional Arabic")
+    fam_mult = _get_font_height_factor_py(eff_fam)
+
+    body_pt = float(font_cfg.get("mathFontSize", 12.0)) if is_all else max(7.0, 10.5 * f_scale)
+    line_h = max(150.0, body_pt * 20.0 * 1.18 * fam_mult * line_tw_factor)
+
+    raw_q = str(q.get("q") or q.get("statement") or "")
+    text_len = len(re.sub(r"<[^>]+>", "", raw_q))
+    has_tall = bool(re.search(r"\\(?:d?frac|sqrt|sum|int|lim)|ar-frac|ar-mixed|\$|\^|ar-pow|sec-pow", raw_q))
+    math_boost = int(round(body_pt * 8.0)) if has_tall else 0
+    prompt_cpl = max(36, int(round(62.0 * (10.5 / max(7.0, body_pt)) * (1.0 / min(1.22, fam_mult)))))
+    prompt_lines = max(1, (max(1, text_len) + prompt_cpl - 1) // prompt_cpl)
+
+    img_src = q.get("image") or q.get("fig") or ""
+    img_tw = 0.0
+    if img_src:
+        qt = q.get("type")
+        is_compact = (qt == "tf") or _is_matching_q(q)
+        max_w_cm = max(2.6, 6.8 * fig_s) if is_compact else max(3.0, 10.2 * fig_s)
+        max_h_cm = max(0.95, 3.2 * fig_s) if is_compact else max(1.1, 4.4 * fig_s)
+        img_bytes, _ = resolve_image_bytes(img_src) if isinstance(img_src, str) else (None, None)
+        if img_bytes:
+            try:
+                from PIL import Image
+                with Image.open(io.BytesIO(img_bytes)) as im:
+                    w_px, h_px = im.size
+                cm_per_px = 2.54 / 96.0
+                nat_w = max(0.1, w_px * cm_per_px)
+                nat_h = max(0.1, h_px * cm_per_px)
+                fit_s = min(max_w_cm / nat_w, max_h_cm / nat_h, 1.0)
+                img_tw = nat_h * fit_s * 567.0 + 90.0
+            except Exception:
+                img_tw = max_h_cm * 0.88 * 567.0 + 90.0
+        else:
+            img_tw = max_h_cm * 0.88 * 567.0 + 90.0
+        if q.get("imageCaption"):
+            img_tw += 210.0
+
+    gap_tw = 0.0 if no_gap else float(font_cfg.get("gapTw", 120))
+    qt = q.get("type")
     if qt == "mcq":
-        opts = (q or {}).get("options") or []
-        max_opt = max((len(str(x or "")) for x in opts), default=0)
-        opt_cpl = max(12, int(round(22 / max(0.55, f_scale))))
-        opt_extra = (((max_opt - opt_cpl + opt_cpl - 1) // opt_cpl) * 18 * f_scale * lh_ratio) if max_opt > opt_cpl else 0
-        body_h = (76 + extra_lines * 21) * f_scale * lh_ratio + opt_extra + img_h + pad_delta * 2
+        opts = q.get("options") or []
+        opt_pt = body_pt if is_all else max(7.0, 10.0 * f_scale)
+        opt_cpl = max(9, int(round(15.5 * (10.0 / max(7.0, opt_pt)) * (1.0 / min(1.22, fam_mult)))))
+        max_opt_lines = 1
+        opt_tall = False
+        for o_val in opts:
+            os_txt = str(o_val or "")
+            cl_len = len(re.sub(r"<[^>]+>", "", os_txt))
+            max_opt_lines = max(max_opt_lines, (max(1, cl_len) + opt_cpl - 1) // opt_cpl)
+            if re.search(r"\\(?:d?frac|sqrt)|ar-frac|\^|ar-pow", os_txt):
+                opt_tall = True
+        row0 = prompt_lines * line_h + math_boost + img_tw + pad_tw * 2 + 40
+        opt_line_h = max(145.0, opt_pt * 20.0 * 1.15 * fam_mult * line_tw_factor)
+        row1 = max_opt_lines * opt_line_h + (90.0 if opt_tall else 0.0) + pad_tw * 2 + 40
+        body_tw = row0 + row1 + 80
     elif qt == "tf":
-        body_h = (44 + extra_lines * 19) * f_scale * lh_ratio + img_h + pad_delta
+        tf_hdr = (line_h + pad_tw * 2 + 50) if is_first_tf_in_run else 0.0
+        body_tw = tf_hdr + prompt_lines * line_h + math_boost + img_tw + pad_tw * 2 + 40
     elif _is_matching_q(q):
-        rc = max(len((q or {}).get("rightItems") or []), len((q or {}).get("leftItems") or []), 3)
-        body_h = (44 + rc * (26 * f_scale * lh_ratio + pad_delta * 0.6) + extra_lines * 18 * f_scale) + img_h
+        rc = max(len(q.get("rightItems") or []), len(q.get("leftItems") or []), 3)
+        hdr_row = line_h + pad_tw * 2 + 50
+        p_row = (prompt_lines * line_h + img_tw + pad_tw * 2 + 40) if show_match_prompt else 0.0
+        row_h = max(175.0, line_h + pad_tw * 2 + 30)
+        body_tw = p_row + hdr_row + rc * row_h + 60
     else:
-        lc = max(2, min(10, int(round(to_number((q or {}).get("lines", 3), 3)))))
-        body_h = (44 + extra_lines * 21) * f_scale * lh_ratio + lc * (dot_h + 2) + img_h + pad_delta * 2
-    return max(24, int(round(body_h + gap)))
+        lc = max(2, min(10, int(round(to_number(q.get("lines", 3), 3)))))
+        dot_pt = max(7.0, round(10.0 * f_scale * 2.0) / 2.0)
+        sol_bef = float(font_cfg.get("solBeforeTw", 20))
+        sol_aft = float(font_cfg.get("solAfterTw", 25))
+        per_dot = dot_pt * 20.0 * 1.15 * line_tw_factor + sol_bef + sol_aft
+        row0 = prompt_lines * line_h + math_boost + img_tw + pad_tw * 2 + 40
+        row1 = lc * per_dot + pad_tw * 2 + 40
+        body_tw = row0 + row1 + 80
+    return max(220, int(round(body_tw + gap_tw)))
 
 
 def _compute_page_breaks_py(sections, header, font_cfg):
     include_header = bool((header or {}).get("includeHeader", True))
+    include_ribbons = bool((header or {}).get("includeRibbons", True))
     include_student = bool((header or {}).get("includeStudentBox", True))
+    include_teacher = bool((header or {}).get("includeTeacher", True))
+    include_principal = bool((header or {}).get("includePrincipal", True))
     has_ins = bool(((header or {}).get("instructions") or "").strip())
-    base_p1_ov = (148 if include_header else 10) + (58 if include_student else 0) + (26 if has_ins else 0) + 18
-    base_close_ov = 85
+    has_custom_hdr = bool(((header or {}).get("customFullHeaderDataUrl") or "").strip())
+    base_p1_ov = (
+        (640 if include_ribbons else 40)
+        + ((1900 if has_custom_hdr else 1780) if include_header else 40)
+        + (820 if include_student else 0)
+        + (420 if has_ins else 0)
+        + 200
+    )
+    base_close_ov = 460 + (620 if (include_teacher or include_principal) else 0) + (540 if include_ribbons else 0) + 160
 
     raw_items = []
     for sec in sections:
         items = sec.get("items") or []
-        for qi, q in enumerate(items):
-            raw_items.append((q, qi == 0))
+        runs = _split_type_runs(items)
+        flat_in_sec = 0
+        for rg in runs:
+            r_items = rg["items"]
+            for idx_r, q in enumerate(r_items):
+                raw_items.append((q, flat_in_sec == 0, idx_r, rg["type"] == "tf", idx_r == len(r_items) - 1, len(r_items)))
+                flat_in_sec += 1
 
     n = len(raw_items)
-    break_indices = {i for i in range(1, n) if raw_items[i][0] and raw_items[i][0].get("pageBreakBefore")}
+    manual_breaks = {i for i in range(1, n) if raw_items[i][0] and raw_items[i][0].get("pageBreakBefore")}
     if n < 2:
-        return break_indices, font_cfg
+        if font_cfg.get("scaleOverride") is not None:
+            return manual_breaks, _build_scaled_layout_cfg_py(font_cfg, float(font_cfg["scaleOverride"]))
+        return manual_breaks, font_cfg
+
+    if font_cfg.get("scaleOverride") is not None:
+        return manual_breaks, _build_scaled_layout_cfg_py(font_cfg, float(font_cfg["scaleOverride"]))
 
     def _sim(eff):
         hs = float(eff.get("hdrScale", 1.0))
+        top_tw = float(eff.get("docxTopMarTw", eff.get("docxMarTw", 680)))
+        bot_tw = float(eff.get("docxBotMarTw", eff.get("docxMarTw", 680)))
+        foot_tw = float(eff.get("docxFooterTw", 300))
+        raw_usable = 16838.0 - top_tw - max(bot_tw, foot_tw + 220.0) - 240.0
+        safe_cap = int(round(raw_usable * 0.94))
         p1_ov = int(round(base_p1_ov * hs))
         cl_ov = int(round(base_close_ov * hs))
-        safe_cap = int(round(950 - max(0.0, float(eff.get("marginMm", 8.0)) - 5.0) * 11))
-        weights = [_estimate_question_weight_py(q, eff) + (int(round(48 * hs)) if is_s else 0) for q, is_s in raw_items]
+        weights = []
+        for q, is_sec_first, idx_r, is_tf, is_last_in_run, run_len in raw_items:
+            sec_b = int(round(880 * hs)) if is_sec_first else 0
+            show_mp = bool(q and _is_matching_q(q) and (run_len > 1 or q.get("image") or q.get("fig") or (not _is_default_matching_prompt(q.get("q") or q.get("statement") or ""))))
+            weights.append(_estimate_question_weight_py(q, eff, no_gap=(is_tf and not is_last_in_run), is_first_tf_in_run=(is_tf and idx_r == 0), show_match_prompt=show_mp) + sec_b)
         return p1_ov, cl_ov, safe_cap, weights
 
-    def _greedy_cnt(p1_ov, cl_ov, safe_cap, weights):
+    def _sim_pages(p1_ov, cl_ov, safe_cap, weights, flags):
         pages = 1
         used = p1_ov
+        last_q_page = 1
         for i in range(n):
             w = weights[i]
             if i > 0:
-                if raw_items[i][0] and raw_items[i][0].get("pageBreakBefore"):
+                if i in flags:
                     pages += 1
                     used = 0
-                elif used + w > safe_cap and used > 80:
+                elif used + w > safe_cap and used > 1200:
                     pages += 1
                     used = 0
+            last_q_page = pages
             used += w
-        if used + cl_ov > safe_cap + 20:
+        if used + cl_ov > safe_cap:
             pages += 1
-        return pages
+        return pages, last_q_page
 
+    break_indices = set(manual_breaks)
     eff_cfg = font_cfg
     target_p = int(font_cfg.get("targetPages") or 0)
     if target_p >= 2:
-        scale_grid = [1.0, 0.94, 0.88, 0.82, 0.76, 0.70, 0.65, 0.60, 0.56, 0.52, 0.48, 0.45]
-        chosen_s = scale_grid[-1]
-        for s in scale_grid:
-            cand = _build_scaled_layout_cfg_py(font_cfg, s)
-            if _greedy_cnt(*_sim(cand)) <= target_p:
-                chosen_s = s
-                eff_cfg = cand
-                break
-        if chosen_s >= 1.0 and n >= target_p:
-            p1_ov, cl_ov, safe_cap, weights = _sim(eff_cfg)
-            if p1_ov + cl_ov + sum(weights) < target_p * safe_cap * 0.62:
-                up = _build_scaled_layout_cfg_py(font_cfg, 1.1)
-                if _greedy_cnt(*_sim(up)) <= target_p:
-                    eff_cfg = up
-        elif chosen_s == scale_grid[-1]:
-            eff_cfg = _build_scaled_layout_cfg_py(font_cfg, chosen_s)
-
-        p1_ov, cl_ov, safe_cap, weights = _sim(eff_cfg)
-        k_pages = min(target_p, n)
-        prefix = [0]
-        for w in weights:
-            prefix.append(prefix[-1] + w)
-        ideal = (p1_ov + prefix[n] + cl_ov) / k_pages
-        page_max = []
-        for p in range(k_pages):
-            cap = safe_cap - (p1_ov if p == 0 else 0) - (cl_ov if p == k_pages - 1 else 0)
-            page_max.append(max(60, cap))
-        inf = 1e15
-        dp = [[inf] * (n + 1) for _ in range(k_pages + 1)]
-        parent = [[-1] * (n + 1) for _ in range(k_pages + 1)]
-        dp[0][0] = 0.0
-        for p in range(1, k_pages + 1):
-            extra_ov = (p1_ov if p == 1 else 0) + (cl_ov if p == k_pages else 0)
-            for end in range(p, n - (k_pages - p) + 1):
-                for start in range(p - 1, end):
-                    if dp[p - 1][start] >= inf:
-                        continue
-                    seg_w = prefix[end] - prefix[start]
-                    pen = ((seg_w - page_max[p - 1]) ** 2) * 1000 if seg_w > page_max[p - 1] else 0.0
-                    cost = dp[p - 1][start] + pen + ((seg_w + extra_ov) - ideal) ** 2
-                    if cost < dp[p][end]:
-                        dp[p][end] = cost
-                        parent[p][end] = start
-        cur_end = n
-        for p in range(k_pages, 1, -1):
-            prev_start = parent[p][cur_end]
-            if 0 < prev_start < n:
-                break_indices.add(prev_start)
-            cur_end = prev_start if prev_start > 0 else (p - 1)
+        base_pages, _ = _sim_pages(*_sim(font_cfg), manual_breaks)
+        if base_pages > target_p:
+            # Compress via continuous flow ONLY (ZERO automatic hard page breaks!)
+            scale_grid = [1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.76, 0.72, 0.68, 0.64, 0.60, 0.56, 0.52, 0.48, 0.44, 0.40, 0.36, 0.34]
+            eff_cfg = _build_scaled_layout_cfg_py(font_cfg, scale_grid[-1])
+            for s in scale_grid:
+                cand = _build_scaled_layout_cfg_py(font_cfg, s)
+                cp, _ = _sim_pages(*_sim(cand), manual_breaks)
+                if cp <= target_p:
+                    eff_cfg = cand
+                    break
+        elif base_pages < target_p:
+            expand_grid = [1.06, 1.12, 1.18, 1.25, 1.32, 1.40, 1.48]
+            hit_target = False
+            best_exp = font_cfg
+            for s in expand_grid:
+                cand = _build_scaled_layout_cfg_py(font_cfg, s)
+                cp, lqp = _sim_pages(*_sim(cand), manual_breaks)
+                if cp <= target_p:
+                    best_exp = cand
+                    if cp == target_p and lqp == target_p:
+                        hit_target = True
+                else:
+                    break
+            eff_cfg = best_exp
+            if (not hit_target) and n >= target_p:
+                p1_ov, cl_ov, safe_cap, weights = _sim(eff_cfg)
+                k_pages = min(target_p, n)
+                prefix = [0]
+                for w in weights:
+                    prefix.append(prefix[-1] + w)
+                ideal = (p1_ov + prefix[n] + cl_ov) / k_pages
+                inf = 1e15
+                dp = [[inf] * (n + 1) for _ in range(k_pages + 1)]
+                parent = [[-1] * (n + 1) for _ in range(k_pages + 1)]
+                dp[0][0] = 0.0
+                for p in range(1, k_pages + 1):
+                    extra_ov = (p1_ov if p == 1 else 0) + (cl_ov if p == k_pages else 0)
+                    for end in range(p, n - (k_pages - p) + 1):
+                        for start in range(p - 1, end):
+                            if dp[p - 1][start] >= inf:
+                                continue
+                            seg_w = prefix[end] - prefix[start]
+                            cost = dp[p - 1][start] + ((seg_w + extra_ov) - ideal) ** 2
+                            if cost < dp[p][end]:
+                                dp[p][end] = cost
+                                parent[p][end] = start
+                cur_end = n
+                for p in range(k_pages, 1, -1):
+                    prev_start = parent[p][cur_end]
+                    if 0 < prev_start < n:
+                        break_indices.add(prev_start)
+                    cur_end = prev_start if prev_start > 0 else (p - 1)
 
     return break_indices, eff_cfg
 
@@ -783,7 +940,10 @@ def build_docx_bytes(payload):
     is_sec = is_secondary_payload(payload)
     choices = SECONDARY_CHOICE_LETTERS if is_sec else WORD_CHOICE_LETTERS
     fig_s = float(font_cfg.get("figScale", 1.0))
+    hdr_s = float(font_cfg.get("hdrScale", 1.0))
+    f_scale = float(font_cfg.get("fontScale", 1.0))
     pad_tw = int(font_cfg.get("padTw", 48))
+    is_tight = bool(font_cfg.get("strictScaled") and float(font_cfg.get("scale", 1.0)) < 0.94)
 
     doc = Document()
 
@@ -791,21 +951,26 @@ def build_docx_bytes(payload):
     sec = doc.sections[0]
     sec.page_width = Cm(21.0)
     sec.page_height = Cm(29.7)
-    v_mar = 0.8 if (font_cfg.get("strictScaled") and float(font_cfg.get("scale", 1.0)) < 0.88) else 1.2
-    h_mar = 0.85 if (font_cfg.get("strictScaled") and float(font_cfg.get("scale", 1.0)) < 0.88) else 1.25
-    sec.top_margin = Cm(v_mar)
-    sec.bottom_margin = Cm(v_mar)
-    sec.right_margin = Cm(h_mar)
-    sec.left_margin = Cm(h_mar)
+    top_cm = (float(font_cfg.get("docxTopMarTw", 680)) / 567.0) if is_tight else 1.2
+    bot_cm = (float(font_cfg.get("docxBotMarTw", 680)) / 567.0) if is_tight else 1.2
+    h_cm = (float(font_cfg.get("docxMarTw", 680)) / 567.0) if is_tight else 1.25
+    foot_cm = (float(font_cfg.get("docxFooterTw", 300)) / 567.0) if is_tight else 0.53
+    sec.top_margin = Cm(top_cm)
+    sec.bottom_margin = Cm(bot_cm)
+    sec.right_margin = Cm(h_cm)
+    sec.left_margin = Cm(h_cm)
+    sec.header_distance = Cm(foot_cm)
+    sec.footer_distance = Cm(foot_cm)
 
     sect_pr = sec._sectPr
+    bdr_sp = int(font_cfg.get("docxBorderSpace", 18))
     # Apply double page border (thinThickSmallGap / thickThinSmallGap) in valid schema position right after pgMar
     pg_borders = parse_xml(
         f'<w:pgBorders {nsdecls("w")} w:offsetFrom="page">'
-        f'<w:top w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>'
-        f'<w:left w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>'
-        f'<w:bottom w:val="thickThinSmallGap" w:sz="24" w:space="18" w:color="000000"/>'
-        f'<w:right w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>'
+        f'<w:top w:val="thinThickSmallGap" w:sz="24" w:space="{bdr_sp}" w:color="000000"/>'
+        f'<w:left w:val="thinThickSmallGap" w:sz="24" w:space="{bdr_sp}" w:color="000000"/>'
+        f'<w:bottom w:val="thickThinSmallGap" w:sz="24" w:space="{bdr_sp}" w:color="000000"/>'
+        f'<w:right w:val="thinThickSmallGap" w:sz="24" w:space="{bdr_sp}" w:color="000000"/>'
         f'</w:pgBorders>'
     )
     old_pgb = sect_pr.find(qn("w:pgBorders"))
@@ -838,20 +1003,40 @@ def build_docx_bytes(payload):
         pf = p.paragraph_format
         pf.space_before = Pt(space_before)
         pf.space_after = Pt(space_after)
-        pf.line_spacing = line_spacing
+        if font_cfg.get("strictScaled") and float(font_cfg.get("docxLineTw") or 0) > 0:
+            eff_ls = float(font_cfg["docxLineTw"]) / 240.0
+            pf.line_spacing = min(line_spacing, eff_ls) if float(font_cfg.get("scale", 1.0)) < 1.0 else max(line_spacing, eff_ls)
+        else:
+            pf.line_spacing = line_spacing
         pf.keep_together = keep_together
         pf.keep_with_next = keep_next
         ppr = p._p.get_or_add_pPr()
         if ppr.find(qn("w:bidi")) is None:
             ppr.append(OxmlElement("w:bidi"))
 
+    def add_tiny_spacer(parent_doc, pt_h=2.0):
+        p = parent_doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = Pt(max(0.5, float(pt_h)))
+        r = p.add_run("")
+        r.font.size = Pt(1)
+        ppr = p._p.get_or_add_pPr()
+        if ppr.find(qn("w:bidi")) is None:
+            ppr.append(OxmlElement("w:bidi"))
+        return p
+
     def _create_single_run(p, text_str, size_val, bold_val, is_sup=False, is_sub=False, color_val=None, font_val="Traditional Arabic", is_ltr=False, italic_val=False, apply_math_font=False, is_math_span=False):
         clean = format_stage_digits(text_str, is_sec=is_sec)
         use_math_cfg = apply_math_font and (font_cfg["mathFontScope"] == "all" or is_math_span or is_ltr or is_sup or is_sub)
-        if use_math_cfg and font_cfg["sizeDelta"]:
-            eff_size = max(8.0, size_val + font_cfg["sizeDelta"])
+        if use_math_cfg and font_cfg["mathFontScope"] == "all":
+            eff_size = max(7.0, float(font_cfg["mathFontSize"]))
+        elif use_math_cfg and font_cfg.get("strictScaled") and float(font_cfg.get("scale", 1.0)) < 1.0:
+            eff_size = max(7.0, round((size_val + float(font_cfg.get("baseSizeDelta", 0.0))) * f_scale * 2.0) / 2.0)
+        elif use_math_cfg and font_cfg["sizeDelta"]:
+            eff_size = max(7.0, size_val + font_cfg["sizeDelta"])
         elif font_cfg.get("strictScaled"):
-            eff_size = max(8.0, round(size_val * float(font_cfg.get("fontScale", 1.0)) * 2.0) / 2.0)
+            eff_size = max(7.0, round(size_val * f_scale * 2.0) / 2.0)
         else:
             eff_size = size_val
         eff_bold = bool(bold_val or (use_math_cfg and font_cfg["isBold"]))
@@ -1199,6 +1384,11 @@ def build_docx_bytes(payload):
         if tr_pr.find(qn("w:cantSplit")) is None:
             tr_pr.append(OxmlElement("w:cantSplit"))
 
+    def set_tbl_header(row):
+        tr_pr = row._tr.get_or_add_trPr()
+        if tr_pr.find(qn("w:tblHeader")) is None:
+            tr_pr.append(OxmlElement("w:tblHeader"))
+
     total_marks = _compute_total_marks_py(questions, options)
     total_marks_str = format_num_clean(total_marks, is_sec=is_sec)
 
@@ -1215,20 +1405,23 @@ def build_docx_bytes(payload):
     include_student_box = bool(header.get("includeStudentBox", True))
     custom_full_hdr = (header.get("customFullHeaderDataUrl") or "").strip()
 
+    content_w_cm = round((21.0 - 2.0 * h_cm) - 0.1, 2)
     if include_ribbons and os.path.isfile(TOP_RIBBON_PATH):
         with open(TOP_RIBBON_PATH, "rb") as f:
             top_rib_bytes = f.read()
         p_rib_top = doc.add_paragraph()
-        set_p_rtl(p_rib_top, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.0)
-        add_picture_fit(p_rib_top, top_rib_bytes, max_width_cm=18.5, max_height_cm=1.1, is_paragraph=True)
+        set_p_rtl(p_rib_top, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=max(0.5, round(2 * hdr_s, 1)), line_spacing=1.0)
+        add_picture_fit(p_rib_top, top_rib_bytes, max_width_cm=content_w_cm, max_height_cm=max(0.45, round(0.95 * hdr_s, 2)), is_paragraph=True)
 
     full_hdr_bytes, _ = resolve_image_bytes(custom_full_hdr) if (include_header and custom_full_hdr) else (None, None)
+    hdr_mar_t = max(10, int(round(30 * hdr_s)))
+    hdr_mar_b = max(18, int(round(55 * hdr_s)))
     if not include_header:
         pass
     elif full_hdr_bytes:
         p_ch = doc.add_paragraph()
-        set_p_rtl(p_ch, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=4, line_spacing=1.0)
-        add_picture_fit(p_ch, full_hdr_bytes, max_width_cm=18.5, max_height_cm=3.2, is_paragraph=True)
+        set_p_rtl(p_ch, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=max(1, round(3 * hdr_s, 1)), line_spacing=1.0)
+        add_picture_fit(p_ch, full_hdr_bytes, max_width_cm=content_w_cm, max_height_cm=max(1.5, round(3.1 * hdr_s, 2)), is_paragraph=True)
     else:
         hdr_widths = [6.6, 7.2, 4.7]
         hdr_tbl = doc.add_table(rows=1, cols=3)
@@ -1238,7 +1431,7 @@ def build_docx_bytes(payload):
             cell = hdr_tbl.rows[0].cells[idx]
             set_cell_width_dxa(cell, w)
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            set_cell_margins(cell, top=30, bottom=55, left=60, right=60)
+            set_cell_margins(cell, top=hdr_mar_t, bottom=hdr_mar_b, left=60, right=60)
             set_cell_borders(cell, top="none", left="none", right="none", bottom=("18", "3F9E35"))
 
         # Right cell (index 0 in RTL bidiVisual): Ministry / District / School Company / School / Stage
@@ -1253,35 +1446,35 @@ def build_docx_bytes(payload):
         non_empty_lines = [ln for ln in hdr_right_lines if (ln[0] or "").strip()]
         for li, (ltxt, lsz, lbold) in enumerate(non_empty_lines):
             p_ln = c_right.paragraphs[0] if li == 0 else c_right.add_paragraph()
-            set_p_rtl(p_ln, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1, line_spacing=1.08)
-            add_ar_run(p_ln, ltxt, size=lsz, bold=lbold, color=BLACK)
+            set_p_rtl(p_ln, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=max(0, round(1 * hdr_s, 1)), line_spacing=1.06)
+            add_ar_run(p_ln, ltxt, size=max(7.5, round(lsz * hdr_s * 2) / 2.0), bold=lbold, color=BLACK)
 
         # Center cell (index 1): MOE logo + Exam Title + Metadata
         c_mid = hdr_tbl.rows[0].cells[1]
         p_m = c_mid.paragraphs[0]
-        set_p_rtl(p_m, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.05)
+        set_p_rtl(p_m, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=max(0.5, round(2 * hdr_s, 1)), line_spacing=1.04)
         if include_moe_logo and os.path.isfile(MOE_LOGO_PATH):
             with open(MOE_LOGO_PATH, "rb") as f:
-                add_picture_fit(p_m, f.read(), max_width_cm=4.2, max_height_cm=1.45, is_paragraph=True)
+                add_picture_fit(p_m, f.read(), max_width_cm=max(2.4, round(4.2 * hdr_s, 2)), max_height_cm=max(0.75, round(1.45 * hdr_s, 2)), is_paragraph=True)
             p_m_title = c_mid.add_paragraph()
         else:
             p_m_title = p_m
-        set_p_rtl(p_m_title, WD_ALIGN_PARAGRAPH.CENTER, space_before=1, space_after=1, line_spacing=1.1)
-        add_ar_run(p_m_title, header.get("examTitle") if header.get("examTitle") is not None else "اختبار مادة الرياضيات", size=13.5, bold=True, color=BLACK)
+        set_p_rtl(p_m_title, WD_ALIGN_PARAGRAPH.CENTER, space_before=0.5, space_after=0.5, line_spacing=1.06)
+        add_ar_run(p_m_title, header.get("examTitle") if header.get("examTitle") is not None else "اختبار مادة الرياضيات", size=max(8.5, round(13.5 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
         p_m_sub1 = c_mid.add_paragraph()
-        set_p_rtl(p_m_sub1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1, line_spacing=1.08)
+        set_p_rtl(p_m_sub1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0.5, line_spacing=1.05)
         subj_v = header.get("subject") if header.get("subject") is not None else "الرياضيات"
         term_v = header.get("term") if header.get("term") is not None else "الأول"
-        add_ar_run(p_m_sub1, f"المادة: {subj_v}  |  الصف: {header.get('grade', '')}  |  الفصل: {term_v}", size=11, bold=True, color=DARK)
+        add_ar_run(p_m_sub1, f"المادة: {subj_v}  |  الصف: {header.get('grade', '')}  |  الفصل: {term_v}", size=max(7.5, round(11 * hdr_s * 2) / 2.0), bold=True, color=DARK)
         p_m_sub2 = c_mid.add_paragraph()
-        set_p_rtl(p_m_sub2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.08)
+        set_p_rtl(p_m_sub2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, line_spacing=1.05)
         default_year = "1448 هـ" if is_sec else "١٤٤٨ هـ"
         default_duration = "45 دقيقة" if is_sec else "٤٥ دقيقة"
         yr_v = header.get("year") if header.get("year") is not None else default_year
         dur_v = header.get("duration") if header.get("duration") is not None else default_duration
         date_v = (header.get("examDate") or "").strip()
         date_seg = f"  |  التاريخ: {date_v}" if date_v else ""
-        add_ar_run(p_m_sub2, f"العام الدراسي: {yr_v}  |  الزمن: {dur_v}{date_seg}", size=11, bold=False, color=MUTED)
+        add_ar_run(p_m_sub2, f"العام الدراسي: {yr_v}  |  الزمن: {dur_v}{date_seg}", size=max(7.5, round(11 * hdr_s * 2) / 2.0), bold=False, color=MUTED)
 
         # Left cell (index 2 in RTL bidiVisual): Custom or Default School Logo
         c_left = hdr_tbl.rows[0].cells[2]
@@ -1296,12 +1489,12 @@ def build_docx_bytes(payload):
                 with open(LOGO_PATH, "rb") as f:
                     logo_bytes = f.read()
             if logo_bytes:
-                add_picture_fit(p_l, logo_bytes, max_width_cm=4.1, max_height_cm=2.2, is_paragraph=True)
+                add_picture_fit(p_l, logo_bytes, max_width_cm=max(2.2, round(4.1 * hdr_s, 2)), max_height_cm=max(1.0, round(2.2 * hdr_s, 2)), is_paragraph=True)
 
     # ---- 2. Student Info + Total Score Box (2 rows x 3 cols, exact .doc layout) ----
+    stu_mar = min(45, max(14, pad_tw))
     if include_student_box:
-        p_sp = doc.add_paragraph()
-        set_p_rtl(p_sp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=2, space_after=2, line_spacing=1.0)
+        add_tiny_spacer(doc, max(1.0, round(2.5 * hdr_s, 1)))
 
         stu_widths = [2.8, 12.2, 3.5]
         stu_tbl = doc.add_table(rows=2, cols=3)
@@ -1312,34 +1505,34 @@ def build_docx_bytes(payload):
                 cell = stu_tbl.rows[r_idx].cells[c_idx]
                 set_cell_width_dxa(cell, w)
                 cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                set_cell_margins(cell, top=45, bottom=45, left=75, right=75)
+                set_cell_margins(cell, top=stu_mar, bottom=stu_mar, left=70, right=70)
 
         set_cell_shading(stu_tbl.rows[0].cells[0], "F2F2F2")
         p_s00 = stu_tbl.rows[0].cells[0].paragraphs[0]
         set_p_rtl(p_s00, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_s00, "اسم الطالب", size=12, bold=True, color=BLACK)
+        add_ar_run(p_s00, "اسم الطالب", size=max(8.0, round(12 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
         p_s01 = stu_tbl.rows[0].cells[1].paragraphs[0]
         set_p_rtl(p_s01, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-        add_ar_run(p_s01, "." * 82, size=11, bold=False, color=MUTED)
+        add_ar_run(p_s01, "." * 82, size=max(7.5, round(11 * hdr_s * 2) / 2.0), bold=False, color=MUTED)
 
         set_cell_shading(stu_tbl.rows[0].cells[2], "F2F2F2")
         p_s02 = stu_tbl.rows[0].cells[2].paragraphs[0]
         set_p_rtl(p_s02, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_s02, "الدرجة الكلية", size=11.5, bold=True, color=BLACK)
+        add_ar_run(p_s02, "الدرجة الكلية", size=max(8.0, round(11.5 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
         set_cell_shading(stu_tbl.rows[1].cells[0], "F2F2F2")
         p_s10 = stu_tbl.rows[1].cells[0].paragraphs[0]
         set_p_rtl(p_s10, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_s10, "الصف", size=12, bold=True, color=BLACK)
+        add_ar_run(p_s10, "الصف", size=max(8.0, round(12 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
         p_s11 = stu_tbl.rows[1].cells[1].paragraphs[0]
         set_p_rtl(p_s11, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
-        add_ar_run(p_s11, f"{header.get('grade', '')}   /   (          )", size=12, bold=True, color=BLACK)
+        add_ar_run(p_s11, f"{header.get('grade', '')}   /   (          )", size=max(8.0, round(12 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
         p_s12 = stu_tbl.rows[1].cells[2].paragraphs[0]
         set_p_rtl(p_s12, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_s12, f"          /  {total_marks_str}", size=13, bold=True, color=BLACK)
+        add_ar_run(p_s12, f"          /  {total_marks_str}", size=max(8.5, round(13 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
     instructions = (header.get("instructions") or "").strip()
     if instructions:
@@ -1365,13 +1558,14 @@ def build_docx_bytes(payload):
         sec_hdr_widths = [15.0, 3.5]
         sec_hdr_tbl = doc.add_table(rows=2, cols=2)
         set_table_rtl(sec_hdr_tbl, borders=False, col_widths_cm=sec_hdr_widths)
+        sec_mar = min(35, max(12, pad_tw))
         for r_i in range(2):
             prevent_row_split(sec_hdr_tbl.rows[r_i])
             for c_i, w in enumerate(sec_hdr_widths):
                 c = sec_hdr_tbl.rows[r_i].cells[c_i]
                 set_cell_width_dxa(c, w)
                 c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                set_cell_margins(c, top=35, bottom=35, left=60, right=60)
+                set_cell_margins(c, top=sec_mar, bottom=sec_mar, left=55, right=55)
 
         set_vmerge(sec_hdr_tbl.rows[0].cells[0], sec_hdr_tbl.rows[1].cells[0])
         set_cell_borders(sec_hdr_tbl.rows[0].cells[0], top="none", bottom="none", left="none", right="none")
@@ -1379,23 +1573,22 @@ def build_docx_bytes(payload):
         set_p_rtl(sec_hdr_tbl.rows[1].cells[0].paragraphs[0], WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
         p_st = sec_hdr_tbl.rows[0].cells[0].paragraphs[0]
         set_p_rtl(p_st, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
-        add_ar_run(p_st, sec_obj["title"], size=13.5, bold=True, color=BLACK)
+        add_ar_run(p_st, sec_obj["title"], size=max(8.5, round(13.5 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
         c_sb_top = sec_hdr_tbl.rows[0].cells[1]
         set_cell_shading(c_sb_top, "F2F2F2")
         set_cell_borders(c_sb_top, top=("6", "000000"), bottom=("4", "000000"), left=("6", "000000"), right=("6", "000000"))
         p_sbt = c_sb_top.paragraphs[0]
         set_p_rtl(p_sbt, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_sbt, "الدرجة", size=11, bold=True, color=BLACK)
+        add_ar_run(p_sbt, "الدرجة", size=max(8.0, round(11 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
         c_sb_bot = sec_hdr_tbl.rows[1].cells[1]
         set_cell_borders(c_sb_bot, top=("4", "000000"), bottom=("6", "000000"), left=("6", "000000"), right=("6", "000000"))
         p_sbb = c_sb_bot.paragraphs[0]
         set_p_rtl(p_sbb, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-        add_ar_run(p_sbb, f"          /  {sec_marks_str}", size=12, bold=True, color=BLACK)
+        add_ar_run(p_sbb, f"          /  {sec_marks_str}", size=max(8.0, round(12 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
-        p_gap = doc.add_paragraph()
-        set_p_rtl(p_gap, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=2, line_spacing=1.0)
+        add_tiny_spacer(doc, max(1.0, round(2.2 * hdr_s, 1)))
 
         for run_grp in _split_type_runs(sec_items):
             rtype = run_grp["type"]
@@ -1441,7 +1634,7 @@ def build_docx_bytes(payload):
                         set_p_rtl(p_q, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
                         q_text = q.get("q") or q.get("statement") or ""
                         add_q_run(p_q, q_text, size=12.5, bold=True, color=BLACK)
-                        add_question_image_docx(prompt_cell, q, max_width_cm=max(4.2, 10.5 * fig_s), max_height_cm=max(1.8, 4.6 * fig_s))
+                        add_question_image_docx(prompt_cell, q, max_width_cm=max(3.0, 10.2 * fig_s), max_height_cm=max(1.1, 4.4 * fig_s))
 
                         # Populate options row: 4 pairs of letter + option text
                         opts = (q.get("options") or [])[:4]
@@ -1452,8 +1645,8 @@ def build_docx_bytes(payload):
                             c_val = r1.cells[2 + 2 * o_i]
                             c_let.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
                             c_val.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                            set_cell_margins(c_let, top=45, bottom=45, left=30, right=30)
-                            set_cell_margins(c_val, top=45, bottom=45, left=60, right=60)
+                            set_cell_margins(c_let, top=pad_tw, bottom=pad_tw, left=25, right=25)
+                            set_cell_margins(c_val, top=pad_tw, bottom=pad_tw, left=45, right=45)
                             p_l = c_let.paragraphs[0]
                             set_p_rtl(p_l, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
                             add_q_run(p_l, choices[o_i], size=12, bold=True, color=BLACK)
@@ -1469,12 +1662,13 @@ def build_docx_bytes(payload):
 
                     hdr_row = tf_tbl.rows[0]
                     prevent_row_split(hdr_row)
+                    set_tbl_header(hdr_row)
                     for ci, w in enumerate(tf_widths):
                         set_cell_width_dxa(hdr_row.cells[ci], w)
                     merged_tf_hdr = hdr_row.cells[0].merge(hdr_row.cells[2])
                     set_cell_width_dxa(merged_tf_hdr, sum(tf_widths))
                     set_cell_shading(merged_tf_hdr, "F2F2F2")
-                    set_cell_margins(merged_tf_hdr, top=50, bottom=50, left=80, right=80)
+                    set_cell_margins(merged_tf_hdr, top=pad_tw, bottom=pad_tw, left=70, right=70)
                     p_tfh = merged_tf_hdr.paragraphs[0]
                     set_p_rtl(p_tfh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
                     add_q_run(p_tfh, "ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:", size=12.5, bold=True, color=BLACK)
@@ -1496,7 +1690,7 @@ def build_docx_bytes(payload):
                         p1 = row.cells[1].paragraphs[0]
                         set_p_rtl(p1, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0)
                         add_q_run(p1, q.get("statement") or q.get("q") or "", size=12.5, bold=False, color=BLACK)
-                        add_question_image_docx(row.cells[1], q, max_width_cm=max(3.2, 7.0 * fig_s), max_height_cm=max(1.4, 3.5 * fig_s))
+                        add_question_image_docx(row.cells[1], q, max_width_cm=max(2.6, 6.8 * fig_s), max_height_cm=max(0.95, 3.2 * fig_s))
 
                         p2 = row.cells[2].paragraphs[0]
                         set_p_rtl(p2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
@@ -1556,7 +1750,7 @@ def build_docx_bytes(payload):
                             set_cell_width_dxa(c_hdr, hdr_w)
                             set_cell_shading(c_hdr, "F2F2F2")
                             c_hdr.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                            set_cell_margins(c_hdr, top=45, bottom=45, left=50, right=50)
+                            set_cell_margins(c_hdr, top=pad_tw, bottom=pad_tw, left=45, right=45)
                             p_mh = c_hdr.paragraphs[0]
                             set_p_rtl(p_mh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
                             add_q_run(p_mh, hdr_lbl, size=12, bold=True, color=BLACK, is_ltr=(is_sec and hdr_lbl in (col_a_hdr, col_b_hdr)))
@@ -1578,7 +1772,7 @@ def build_docx_bytes(payload):
                                 c = row.cells[ci]
                                 set_cell_width_dxa(c, w)
                                 c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                                set_cell_margins(c, top=48, bottom=48, left=50 if ci in (0, 2, 3) else 65, right=50 if ci in (0, 2, 3) else 65)
+                                set_cell_margins(c, top=pad_tw, bottom=pad_tw, left=45 if ci in (0, 2, 3) else 60, right=45 if ci in (0, 2, 3) else 60)
                                 p_c = c.paragraphs[0]
                                 align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2, 3) else WD_ALIGN_PARAGRAPH.RIGHT
                                 set_p_rtl(p_c, align, space_before=0, space_after=0)
@@ -1617,27 +1811,29 @@ def build_docx_bytes(payload):
                         p_ep = c_ep.paragraphs[0]
                         set_p_rtl(p_ep, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_together=True, keep_next=True)
                         add_q_run(p_ep, q.get("q") or q.get("statement") or "", size=12.5, bold=True, color=BLACK)
-                        add_question_image_docx(c_ep, q, max_width_cm=max(4.2, 10.5 * fig_s), max_height_cm=max(1.8, 4.6 * fig_s))
+                        add_question_image_docx(c_ep, q, max_width_cm=max(3.0, 10.2 * fig_s), max_height_cm=max(1.1, 4.4 * fig_s))
 
                         c_ea = r1.cells[1]
                         c_ea.vertical_alignment = WD_ALIGN_VERTICAL.TOP
-                        set_cell_margins(c_ea, top=60, bottom=60, left=80, right=80)
+                        set_cell_margins(c_ea, top=pad_tw, bottom=pad_tw, left=70, right=70)
                         lines_count = max(2, min(10, int(round(to_number(q.get("lines", 3), 3)))))
+                        sol_bef = float(font_cfg.get("solBeforeTw", 20)) / 20.0
+                        sol_aft = float(font_cfg.get("solAfterTw", 25)) / 20.0
+                        dot_sz = max(7.0, round(10.0 * f_scale * 2.0) / 2.0)
                         for l_i in range(lines_count):
                             p_line = c_ea.paragraphs[0] if l_i == 0 else c_ea.add_paragraph()
-                            set_p_rtl(p_line, WD_ALIGN_PARAGRAPH.RIGHT, space_before=2, space_after=3, line_spacing=1.18)
+                            set_p_rtl(p_line, WD_ALIGN_PARAGRAPH.RIGHT, space_before=sol_bef, space_after=sol_aft, line_spacing=1.12)
                             prefix = "الحل /  " if l_i == 0 else ""
-                            add_ar_run(p_line, prefix + ("." * 102), size=11.5, bold=(l_i == 0), color=MUTED)
+                            add_ar_run(p_line, prefix + ("." * 102), size=dot_sz, bold=(l_i == 0), color=MUTED)
 
                 flat_cursor += len(ritems)
                 if flat_cursor not in docx_break_indices:
-                    p_after_run = doc.add_paragraph()
-                    set_p_rtl(p_after_run, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=3, line_spacing=1.0)
+                    add_tiny_spacer(doc, max(1.0, round(float(font_cfg.get("gapTw", 120)) / 20.0, 1)))
 
     # ---- 4. Closing Blessing + Teacher & Principal Signatures + Bottom Ribbon ----
     p_end = doc.add_paragraph()
-    set_p_rtl(p_end, WD_ALIGN_PARAGRAPH.CENTER, space_before=6, space_after=4, keep_next=True)
-    add_ar_run(p_end, "انتهت الأسئلة                   مع خالص الدعوات بالتوفيق والنجاح", size=13, bold=True, color=BLACK)
+    set_p_rtl(p_end, WD_ALIGN_PARAGRAPH.CENTER, space_before=max(1.5, round(5 * hdr_s, 1)), space_after=max(1.0, round(3 * hdr_s, 1)), keep_next=True)
+    add_ar_run(p_end, "انتهت الأسئلة                   مع خالص الدعوات بالتوفيق والنجاح", size=max(8.5, round(13 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
 
     include_teacher = bool(header.get("includeTeacher", True))
     include_principal = bool(header.get("includePrincipal", True))
@@ -1649,6 +1845,7 @@ def build_docx_bytes(payload):
     if include_principal:
         sig_pairs.append(("مدير المدرسة", principal_name))
 
+    sig_mar = min(38, max(12, pad_tw))
     if sig_pairs:
         sig_widths = [9.25, 9.25] if len(sig_pairs) == 2 else [18.5]
         sig_tbl = doc.add_table(rows=1, cols=len(sig_pairs))
@@ -1657,20 +1854,20 @@ def build_docx_bytes(payload):
         for s_i, (role_lbl, person_name) in enumerate(sig_pairs):
             c_sig = sig_tbl.rows[0].cells[s_i]
             set_cell_width_dxa(c_sig, sig_widths[s_i])
-            set_cell_margins(c_sig, top=30, bottom=40, left=60, right=60)
+            set_cell_margins(c_sig, top=sig_mar, bottom=sig_mar, left=55, right=55)
             p_sig1 = c_sig.paragraphs[0]
-            set_p_rtl(p_sig1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=1)
-            add_ar_run(p_sig1, role_lbl, size=12, bold=True, color=BLACK)
+            set_p_rtl(p_sig1, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0.5)
+            add_ar_run(p_sig1, role_lbl, size=max(8.0, round(12 * hdr_s * 2) / 2.0), bold=True, color=BLACK)
             p_sig2 = c_sig.add_paragraph()
             set_p_rtl(p_sig2, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0)
-            add_ar_run(p_sig2, person_name, size=12, bold=True, color=DARK)
+            add_ar_run(p_sig2, person_name, size=max(8.0, round(12 * hdr_s * 2) / 2.0), bold=True, color=DARK)
 
     if include_ribbons and os.path.isfile(BOTTOM_RIBBON_PATH):
         with open(BOTTOM_RIBBON_PATH, "rb") as f:
             bot_rib_bytes = f.read()
         p_rib_bot = doc.add_paragraph()
-        set_p_rtl(p_rib_bot, WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=0, line_spacing=1.0)
-        add_picture_fit(p_rib_bot, bot_rib_bytes, max_width_cm=18.5, max_height_cm=0.9, is_paragraph=True)
+        set_p_rtl(p_rib_bot, WD_ALIGN_PARAGRAPH.CENTER, space_before=max(1.0, round(3 * hdr_s, 1)), space_after=0, line_spacing=1.0)
+        add_picture_fit(p_rib_bot, bot_rib_bytes, max_width_cm=content_w_cm, max_height_cm=max(0.40, round(0.85 * hdr_s, 2)), is_paragraph=True)
 
     # ---- 5. Optional Answer Key Page ----
     if include_answer_key and questions:
@@ -2067,15 +2264,26 @@ def build_exam_html(payload):
         rules = [
             f".katex, .sec-math, .ltr-math, .ar-pow, .sec-pow, .ar-frac, .ar-mixed, .ar-mixed-whole, .sec-matrix-container {{ {decl_str} }}"
         ]
-        if font_cfg["mathFontScope"] == "all" or font_cfg.get("strictScaled"):
+        if font_cfg["mathFontScope"] == "all":
             rules.append(
-                f".doc-mcq-tbl td, .doc-tf-tbl td, .doc-tf-tbl th, .doc-match-tbl td, .doc-match-tbl th, .doc-es-tbl td {{ {decl_str} padding-top: {font_cfg.get('padPx', 4)}px !important; padding-bottom: {font_cfg.get('padPx', 4)}px !important; line-height: {font_cfg.get('lineHeight', 1.45)} !important; }}"
+                f".doc-mcq-tbl td, .doc-tf-tbl td, .doc-tf-tbl th, .doc-match-tbl td, .doc-match-tbl th, .doc-es-tbl td {{ {decl_str} padding-top: {font_cfg.get('padPx', 4)}px !important; padding-bottom: {font_cfg.get('padPx', 4)}px !important; line-height: {font_cfg.get('lineHeight', 1.48)} !important; }}"
+            )
+        elif font_cfg.get("strictScaled"):
+            bpx = float(font_cfg.get("bodyFontPx", 11.5))
+            rules.append(
+                f".doc-mcq-tbl td, .doc-tf-tbl td, .doc-tf-tbl th, .doc-match-tbl td, .doc-match-tbl th, .doc-es-tbl td {{ font-size: {bpx:g}px !important; padding-top: {font_cfg.get('padPx', 4)}px !important; padding-bottom: {font_cfg.get('padPx', 4)}px !important; line-height: {font_cfg.get('lineHeight', 1.48)} !important; }}"
             )
         if font_cfg.get("strictScaled"):
             fs = float(font_cfg.get("figScale", 1.0))
+            hs = float(font_cfg.get("hdrScale", 1.0))
             rules.append(f".q-fig img {{ max-width: {int(round(280 * fs))}px !important; max-height: {int(round(145 * fs))}px !important; }}")
             rules.append(f".q-fig.q-fig-tf img {{ max-width: {int(round(205 * fs))}px !important; max-height: {int(round(100 * fs))}px !important; }}")
             rules.append(f".es-dot {{ height: {int(font_cfg.get('essayDotH', 22))}px !important; }}")
+            rules.append(f".top-ribbon {{ max-height: {max(16, int(round(34 * hs)))}px !important; }}")
+            rules.append(f".bottom-ribbon {{ max-height: {max(14, int(round(28 * hs)))}px !important; }}")
+            rules.append(f".school-logo {{ max-height: {max(36, int(round(74 * hs)))}px !important; }}")
+            rules.append(f".moe-logo {{ max-height: {max(24, int(round(46 * hs)))}px !important; }}")
+            rules.append(f".sec-title-cell {{ font-size: {max(9.5, round(13.5 * hs, 1)):g}px !important; }}")
         dynamic_font_css = "\n  " + "\n  ".join(rules)
     default_year_html = "1448 هـ" if is_sec else "١٤٤٨ هـ"
     default_duration_html = "45 دقيقة" if is_sec else "٤٥ دقيقة"
@@ -2107,10 +2315,7 @@ def build_exam_html(payload):
     pointer-events: none;
     z-index: 9999;
   }}
-  .print-shell-tbl {{ width: 100%; border-collapse: collapse; border: none; }}
-  .print-shell-tbl > thead > tr > td {{ height: 4mm; border: none; }}
-  .print-shell-tbl > tfoot > tr > td {{ height: 4mm; border: none; }}
-  .print-shell-tbl > tbody > tr > td {{ padding: 0 5mm; border: none; vertical-align: top; }}
+  .print-body-wrap {{ padding: {max(2.0, float(font_cfg.get('padMm', 4.0))):g}mm {float(font_cfg.get('padMm', 4.0)):g}mm; }}
 
   .top-ribbon {{ width: 100%; max-height: 36px; display: block; object-fit: cover; margin-bottom: 3px; }}
   .hdr-tbl {{ width: 100%; border-collapse: collapse; border-bottom: 3px solid #3F9E35; margin-bottom: 6px; }}
@@ -2249,12 +2454,7 @@ def build_exam_html(payload):
 </head>
 <body>
   <div class="page-frame-fixed"></div>
-  <table class="print-shell-tbl" dir="rtl">
-    <thead><tr><td></td></tr></thead>
-    <tfoot><tr><td></td></tr></tfoot>
-    <tbody>
-      <tr>
-        <td>
+  <div class="print-body-wrap">
           {top_rib_html}
           {"" if not include_header else f'''<table class="hdr-tbl" dir="rtl">
             <tr>
@@ -2292,10 +2492,7 @@ def build_exam_html(payload):
           </div>
 
           {answer_key_html}
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  </div>
 </body>
 </html>"""
 
@@ -2305,12 +2502,11 @@ def build_pdf_bytes(payload):
     if not edge_exe:
         raise RuntimeError("Microsoft Edge executable not found for headless PDF generation.")
 
-    html_content = build_exam_html(payload)
-    tmp_dir = tempfile.mkdtemp(prefix="raed_exam_pdf_")
-    html_path = os.path.join(tmp_dir, "exam.html")
-    pdf_path = os.path.join(tmp_dir, "exam.pdf")
-    user_data_dir = os.path.join(tmp_dir, "edge_profile")
-    try:
+    def _render_once(cur_payload, tag="0"):
+        html_content = build_exam_html(cur_payload)
+        html_path = os.path.join(tmp_dir, f"exam_{tag}.html")
+        pdf_path = os.path.join(tmp_dir, f"exam_{tag}.pdf")
+        user_data_dir = os.path.join(tmp_dir, f"edge_profile_{tag}")
         with open(html_path, "w", encoding="utf-8") as f:
             f.write(html_content)
         file_url = Path(html_path).resolve().as_uri()
@@ -2333,6 +2529,31 @@ def build_pdf_bytes(payload):
             raise RuntimeError(f"Edge failed to produce PDF (rc={res.returncode}): {res.stderr}")
         with open(pdf_path, "rb") as f:
             return f.read()
+
+    tmp_dir = tempfile.mkdtemp(prefix="raed_exam_pdf_")
+    try:
+        opts = dict((payload or {}).get("options") or {})
+        base_cfg = _resolve_exam_font_cfg(opts)
+        target_p = int(base_cfg.get("targetPages") or 0)
+        pdf_bytes = _render_once(payload, "0")
+        if target_p >= 2:
+            include_ak = bool(opts.get("includeAnswerKey", True))
+            questions = (payload or {}).get("questions") or []
+            ak_est = 0 if not include_ak else max(1, (len(questions) + 27) // 28)
+            _, eff0 = _compute_page_breaks_py(_group_questions(questions, bool(opts.get("groupByType", True)), opts), (payload or {}).get("header") or {}, base_cfg)
+            cur_scale = float(eff0.get("scale", 1.0))
+            for retry in range(1, 3):
+                actual_pages = len(re.findall(rb"/Type\s*/Page\b", pdf_bytes))
+                actual_exam = max(1, actual_pages - ak_est)
+                if actual_exam <= target_p:
+                    break
+                cur_scale = max(0.32, round(cur_scale * (target_p / actual_exam) * 0.88, 3))
+                retry_payload = dict(payload)
+                retry_opts = dict(opts)
+                retry_opts["_scaleOverride"] = cur_scale
+                retry_payload["options"] = retry_opts
+                pdf_bytes = _render_once(retry_payload, str(retry))
+        return pdf_bytes
     finally:
         # Clean up temporary files safely
         for root, dirs, files in os.walk(tmp_dir, topdown=False):

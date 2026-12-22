@@ -2223,6 +2223,26 @@
     return n;
   }
 
+  function getSelectedBreakdownInBuilder() {
+    const picked = [];
+    state.questions.forEach(function (q, idx) {
+      if (state.selectedIndices[idx]) picked.push(q);
+    });
+    const fromSelection = picked.length > 0;
+    const src = fromSelection ? picked : state.questions;
+    const counts = { total: src.length, mcq: 0, tf: 0, matching: 0, essay: 0, fromSelection: fromSelection };
+    src.forEach(function (q) { counts[getQuestionBucketType(q)]++; });
+    return counts;
+  }
+
+  function formatTypeBreakdownHint(counts, dNum) {
+    const c = counts || { mcq: 0, tf: 0, matching: 0, essay: 0 };
+    return 'اختيارات: ' + dNum(c.mcq || 0) +
+      ' • صواب/خطأ: ' + dNum(c.tf || 0) +
+      ' • مزاوجة: ' + dNum(c.matching || 0) +
+      ' • مقالي: ' + dNum(c.essay || 0);
+  }
+
   function openSubsetBuilder(externalPool) {
     const utils = getUtils();
     const isSec = isSecondaryBook();
@@ -2862,9 +2882,12 @@
       avail[t]++;
       if (sb.manualPicked[i]) manualCnt[t]++;
     });
-    const totalReq = sb.mode === 'manual'
-      ? (manualCnt.mcq + manualCnt.tf + manualCnt.matching + manualCnt.essay)
-      : ((sb.mcq || 0) + (sb.tf || 0) + (sb.matching || 0) + (sb.essay || 0));
+    const selReqCounts = sb.mode === 'manual'
+      ? manualCnt
+      : { mcq: sb.mcq || 0, tf: sb.tf || 0, matching: sb.matching || 0, essay: sb.essay || 0 };
+    const totalReq = selReqCounts.mcq + selReqCounts.tf + selReqCounts.matching + selReqCounts.essay;
+    const availHintText = formatTypeBreakdownHint(avail, dNum);
+    const reqHintText = formatTypeBreakdownHint(selReqCounts, dNum);
 
     let modeBody = '';
     if (sb.mode === 'random') {
@@ -2915,6 +2938,10 @@
       '<h3>🎯 تكوين اختبار من المحدد (النطاق المتاح: ' + dNum(pool.length) + ' سؤالاً)</h3>' +
       '<button type="button" class="nav-btn" onclick="window.ExamBuilder.closeSubsetBuilder()">✖️ إغلاق</button>' +
       '</div>' +
+      '<div class="eb-subset-hint">' +
+      '<div>💡 <strong>تلميح النطاق المتاح (' + dNum(pool.length) + '):</strong> اختيار من متعدد: <strong>' + dNum(avail.mcq) + '</strong> • صواب وخطأ: <strong>' + dNum(avail.tf) + '</strong> • مزاوجة: <strong>' + dNum(avail.matching) + '</strong> • مقالي: <strong>' + dNum(avail.essay) + '</strong></div>' +
+      '<div>✅ <strong>المختار للتكوين الآن (' + dNum(totalReq) + '):</strong> اختيار من متعدد: <strong>' + dNum(selReqCounts.mcq) + '</strong> • صواب وخطأ: <strong>' + dNum(selReqCounts.tf) + '</strong> • مزاوجة: <strong>' + dNum(selReqCounts.matching) + '</strong> • مقالي: <strong>' + dNum(selReqCounts.essay) + '</strong></div>' +
+      '</div>' +
       '<div class="eb-subset-tabs">' +
       '<button type="button" class="nav-btn ' + (sb.mode === 'random' ? 'primary' : '') + '" onclick="window.ExamBuilder.setSubsetMode(\'random\')">🎲 توليد عشوائي حسب النوع</button>' +
       '<button type="button" class="nav-btn ' + (sb.mode === 'manual' ? 'primary' : '') + '" onclick="window.ExamBuilder.setSubsetMode(\'manual\')">✋ اختيار يدوي للأسئلة</button>' +
@@ -2925,7 +2952,7 @@
       '<input type="checkbox" ' + (sb.archiveFirst ? 'checked' : '') + ' onchange="window.ExamBuilder.toggleSubsetArchiveFirst(this.checked)">' +
       '<span>حفظ الأسئلة الحالية تلقائياً في الأرشيف قبل التكوين</span>' +
       '</label>' +
-      '<button type="button" class="nav-btn primary" onclick="window.ExamBuilder.applySubsetBuilder()">' +
+      '<button type="button" class="nav-btn primary" title="المختار للتكوين — ' + utils.escapeHtml(reqHintText) + '" onclick="window.ExamBuilder.applySubsetBuilder()">' +
       '✅ تكوين الاختبار الآن (' + dNum(totalReq) + ' سؤالاً)' +
       '</button>' +
       '</div>' +
@@ -3744,7 +3771,7 @@
             <button type="button" class="nav-btn" onclick="window.ExamBuilder.togglePreview()">
               ${state.showPreview ? '🔼 إخفاء معاينة A4' : '👁️ معاينة ورقة الاختبار (A4)'}
             </button>
-            <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" onclick="window.ExamBuilder.openSubsetBuilder()">
+            <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" title="توزيع الأسئلة حسب النوع — ${utils.escapeHtml(formatTypeBreakdownHint(getSelectedBreakdownInBuilder(), dNum))}" onclick="window.ExamBuilder.openSubsetBuilder()">
               🎯 تكوين اختبار من المحدد${getSelectedCountInBuilder() ? (' (' + dNum(getSelectedCountInBuilder()) + ')') : ''}
             </button>
             <button type="button" class="nav-btn" style="border-color:#0284c7;color:#0369a1;" onclick="window.ExamBuilder.openRevisionBuilder()">
@@ -3780,11 +3807,14 @@
 
         <!-- قائمة تحرير وترتيب أسئلة الاختبار -->
         <div class="eb-card">
+          ${(() => {
+            const selBr = getSelectedBreakdownInBuilder();
+            return `
           <div class="eb-card-header">
             <h3>🛠️ تحرير وترتيب أسئلة الاختبار المختارة (${dNum(state.questions.length)})</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               ${state.questions.length ? ('<button type="button" class="nav-btn" onclick="window.ExamBuilder.selectAllQuestions(' + (getSelectedCountInBuilder() < state.questions.length ? 'true' : 'false') + ')">' + (getSelectedCountInBuilder() < state.questions.length ? '☑️ تحديد الكل' : '✖️ إلغاء التحديد') + '</button>') : ''}
-              <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" onclick="window.ExamBuilder.openSubsetBuilder()">🎯 تكوين اختبار من المحدد</button>
+              <button type="button" class="nav-btn" style="border-color:#059669;color:#047857;" title="توزيع الأسئلة حسب النوع — ${utils.escapeHtml(formatTypeBreakdownHint(selBr, dNum))}" onclick="window.ExamBuilder.openSubsetBuilder()">🎯 تكوين اختبار من المحدد${selBr.fromSelection ? (' (' + dNum(selBr.total) + ')') : ''}</button>
               <button type="button" class="nav-btn" style="border-color:#d97706;color:#b45309;" onclick="window.ExamBuilder.regenerateQuestionsBulk()">🔢 تغيير الأرقام والخيارات (جماعي)</button>
               <button type="button" class="nav-btn primary" onclick="window.ExamBuilder.toggleCustomModal(true)">✏️ إضافة سؤال مخصص جديد</button>
               <button type="button" class="nav-btn" style="border-color:#2563eb;color:#1d4ed8;" onclick="window.ExamBuilder.toggleCustomModal(true, 'matching')">🔗 إضافة سؤال مزاوجة</button>
@@ -3792,6 +3822,9 @@
               <button type="button" class="nav-btn" style="color:#dc2626;" onclick="window.ExamBuilder.clearExam()">🗑️ تفريغ الاختبار</button>
             </div>
           </div>
+          ${selBr.fromSelection && selBr.total > 0 ? ('<div class="eb-sel-type-hint">🎯 <strong>المحدد (' + dNum(selBr.total) + '):</strong> اختيارات <strong>' + dNum(selBr.mcq) + '</strong> • صواب/خطأ <strong>' + dNum(selBr.tf) + '</strong> • مزاوجة <strong>' + dNum(selBr.matching) + '</strong> • مقالي <strong>' + dNum(selBr.essay) + '</strong></div>') : ''}
+            `;
+          })()}
 
           ${state.showCustomModal ? renderCustomQuestionForm() : ''}
 

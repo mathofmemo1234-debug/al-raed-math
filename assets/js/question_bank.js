@@ -97,17 +97,337 @@
     bookId: global.GRADE3S_BOOK_DATA ? 'g3s' : (global.GRADE2S_BOOK_DATA ? 'g2s' : (global.GRADE1S_BOOK_DATA ? 'g1s' : (global.GRADE3M_BOOK_DATA ? 'g3m' : (global.GRADE2M_BOOK_DATA ? 'g2m' : (global.GRADE1M_BOOK_DATA ? 'g1m' : 'g6'))))),
     chapterId: 'all',
     lessonId: 'all',
-    type: 'all', // 'all' | 'mcq' | 'tf' | 'essay'
+    type: 'all', // 'all' | 'mcq' | 'tf' | 'matching' | 'essay'
     difficulty: 'all', // 'all' | 'سهل' | 'متوسط' | 'تحدٍّ'
     onlyImages: false,
     search: '',
     includeAnswersOnCopy: false,
     showAllBooks: false,
     page: 1,
+    matchingSeed: 0,
     selectedUids: new Set(),
     revealedAnswers: new Set(),
     container: null
   };
+
+  const MATCH_LETTERS_AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع'];
+  const MATCH_LETTERS_EN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
+  const matchingBankCache = {};
+
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h || 123456789;
+  }
+
+  function makePrng(seed) {
+    let a = (seed >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function seededShuffle(arr, rng) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function buildMatchingObject(opts) {
+    const pickedPairs = opts.pickedPairs;
+    const validPool = opts.validPool;
+    const seenAnswers = opts.seenAnswers;
+    const utils = getUtils();
+    const rng = opts.rng;
+    const normTxt = function (v) {
+      return utils && utils.normalizeSearchText ? utils.normalizeSearchText(String(v || '')) : String(v || '').trim().toLowerCase();
+    };
+
+    // Add 1 unique distractor option from other wrong MCQ choices
+    let distractor = '';
+    for (let pIdx = 0; pIdx < pickedPairs.length && !distractor; pIdx++) {
+      const oArr = pickedPairs[pIdx].options || [];
+      for (let o = 0; o < oArr.length; o++) {
+        if (o === pickedPairs[pIdx].correct) continue;
+        const dTxt = String(oArr[o] || '').trim();
+        const dNorm = normTxt(dTxt);
+        if (dTxt && !seenAnswers.has(dNorm)) {
+          distractor = dTxt;
+          seenAnswers.add(dNorm);
+          break;
+        }
+      }
+    }
+    if (!distractor) {
+      for (let vIdx = 0; vIdx < validPool.length && !distractor; vIdx++) {
+        const oArr = validPool[vIdx].options || [];
+        for (let o = 0; o < oArr.length; o++) {
+          const dTxt = String(oArr[o] || '').trim();
+          const dNorm = normTxt(dTxt);
+          if (dTxt && !seenAnswers.has(dNorm)) {
+            distractor = dTxt;
+            seenAnswers.add(dNorm);
+            break;
+          }
+        }
+      }
+    }
+    if (!distractor) distractor = opts.isSec ? 'None of the above' : 'لا يوجد مما سبق';
+
+    const rItems = pickedPairs.map(function (p) { return String(p.q || p.statement || '').trim(); });
+    const rawLeft = pickedPairs.map(function (p) { return String(p.options[p.correct] || '').trim(); }).concat([distractor]);
+    const indexed = rawLeft.map(function (text, origIdx) { return { text: text, origIdx: origIdx }; });
+    const shuffled = seededShuffle(indexed, rng);
+    const leftItems = shuffled.map(function (it) { return it.text; });
+    const matches = pickedPairs.map(function (_, rIdx) {
+      return shuffled.findIndex(function (it) { return it.origIdx === rIdx; });
+    });
+
+    const rowCount = rItems.length;
+    return {
+      uid: opts.uid,
+      gradeId: opts.bookId,
+      type: 'matching',
+      typeLabel: 'مزاوجة',
+      chapterId: opts.chapterId,
+      chapterIds: opts.chapterIds,
+      chapterNumber: opts.chapterNumber,
+      chapterTitle: opts.chapterTitle,
+      lessonId: opts.lessonId,
+      lessonNumber: opts.lessonNumber || '',
+      lessonTitle: opts.lessonTitle,
+      difficulty: rowCount >= 5 ? 'متوسط' : 'سهل',
+      marks: rowCount,
+      q: opts.isSec ? 'صل من العمود (A) ما يناسبه من العمود (B) فيما يلي:' : 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:',
+      rowCount: rowCount,
+      leftCount: leftItems.length,
+      rightItems: rItems,
+      leftItems: leftItems,
+      matches: matches,
+      colWidths: { numA: 5, colA: 40, ans: 10, letB: 5, colB: 40 },
+      image: '',
+      imageCaption: ''
+    };
+  }
+
+  function getBookMatchingQuestions(bookId, data) {
+    const bid = bookId || state.bookId;
+    const cacheKey = bid + ':' + (state.matchingSeed || 0);
+    if (matchingBankCache[cacheKey]) return matchingBankCache[cacheKey];
+
+    const rawBank = (data && Array.isArray(data.flatQuestionBank)) ? data.flatQuestionBank : [];
+    const chapters = (data && Array.isArray(data.chapters)) ? data.chapters : [];
+    const isSec = isSecondaryBook(bid);
+    const utils = getUtils();
+    const normTxt = function (v) {
+      return utils && utils.normalizeSearchText ? utils.normalizeSearchText(String(v || '')) : String(v || '').trim().toLowerCase();
+    };
+    const rng = makePrng(hashSeed(cacheKey));
+
+    // Filter self-contained MCQs suitable for clean matching tables
+    const validPool = rawBank.filter(function (q) {
+      if (!q || q.type !== 'mcq' || q.image || q.fig) return false;
+      if (!Array.isArray(q.options) || typeof q.correct !== 'number') return false;
+      const ans = String(q.options[q.correct] || '').trim();
+      const stem = String(q.q || q.statement || '').trim();
+      return !!stem && stem.length <= 190 && !!ans;
+    });
+
+    const out = [];
+    const existingUids = new Set();
+    rawBank.forEach(function (q) {
+      if (q && q.type === 'matching' && Array.isArray(q.rightItems) && Array.isArray(q.leftItems)) {
+        existingUids.add(q.uid);
+        out.push(q);
+      }
+    });
+
+    if (validPool.length < 4) {
+      matchingBankCache[cacheKey] = out;
+      return out;
+    }
+
+    // Group valid MCQs by chapterId
+    const byChap = {};
+    const chapMeta = {};
+    chapters.forEach(function (ch) {
+      chapMeta[ch.id] = ch;
+    });
+    validPool.forEach(function (q) {
+      const cid = q.chapterId || 'ch0';
+      if (!byChap[cid]) byChap[cid] = [];
+      byChap[cid].push(q);
+      if (!chapMeta[cid]) chapMeta[cid] = { id: cid, number: q.chapterNumber || '', title: q.chapterTitle || '' };
+    });
+
+    const chapIds = Object.keys(byChap).filter(function (cid) { return byChap[cid].length > 0; });
+    chapIds.forEach(function (cid) {
+      byChap[cid] = seededShuffle(byChap[cid], rng);
+    });
+    const chapCursors = {};
+    chapIds.forEach(function (cid) { chapCursors[cid] = 0; });
+
+    // A) Cross-Chapter Diverse Matching Questions (6–8 sets spanning multiple chapters!)
+    const usedGlobalUids = new Set();
+    const rowPattern = [4, 5, 4, 6, 5, 4, 5, 4];
+    if (chapIds.length >= 2) {
+      const targetCrossSets = Math.min(8, Math.max(6, Math.floor(validPool.length / 6)));
+      for (let sIdx = 0; sIdx < targetCrossSets; sIdx++) {
+        const targetRows = rowPattern[sIdx % rowPattern.length];
+        const pickedPairs = [];
+        const seenAnswers = new Set();
+        const rotatedChaps = chapIds.slice(sIdx % chapIds.length).concat(chapIds.slice(0, sIdx % chapIds.length));
+
+        // First pass: unused questions round-robin across chapters
+        for (let pass = 0; pass < 2 && pickedPairs.length < targetRows; pass++) {
+          let progressed = true;
+          let rounds = 0;
+          while (pickedPairs.length < targetRows && progressed && rounds < 20) {
+            progressed = false;
+            rounds++;
+            for (let c = 0; c < rotatedChaps.length && pickedPairs.length < targetRows; c++) {
+              const cid = rotatedChaps[c];
+              const list = byChap[cid];
+              if (!list || !list.length) continue;
+              for (let tries = 0; tries < list.length; tries++) {
+                const idx = (chapCursors[cid] + tries) % list.length;
+                const cand = list[idx];
+                if (pass === 0 && usedGlobalUids.has(cand.uid)) continue;
+                if (pickedPairs.some(function (p) { return p.uid === cand.uid; })) continue;
+                const ansNorm = normTxt(cand.options[cand.correct]);
+                if (!ansNorm || seenAnswers.has(ansNorm)) continue;
+                seenAnswers.add(ansNorm);
+                pickedPairs.push(cand);
+                usedGlobalUids.add(cand.uid);
+                chapCursors[cid] = (idx + 1) % list.length;
+                progressed = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (pickedPairs.length >= 3) {
+          const distinctChapIds = [];
+          const distinctChapNums = [];
+          pickedPairs.forEach(function (p) {
+            const cid = p.chapterId || 'ch0';
+            if (distinctChapIds.indexOf(cid) === -1) {
+              distinctChapIds.push(cid);
+              const meta = chapMeta[cid];
+              const label = (meta && meta.number) ? String(meta.number) : String(p.chapterNumber || cid);
+              if (label && distinctChapNums.indexOf(label) === -1) distinctChapNums.push(label);
+            }
+          });
+          if (distinctChapIds.length >= 2) {
+            const uid = 'qb-match-' + bid + '-mix-' + (sIdx + 1);
+            if (!existingUids.has(uid)) {
+              existingUids.add(uid);
+              out.push(buildMatchingObject({
+                uid: uid,
+                bookId: bid,
+                isSec: isSec,
+                pickedPairs: pickedPairs,
+                validPool: validPool,
+                seenAnswers: seenAnswers,
+                rng: rng,
+                chapterId: 'mixed',
+                chapterIds: distinctChapIds,
+                chapterNumber: 'فصول متنوعة',
+                chapterTitle: 'أسئلة متنوعة من كل الفصول',
+                lessonId: 'mixed',
+                lessonNumber: '',
+                lessonTitle: 'متنوع: ' + distinctChapNums.join(' • ')
+              }));
+            }
+          }
+        }
+      }
+    }
+
+    // B) Per-Chapter Diverse Matching Questions (1 per chapter with >= 4 valid MCQs across lessons)
+    chapIds.forEach(function (cid, chIdx) {
+      const list = byChap[cid];
+      if (!list || list.length < 4) return;
+      const byLesson = {};
+      list.forEach(function (q) {
+        const lid = q.lessonId || 'l0';
+        if (!byLesson[lid]) byLesson[lid] = [];
+        byLesson[lid].push(q);
+      });
+      const lessonIds = seededShuffle(Object.keys(byLesson), rng);
+      const pickedPairs = [];
+      const seenAnswers = new Set();
+      const targetRows = Math.min(5, Math.max(4, list.length >= 10 ? 5 : 4));
+
+      let rounds = 0;
+      while (pickedPairs.length < targetRows && rounds < 10) {
+        rounds++;
+        for (let l = 0; l < lessonIds.length && pickedPairs.length < targetRows; l++) {
+          const lList = byLesson[lessonIds[l]];
+          for (let j = 0; j < lList.length; j++) {
+            const cand = lList[j];
+            if (pickedPairs.some(function (p) { return p.uid === cand.uid; })) continue;
+            const ansNorm = normTxt(cand.options[cand.correct]);
+            if (!ansNorm || seenAnswers.has(ansNorm)) continue;
+            seenAnswers.add(ansNorm);
+            pickedPairs.push(cand);
+            break;
+          }
+        }
+      }
+
+      if (pickedPairs.length >= 3) {
+        const meta = chapMeta[cid] || {};
+        const uid = 'qb-match-' + bid + '-ch-' + (chIdx + 1);
+        if (!existingUids.has(uid)) {
+          existingUids.add(uid);
+          out.push(buildMatchingObject({
+            uid: uid,
+            bookId: bid,
+            isSec: isSec,
+            pickedPairs: pickedPairs,
+            validPool: validPool,
+            seenAnswers: seenAnswers,
+            rng: rng,
+            chapterId: cid,
+            chapterIds: [cid],
+            chapterNumber: meta.number || pickedPairs[0].chapterNumber || '',
+            chapterTitle: meta.title || pickedPairs[0].chapterTitle || '',
+            lessonId: 'mixed',
+            lessonNumber: '',
+            lessonTitle: 'دروس متنوعة — ' + (meta.title || pickedPairs[0].chapterTitle || '')
+          }));
+        }
+      }
+    });
+
+    matchingBankCache[cacheKey] = out;
+    return out;
+  }
+
+  function getCombinedBank(bookId) {
+    const bid = bookId || state.bookId;
+    const data = getBookData(bid);
+    const raw = (data && Array.isArray(data.flatQuestionBank)) ? data.flatQuestionBank : [];
+    const matchingQs = getBookMatchingQuestions(bid, data);
+    if (!matchingQs.length) return raw;
+    const existing = new Set(raw.map(function (q) { return q && q.uid; }));
+    const extra = matchingQs.filter(function (q) { return q && !existing.has(q.uid); });
+    return raw.concat(extra);
+  }
 
   function saveBankState() {
     try {
@@ -197,15 +517,22 @@
 
   function getFilteredQuestions() {
     const utils = getUtils();
-    const bank = getBookData().flatQuestionBank || [];
+    const bank = getCombinedBank();
     const searchNorm = utils.normalizeSearchText(state.search);
     const approved = isUserApproved();
 
-    const typeCounters = { mcq: 0, tf: 0, essay: 0 };
+    const typeCounters = { mcq: 0, tf: 0, matching: 0, essay: 0 };
     const maxPerType = approved ? Infinity : 5;
 
     return bank.filter(function (q) {
-      if (state.chapterId !== 'all' && q.chapterId !== state.chapterId) return false;
+      if (state.chapterId !== 'all') {
+        if (q.type === 'matching') {
+          const inMulti = Array.isArray(q.chapterIds) && q.chapterIds.indexOf(state.chapterId) !== -1;
+          if (q.chapterId !== state.chapterId && !inMulti) return false;
+        } else if (q.chapterId !== state.chapterId) {
+          return false;
+        }
+      }
       if (state.lessonId !== 'all' && q.lessonId !== state.lessonId) return false;
       if (state.type !== 'all' && q.type !== state.type) return false;
       if (state.difficulty !== 'all' && q.difficulty !== state.difficulty) return false;
@@ -219,7 +546,9 @@
           q.explanation || '',
           q.ans || '',
           q.imageCaption || '',
-          Array.isArray(q.options) ? q.options.join(' ') : ''
+          Array.isArray(q.options) ? q.options.join(' ') : '',
+          Array.isArray(q.rightItems) ? q.rightItems.join(' ') : '',
+          Array.isArray(q.leftItems) ? q.leftItems.join(' ') : ''
         ].join(' ');
         if (!utils.normalizeSearchText(parts).includes(searchNorm)) return false;
       }
@@ -235,14 +564,14 @@
   }
 
   function getSelectedQuestionObjects() {
-    const bank = getBookData().flatQuestionBank || [];
+    const bank = getCombinedBank();
     return bank.filter(function (q) {
       return state.selectedUids.has(q.uid);
     });
   }
 
   function getQuestionByUid(uid) {
-    const bank = getBookData().flatQuestionBank || [];
+    const bank = getCombinedBank();
     for (let i = 0; i < bank.length; i++) {
       if (bank[i].uid === uid) return bank[i];
     }
@@ -304,11 +633,12 @@
     }
 
     const data = getBookData();
-    const bank = data.flatQuestionBank || [];
+    const bank = getCombinedBank();
     const chapters = data.chapters || [];
 
     const totalMcq = bank.filter(function (q) { return q.type === 'mcq'; }).length;
     const totalTf = bank.filter(function (q) { return q.type === 'tf'; }).length;
+    const totalMatching = bank.filter(function (q) { return q.type === 'matching'; }).length;
     const totalEssay = bank.filter(function (q) { return q.type === 'essay'; }).length;
     const totalIllustrated = bank.filter(function (q) { return !!(q.image || q.fig); }).length;
     const bookInfo = BOOKS_CONFIG[state.bookId] || BOOKS_CONFIG.g1m;
@@ -337,6 +667,20 @@
     });
 
     const selectedCount = state.selectedUids.size;
+    const selCounts = { mcq: 0, tf: 0, matching: 0, essay: 0 };
+    if (selectedCount > 0) {
+      getSelectedQuestionObjects().forEach(function (q) {
+        const isMatch = q && (q.type === 'matching' || (Array.isArray(q.rightItems) && q.rightItems.length > 0 && Array.isArray(q.leftItems) && q.leftItems.length > 0));
+        if (isMatch) selCounts.matching++;
+        else if (q && q.type === 'mcq') selCounts.mcq++;
+        else if (q && q.type === 'tf') selCounts.tf++;
+        else selCounts.essay++;
+      });
+    }
+    const selHintText = 'اختيار من متعدد: ' + dNum(selCounts.mcq) +
+      ' • صواب وخطأ: ' + dNum(selCounts.tf) +
+      ' • مزاوجة: ' + dNum(selCounts.matching) +
+      ' • مقالي: ' + dNum(selCounts.essay);
     const examApi = global.ExamBuilder;
 
     const html = `
@@ -371,6 +715,10 @@
             <div class="qb-stat-pill">
               <span class="qb-stat-num">${dNum(totalTf)}</span>
               <span class="qb-stat-lbl">صواب وخطأ</span>
+            </div>
+            <div class="qb-stat-pill">
+              <span class="qb-stat-num">${dNum(totalMatching)}</span>
+              <span class="qb-stat-lbl">مزاوجة</span>
             </div>
             <div class="qb-stat-pill">
               <span class="qb-stat-num">${dNum(totalEssay)}</span>
@@ -443,6 +791,7 @@
                 <option value="all" ${state.type === 'all' ? 'selected' : ''}>جميع الأنواع</option>
                 <option value="mcq" ${state.type === 'mcq' ? 'selected' : ''}>اختيار من متعدد</option>
                 <option value="tf" ${state.type === 'tf' ? 'selected' : ''}>صواب وخطأ</option>
+                <option value="matching" ${state.type === 'matching' ? 'selected' : ''}>مزاوجة (فصول متنوعة)</option>
                 <option value="essay" ${state.type === 'essay' ? 'selected' : ''}>مسألة مقالية</option>
               </select>
             </div>
@@ -482,6 +831,7 @@
                   <span>📷 الأسئلة المصورة فقط (${dNum(totalIllustrated)})</span>
                 </label>
               ` : ''}
+              ${totalMatching ? '<button class="nav-btn" type="button" onclick="window.QuestionBank.shuffleMatchingBank()" title="إعادة تشكيل أسئلة المزاوجة من فقرات متنوعة عبر جميع الفصول">🔄 تنويع أسئلة المزاوجة</button>' : ''}
               <button class="nav-btn" type="button" onclick="window.QuestionBank.resetFilters()">🔄 إعادة ضبط التصفية</button>
             </div>
           </div>
@@ -505,10 +855,11 @@
             <button class="nav-btn success-btn" type="button" onclick="window.QuestionBank.addSelectedToExam()">
               ➕ إضافة المحددة لمنشئ الاختبارات
             </button>
-            <button class="nav-btn" style="border-color:#059669;color:#047857;" type="button" onclick="window.QuestionBank.buildExamFromSelected()">
+            <button class="nav-btn" style="border-color:#059669;color:#047857;" type="button" title="${selectedCount ? ('المحدد حسب النوع — ' + utils.escapeHtml(selHintText)) : 'حدد أسئلة أولاً ثم اضغط لتكوين اختبار منها'}" onclick="window.QuestionBank.buildExamFromSelected()">
               🎯 تكوين اختبار من المحدد (${dNum(selectedCount)})
             </button>
           </div>
+          ${selectedCount > 0 ? `<div class="qb-sel-type-hint">💡 تلميح المحدد (${dNum(selectedCount)}): <strong>اختيار من متعدد: ${dNum(selCounts.mcq)}</strong> • <strong>صواب وخطأ: ${dNum(selCounts.tf)}</strong> • <strong>مزاوجة: ${dNum(selCounts.matching)}</strong> • <strong>مقالي: ${dNum(selCounts.essay)}</strong></div>` : ''}
         </div>
 
         <!-- قائمة الأسئلة -->
@@ -524,10 +875,11 @@
               `;
             }
             const approved = isUserApproved();
-            const visitorTypeCounts = { mcq: 0, tf: 0, essay: 0 };
+            const visitorTypeCounts = { mcq: 0, tf: 0, matching: 0, essay: 0 };
 
             const isSec = isSecondaryBook();
             const choiceLetters = (isSec && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : utils.CHOICE_LETTERS;
+            const matchLetters = isSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
 
             return pageItems.map(function (q, i) {
               let displayNum;
@@ -541,7 +893,7 @@
               const isSelected = state.selectedUids.has(q.uid);
               const isRevealed = state.revealedAnswers.has(q.uid);
               const inExam = examApi && examApi.hasQuestion(q.uid);
-              const typeBadgeClass = q.type === 'mcq' ? 'type-mcq' : (q.type === 'tf' ? 'type-tf' : 'type-essay');
+              const typeBadgeClass = q.type === 'mcq' ? 'type-mcq' : (q.type === 'tf' ? 'type-tf' : (q.type === 'matching' ? 'type-matching' : 'type-essay'));
               const diffBadgeClass = q.difficulty === 'سهل' ? 'diff-easy' : (q.difficulty === 'متوسط' ? 'diff-med' : 'diff-hard');
 
               let bodyHtml = '';
@@ -574,6 +926,40 @@
                 answerDetailHtml =
                   '<strong>الإجابة الصحيحة:</strong> ' + (q.is_true ? 'صواب (✓)' : 'خطأ (✗)') +
                   (q.explanation ? '<br><strong>التفسير:</strong> ' + utils.renderMathHtml(q.explanation, isSec) : '');
+              } else if (q.type === 'matching') {
+                const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
+                const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
+                const mArr = Array.isArray(q.matches) ? q.matches : [];
+                const colAHdr = isSec ? '( A )' : '( أ )';
+                const colBHdr = isSec ? '( B )' : '( ب )';
+                const maxRows = Math.max(rItems.length, lItems.length);
+                let rowsHtml = '';
+                for (let r = 0; r < maxRows; r++) {
+                  const hasR = r < rItems.length;
+                  const hasL = r < lItems.length;
+                  const ansIdx = mArr[r];
+                  const ansLetter = (hasR && typeof ansIdx === 'number' && ansIdx >= 0 && ansIdx < matchLetters.length) ? matchLetters[ansIdx] : '';
+                  const bLetter = hasL ? (matchLetters[r] || '') : '';
+                  rowsHtml += '<tr>' +
+                    '<td class="qb-match-num">' + (hasR ? dNum(r + 1) : '') + '</td>' +
+                    '<td class="qb-match-col">' + (hasR ? utils.renderMathHtml(rItems[r], isSec) : '') + '</td>' +
+                    '<td class="qb-match-ans' + (isRevealed && ansLetter ? ' revealed' : '') + '">' + (isRevealed && ansLetter ? utils.escapeHtml(ansLetter) : '&nbsp;') + '</td>' +
+                    '<td class="qb-match-let">' + utils.escapeHtml(bLetter) + '</td>' +
+                    '<td class="qb-match-col">' + (hasL ? utils.renderMathHtml(lItems[r], isSec) : '') + '</td>' +
+                    '</tr>';
+                }
+                bodyHtml =
+                  '<div class="qb-match-table-wrap">' +
+                  '<table class="qb-match-table" dir="rtl">' +
+                  '<thead><tr><th colspan="2">' + colAHdr + '</th><th>الإجابة</th><th colspan="2">' + colBHdr + '</th></tr></thead>' +
+                  '<tbody>' + rowsHtml + '</tbody>' +
+                  '</table></div>';
+                const summary = rItems.map(function (_, r) {
+                  const ansIdx = mArr[r];
+                  const lLet = (typeof ansIdx === 'number' && ansIdx >= 0 && ansIdx < matchLetters.length) ? matchLetters[ansIdx] : '—';
+                  return '(' + dNum(r + 1) + ' ← ' + lLet + ')';
+                }).join(' | ');
+                answerDetailHtml = '<strong>مفتاح المزاوجة:</strong> ' + utils.escapeHtml(summary);
               } else {
                 bodyHtml = '<div class="qb-essay-hint">✍️ مسألة تطبيقية مفتوحة (' + dNum(q.lines || 3) + ' أسطر للإجابة)</div>';
                 answerDetailHtml = '<strong>الحل النموذجي:</strong> ' + utils.renderMathHtml(q.ans || '', isSec);
@@ -815,7 +1201,7 @@
     }
     const approved = isUserApproved();
     if (!approved) {
-      const counts = { mcq: 0, tf: 0, essay: 0 };
+      const counts = { mcq: 0, tf: 0, matching: 0, essay: 0 };
       const safeList = [];
       let hadExcess = false;
       selected.forEach(function (q) {
@@ -887,11 +1273,26 @@
     }
   }
 
+  function shuffleMatchingBank() {
+    state.matchingSeed = (state.matchingSeed || 0) + 1;
+    const validSet = new Set(getCombinedBank().map(function (q) { return q && q.uid; }));
+    Array.from(state.selectedUids).forEach(function (uid) {
+      if (!validSet.has(uid)) state.selectedUids.delete(uid);
+    });
+    render();
+    const utils = getUtils();
+    if (utils && utils.showToast) {
+      utils.showToast('🔄 تم تنويع أسئلة المزاوجة من فقرات مختلفة عبر جميع الفصول!', 'info', isSecondaryBook());
+    }
+  }
+
   global.QuestionBank = {
     render: render,
     setBook: setBook,
     toggleShowAllBooks: toggleShowAllBooks,
     getBookData: getBookData,
+    getCombinedBank: getCombinedBank,
+    shuffleMatchingBank: shuffleMatchingBank,
     getCurrentBookId: function () { return state.bookId; },
     getState: function () {
       return {

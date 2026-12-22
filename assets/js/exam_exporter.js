@@ -90,9 +90,16 @@
       previewPadMm: marginMap[marginKey].previewMm,
       docxMarTw: marginMap[marginKey].docxTw,
       docxVertMarTw: marginMap[marginKey].docxTw,
+      docxTopMarTw: marginMap[marginKey].docxTw,
+      docxBotMarTw: marginMap[marginKey].docxTw,
+      docxFooterTw: 300,
+      docxBorderSpace: 18,
+      docxLineTw: 0,
       isBold: isBold,
       isItalic: isItalic,
       sizeDelta: mathFontSize - 12,
+      baseSizeDelta: mathFontSize - 12,
+      bodyFontPx: 11.5,
       docArabicFont: docArabicFont,
       docLatinFont: docLatinFont,
       scale: 1,
@@ -100,8 +107,8 @@
       figScale: 1,
       hdrScale: 1,
       padPx: 5,
-      padTw: 50,
-      lineHeight: 1.5,
+      padTw: 48,
+      lineHeight: 1.48,
       essayDotH: 22,
       solBeforeTw: 20,
       solAfterTw: 25,
@@ -116,80 +123,156 @@
     }
     c.strictScaled = true;
     c.scale = scale;
+    c.baseSizeDelta = baseCfg.sizeDelta || 0;
     if (scale < 1.0) {
-      const fScale = Math.max(0.54, scale);
+      const fScale = Math.max(0.40, Math.pow(scale, 0.90));
       c.fontScale = fScale;
-      c.mathFontSize = Math.max(8.5, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
+      c.bodyFontPx = Math.max(7.2, Math.round(11.5 * fScale * 10) / 10);
+      c.mathFontSize = Math.max(7.0, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.max(0.38, Math.round(scale * 0.92 * 100) / 100);
-      c.hdrScale = Math.max(0.65, Math.round(Math.pow(scale, 0.72) * 100) / 100);
-      c.padPx = Math.max(2, Math.round(5 * Math.pow(scale, 0.85)));
-      c.padTw = Math.max(16, Math.round(50 * Math.pow(scale, 0.9)));
-      c.lineHeight = Math.max(1.18, Math.round((1.5 - (1 - scale) * 0.55) * 100) / 100);
-      c.gapPx = Math.max(2, Math.round(baseCfg.gapPx * Math.pow(scale, 1.35)));
-      c.gapTw = Math.max(24, Math.round(baseCfg.gapTw * Math.pow(scale, 1.35)));
-      c.essayDotH = Math.max(13, Math.round(22 * Math.pow(scale, 0.9)));
-      c.solBeforeTw = Math.max(6, Math.round(20 * scale));
-      c.solAfterTw = Math.max(8, Math.round(25 * scale));
-      c.marginMm = scale <= 0.88 ? Math.min(baseCfg.marginMm, 5) : baseCfg.marginMm;
-      c.padMm = c.marginMm <= 5 ? 3 : baseCfg.padMm;
-      c.previewPadMm = c.marginMm <= 5 ? 7 : baseCfg.previewPadMm;
-      c.docxMarTw = scale <= 0.88 ? Math.min(baseCfg.docxMarTw, 454) : baseCfg.docxMarTw;
-      c.docxVertMarTw = scale <= 0.82 ? Math.min(c.docxMarTw, 390) : c.docxMarTw;
+      c.figScale = Math.max(0.28, Math.round(Math.pow(scale, 1.05) * 100) / 100);
+      c.hdrScale = Math.max(0.55, Math.round(Math.pow(scale, 0.72) * 100) / 100);
+      c.padPx = Math.max(1, Math.round(5 * Math.pow(scale, 0.95)));
+      c.padTw = Math.max(10, Math.round(48 * Math.pow(scale, 0.95)));
+      c.lineHeight = Math.max(1.12, Math.round((1.48 - (1 - scale) * 0.56) * 100) / 100);
+      c.docxLineTw = Math.max(205, Math.round(256 - (1 - scale) * 80));
+      c.gapPx = Math.max(2, Math.round(baseCfg.gapPx * Math.pow(scale, 1.45)));
+      c.gapTw = Math.max(18, Math.round(baseCfg.gapTw * Math.pow(scale, 1.45)));
+      c.essayDotH = Math.max(11, Math.round(22 * Math.pow(scale, 0.95)));
+      c.solBeforeTw = Math.max(4, Math.round(20 * Math.pow(scale, 1.1)));
+      c.solAfterTw = Math.max(4, Math.round(25 * Math.pow(scale, 1.1)));
+      if (scale < 0.94) {
+        c.marginMm = Math.min(baseCfg.marginMm, 5);
+        c.padMm = 2.5;
+        c.previewPadMm = 6;
+        c.docxMarTw = Math.min(baseCfg.docxMarTw, 420);
+        c.docxTopMarTw = 360;
+        c.docxBotMarTw = 450;
+        c.docxVertMarTw = 405;
+        c.docxFooterTw = 170;
+        c.docxBorderSpace = 10;
+      }
     } else {
-      const upFont = Math.min(1.12, scale);
+      const upFont = Math.min(1.15, scale);
       c.fontScale = upFont;
+      c.bodyFontPx = Math.min(14.0, Math.round(11.5 * Math.min(1.18, scale) * 10) / 10);
       c.mathFontSize = Math.min(20, Math.round(baseCfg.mathFontSize * upFont * 2) / 2);
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.min(1.18, Math.round(scale * 100) / 100);
+      c.figScale = Math.min(1.25, Math.round(scale * 100) / 100);
       c.hdrScale = 1.0;
-      c.padPx = Math.min(9, Math.round(5 * scale));
-      c.padTw = Math.min(90, Math.round(50 * scale));
-      c.lineHeight = Math.min(1.75, Math.round(1.5 * Math.pow(scale, 0.45) * 100) / 100);
-      c.gapPx = Math.min(44, Math.max(baseCfg.gapPx, Math.round(baseCfg.gapPx * Math.pow(scale, 1.6))));
-      c.gapTw = Math.min(600, Math.max(baseCfg.gapTw, Math.round(baseCfg.gapTw * Math.pow(scale, 1.6))));
-      c.essayDotH = Math.min(28, Math.round(22 * Math.pow(scale, 0.75)));
-      c.solBeforeTw = Math.min(34, Math.round(20 * scale));
-      c.solAfterTw = Math.min(42, Math.round(25 * scale));
+      c.padPx = Math.min(11, Math.round(5 * scale));
+      c.padTw = Math.min(105, Math.round(48 * scale));
+      c.lineHeight = Math.min(1.85, Math.round(1.48 * Math.pow(scale, 0.45) * 100) / 100);
+      c.docxLineTw = Math.min(280, Math.round(240 * Math.pow(scale, 0.25)));
+      c.gapPx = Math.min(52, Math.max(baseCfg.gapPx, Math.round(baseCfg.gapPx * Math.pow(scale, 1.6))));
+      c.gapTw = Math.min(620, Math.max(baseCfg.gapTw, Math.round(baseCfg.gapTw * Math.pow(scale, 1.6))));
+      c.essayDotH = Math.min(34, Math.round(22 * Math.pow(scale, 0.85)));
+      c.solBeforeTw = Math.min(45, Math.round(20 * scale));
+      c.solAfterTw = Math.min(55, Math.round(25 * scale));
     }
     return c;
   }
 
-  function estimateQuestionWeight(q, cfg) {
-    if (!q) return 75;
-    const fScale = Math.max(0.54, ((cfg && cfg.mathFontSize) || 15) / 15);
-    const figScale = (cfg && cfg.figScale) ? cfg.figScale : 1.0;
-    const lhRatio = ((cfg && cfg.lineHeight) || 1.5) / 1.5;
-    const padDelta = (((cfg && cfg.padPx !== undefined) ? cfg.padPx : 5) - 5) * 2.2;
-    const gap = (cfg && cfg.gapPx !== undefined) ? cfg.gapPx : 12;
-    const dotH = (cfg && cfg.essayDotH) ? cfg.essayDotH : 22;
-    const qStr = String(q.q || q.statement || '');
-    const textLen = qStr.replace(/<[^>]+>/g, '').length;
-    const charsPerLine = Math.max(38, Math.round(64 / Math.max(0.55, fScale)));
-    const extraPromptLines = Math.max(0, Math.floor(textLen / charsPerLine));
-    const hasImg = !!(q.image || q.fig);
-    const imgH = hasImg ? (((q.type === 'tf' || isMatchingQuestion(q)) ? 112 : 158) * figScale) : 0;
+  function getFontHeightFactor(fontName) {
+    const f = String(fontName || '').toLowerCase();
+    if (f.indexOf('cairo') !== -1) return 1.32;
+    if (f.indexOf('arial') !== -1 || f.indexOf('tahoma') !== -1 || f.indexOf('calibri') !== -1 || f.indexOf('segoe') !== -1) return 1.12;
+    if (f.indexOf('majalla') !== -1 || f.indexOf('amiri') !== -1) return 1.14;
+    return 1.0;
+  }
 
-    let bodyH = 75;
+  function estimateQuestionWeightTw(q, cfg, opts) {
+    if (!q) return 900;
+    const o = opts || {};
+    const fScale = (cfg && cfg.fontScale) ? cfg.fontScale : 1.0;
+    const figScale = (cfg && cfg.figScale) ? cfg.figScale : 1.0;
+    const isAll = !!(cfg && cfg.mathFontScope === 'all');
+    const padTw = (cfg && cfg.padTw !== undefined) ? cfg.padTw : 48;
+    const lineTwFactor = (cfg && cfg.docxLineTw) ? (cfg.docxLineTw / 240) : 1.08;
+    const effFam = (cfg && cfg.mathFont && cfg.mathFont !== 'auto') ? cfg.mathFont : (cfg ? cfg.docArabicFont : 'Traditional Arabic');
+    const famMult = getFontHeightFactor(effFam);
+
+    // Effective font pt in Word for question body text
+    const bodyPt = isAll
+      ? ((cfg && cfg.mathFontSize) || 12)
+      : Math.max(7.0, 10.5 * fScale);
+    const lineH = Math.max(150, bodyPt * 20 * 1.18 * famMult * lineTwFactor);
+
+    const rawQ = String(q.q || q.statement || '');
+    const textLen = rawQ.replace(/<[^>]+>/g, '').length;
+    const hasMathTall = /\\(?:d?frac|sqrt|sum|int|lim)|ar-frac|ar-mixed|\$|\^|ar-pow|sec-pow/.test(rawQ);
+    const mathBoost = hasMathTall ? Math.round(bodyPt * 8) : 0;
+
+    // Prompt characters per line on ~17.5cm RTL column
+    const promptCPL = Math.max(36, Math.round(62 * (10.5 / Math.max(7.0, bodyPt)) * (1.0 / Math.min(1.22, famMult))));
+    const promptLines = Math.max(1, Math.ceil(Math.max(1, textLen) / promptCPL));
+
+    // Embedded figure height in twips (exact if dimensions known, realistic default otherwise)
+    const hasImg = !!(q.image || q.fig || (q._imagePngBytes && q._imagePngBytes.length));
+    let imgTw = 0;
+    if (hasImg) {
+      const isCompactFig = q.type === 'tf' || isMatchingQuestion(q);
+      const maxWcm = isCompactFig ? Math.max(2.6, 6.8 * figScale) : Math.max(3.0, 10.2 * figScale);
+      const maxHcm = isCompactFig ? Math.max(0.95, 3.2 * figScale) : Math.max(1.1, 4.4 * figScale);
+      if (q._imageWidthPx > 0 && q._imageHeightPx > 0) {
+        const cmPerPx = 2.54 / 96;
+        const natW = q._imageWidthPx * cmPerPx;
+        const natH = q._imageHeightPx * cmPerPx;
+        const fitS = Math.min(maxWcm / Math.max(0.1, natW), maxHcm / Math.max(0.1, natH), 1.0);
+        imgTw = Math.round(natH * fitS * 567) + 90;
+      } else {
+        imgTw = Math.round(maxHcm * 0.88 * 567) + 90;
+      }
+      if (q.imageCaption) imgTw += 210;
+    }
+
+    const gapTw = o.noGap ? 0 : ((cfg && cfg.gapTw !== undefined) ? cfg.gapTw : 140);
+    let bodyTw = 900;
+
     if (q.type === 'mcq') {
-      const opts = Array.isArray(q.options) ? q.options : [];
-      const maxOpt = opts.reduce(function (m, o) { return Math.max(m, String(o || '').length); }, 0);
-      const optCPL = Math.max(12, Math.round(22 / Math.max(0.55, fScale)));
-      const optExtra = maxOpt > optCPL ? Math.ceil((maxOpt - optCPL) / optCPL) * 18 * fScale * lhRatio : 0;
-      bodyH = (76 + extraPromptLines * 21) * fScale * lhRatio + optExtra + imgH + padDelta * 2;
+      const qOpts = Array.isArray(q.options) ? q.options : [];
+      const optPt = isAll ? bodyPt : Math.max(7.0, 10.0 * fScale);
+      const optCPL = Math.max(9, Math.round(15.5 * (10.0 / Math.max(7.0, optPt)) * (1.0 / Math.min(1.22, famMult))));
+      let maxOptLines = 1;
+      let optHasTall = false;
+      for (let i = 0; i < qOpts.length; i++) {
+        const os = String(qOpts[i] || '');
+        const cleanLen = os.replace(/<[^>]+>/g, '').length;
+        maxOptLines = Math.max(maxOptLines, Math.ceil(Math.max(1, cleanLen) / optCPL));
+        if (/\\(?:d?frac|sqrt)|ar-frac|\^|ar-pow/.test(os)) optHasTall = true;
+      }
+      const row0 = promptLines * lineH + mathBoost + imgTw + padTw * 2 + 40;
+      const optLineH = Math.max(145, optPt * 20 * 1.15 * famMult * lineTwFactor);
+      const row1 = maxOptLines * optLineH + (optHasTall ? 90 : 0) + padTw * 2 + 40;
+      bodyTw = row0 + row1 + 80;
     } else if (q.type === 'tf') {
-      bodyH = (44 + extraPromptLines * 19) * fScale * lhRatio + imgH + padDelta;
+      const tfHdrTw = o.isFirstTfInRun ? (lineH + padTw * 2 + 50) : 0;
+      const tfRow = promptLines * lineH + mathBoost + imgTw + padTw * 2 + 40;
+      bodyTw = tfHdrTw + tfRow;
     } else if (isMatchingQuestion(q)) {
       const rLen = Array.isArray(q.rightItems) ? q.rightItems.length : 0;
       const lLen = Array.isArray(q.leftItems) ? q.leftItems.length : 0;
       const rc = Math.max(rLen, lLen, 3);
-      bodyH = (44 + rc * (26 * fScale * lhRatio + padDelta * 0.6) + extraPromptLines * 18 * fScale) + imgH;
+      const hdrRow = lineH + padTw * 2 + 50;
+      const pRow = o.showMatchPrompt ? (promptLines * lineH + imgTw + padTw * 2 + 40) : 0;
+      const rowH = Math.max(175, lineH + padTw * 2 + 30);
+      bodyTw = pRow + hdrRow + rc * rowH + 60;
     } else {
       const rawL = Number(q.lines);
       const lc = (!isNaN(rawL) && rawL > 0) ? Math.max(2, Math.min(10, Math.round(rawL))) : 3;
-      bodyH = (44 + extraPromptLines * 21) * fScale * lhRatio + lc * (dotH + 2) + imgH + padDelta * 2;
+      const dotPt = Math.max(7.0, Math.round(10 * fScale * 2) / 2);
+      const solBef = (cfg && cfg.solBeforeTw !== undefined) ? cfg.solBeforeTw : 20;
+      const solAft = (cfg && cfg.solAfterTw !== undefined) ? cfg.solAfterTw : 25;
+      const perDotTw = dotPt * 20 * 1.15 * lineTwFactor + solBef + solAft;
+      const row0 = promptLines * lineH + mathBoost + imgTw + padTw * 2 + 40;
+      const row1 = lc * perDotTw + padTw * 2 + 40;
+      bodyTw = row0 + row1 + 80;
     }
-    return Math.max(24, Math.round(bodyH + gap));
+    return Math.max(220, Math.round(bodyTw + gapTw));
+  }
+
+  function estimateQuestionWeight(q, cfg) {
+    return estimateQuestionWeightTw(q, cfg);
   }
 
   function computePagePlan(sectionsOrExamData, headerArg, optionsArg, cfgArg) {
@@ -209,16 +292,43 @@
     cfg = cfg || resolveExamFontCfg(options);
 
     const includeHeader = header.includeHeader !== false;
+    const includeRibbons = header.includeRibbons !== false;
     const includeStudentBox = header.includeStudentBox !== false;
+    const includeTeacher = header.includeTeacher !== false;
+    const includePrincipal = header.includePrincipal !== false;
     const hasInstructions = !!((header.instructions || '').trim());
-    const baseP1Overhead = (includeHeader ? 148 : 10) + (includeStudentBox ? 58 : 0) + (hasInstructions ? 26 : 0) + 18;
-    const baseClosingOverhead = 85;
+    const hasCustomFullHdr = !!((header.customFullHeaderDataUrl || '').trim());
+
+    const baseP1OverheadTw =
+      (includeRibbons ? 640 : 40) +
+      (includeHeader ? (hasCustomFullHdr ? 1900 : 1780) : 40) +
+      (includeStudentBox ? 820 : 0) +
+      (hasInstructions ? 420 : 0) +
+      200;
+    const baseClosingOverheadTw =
+      460 +
+      ((includeTeacher || includePrincipal) ? 620 : 0) +
+      (includeRibbons ? 540 : 0) +
+      160;
 
     const rawItems = [];
     sections.forEach(function (sec, secIdx) {
       const items = (sec && Array.isArray(sec.items)) ? sec.items : [];
-      items.forEach(function (q, qIdxInSec) {
-        rawItems.push({ q: q, secIdx: secIdx, qIdxInSec: qIdxInSec });
+      const runs = splitTypeRuns(items);
+      let flatInSec = 0;
+      runs.forEach(function (rg) {
+        rg.items.forEach(function (q, idxInRun) {
+          rawItems.push({
+            q: q,
+            secIdx: secIdx,
+            qIdxInSec: flatInSec,
+            qIdxInRun: idxInRun,
+            isTF: rg.type === 'tf',
+            isLastInRun: idxInRun === rg.items.length - 1,
+            runLen: rg.items.length
+          });
+          flatInSec++;
+        });
       });
     });
 
@@ -226,6 +336,7 @@
     if (N === 0) {
       return {
         breakSet: {},
+        naturalPageStarts: {},
         examPages: 1,
         totalPages: 1,
         targetPages: cfg.targetPages,
@@ -236,34 +347,50 @@
 
     function buildWeightedItems(effCfg) {
       const hs = effCfg.hdrScale || 1.0;
-      const p1Ov = Math.round(baseP1Overhead * hs);
-      const closeOv = Math.round(baseClosingOverhead * hs);
-      const safeCap = Math.round(950 - Math.max(0, effCfg.marginMm - 5) * 11);
+      const topTw = (effCfg.docxTopMarTw !== undefined) ? effCfg.docxTopMarTw : effCfg.docxMarTw;
+      const botTw = (effCfg.docxBotMarTw !== undefined) ? effCfg.docxBotMarTw : effCfg.docxMarTw;
+      const footTw = (effCfg.docxFooterTw !== undefined) ? effCfg.docxFooterTw : 300;
+      const rawUsable = 16838 - topTw - Math.max(botTw, footTw + 220) - 240;
+      const safeCap = Math.round(rawUsable * 0.94);
+      const p1Ov = Math.round(baseP1OverheadTw * hs);
+      const closeOv = Math.round(baseClosingOverheadTw * hs);
       const weights = rawItems.map(function (it) {
-        const secBannerW = it.qIdxInSec === 0 ? Math.round(48 * hs) : 0;
-        return estimateQuestionWeight(it.q, effCfg) + secBannerW;
+        const secBannerTw = it.qIdxInSec === 0 ? Math.round(880 * hs) : 0;
+        const isMergedTfMid = it.isTF && !it.isLastInRun;
+        const showMatchPrompt = it.q && isMatchingQuestion(it.q) && (options.groupByType === false || it.runLen > 1 || !!(it.q.image || it.q.fig) || !isDefaultMatchingPrompt(it.q.q || it.q.statement || ''));
+        return estimateQuestionWeightTw(it.q, effCfg, {
+          noGap: isMergedTfMid,
+          isFirstTfInRun: it.isTF && it.qIdxInRun === 0,
+          showMatchPrompt: showMatchPrompt
+        }) + secBannerTw;
       });
       return { p1Ov: p1Ov, closeOv: closeOv, safeCap: safeCap, weights: weights };
     }
 
-    function greedyPagesCount(sim) {
+    function simulateNatural(sim, flags) {
       let pages = 1;
       let used = sim.p1Ov;
+      const pageNums = [];
+      const naturalStarts = {};
       for (let i = 0; i < N; i++) {
         const w = sim.weights[i];
         if (i > 0) {
-          if (rawItems[i].q && rawItems[i].q.pageBreakBefore) {
+          if (flags && flags[i]) {
             pages += 1;
             used = 0;
-          } else if (used + w > sim.safeCap && used > 80) {
+          } else if (used + w > sim.safeCap && used > 1200) {
             pages += 1;
             used = 0;
+            naturalStarts[i] = pages;
           }
         }
+        pageNums.push(pages);
         used += w;
       }
-      if (used + sim.closeOv > sim.safeCap + 20) pages += 1;
-      return pages;
+      if (used + sim.closeOv > sim.safeCap) {
+        pages += 1;
+      }
+      return { pages: pages, pageNums: pageNums, naturalStarts: naturalStarts };
     }
 
     const targetP = (typeof cfg.targetPages === 'number' && cfg.targetPages >= 2) ? cfg.targetPages : 0;
@@ -273,100 +400,88 @@
       if (rawItems[i].q && rawItems[i].q.pageBreakBefore) manualFlags[i] = true;
     }
 
+    // Never inject automatic hard page breaks during compression!
     let breakFlags = Object.assign({}, manualFlags);
+
     if (targetP >= 2) {
-      const scaleGrid = [1.0, 0.94, 0.88, 0.82, 0.76, 0.70, 0.65, 0.60, 0.56, 0.52, 0.48, 0.45];
-      let chosenScale = scaleGrid[scaleGrid.length - 1];
-      for (let si = 0; si < scaleGrid.length; si++) {
-        const candCfg = buildScaledLayoutCfg(cfg, scaleGrid[si]);
-        const sim = buildWeightedItems(candCfg);
-        if (greedyPagesCount(sim) <= targetP) {
-          chosenScale = scaleGrid[si];
-          effCfg = candCfg;
-          break;
-        }
-      }
-      if (chosenScale >= 1.0 && N >= targetP) {
-        const baseSim = buildWeightedItems(effCfg);
-        const totalBody = baseSim.p1Ov + baseSim.closeOv + baseSim.weights.reduce(function (a, b) { return a + b; }, 0);
-        if (totalBody < targetP * baseSim.safeCap * 0.62) {
-          const upCfg = buildScaledLayoutCfg(cfg, 1.1);
-          const upSim = buildWeightedItems(upCfg);
-          if (greedyPagesCount(upSim) <= targetP) effCfg = upCfg;
-        }
-      } else if (chosenScale === scaleGrid[scaleGrid.length - 1]) {
-        effCfg = buildScaledLayoutCfg(cfg, chosenScale);
-      }
+      const baseSim = buildWeightedItems(cfg);
+      const baseRes = simulateNatural(baseSim, manualFlags);
 
-      // تجزئة متوازنة صارمة (DP) على K صفحة بحيث لا تتجاوز أي صفحة الحد الأقصى A4
-      if (N >= 2) {
-        const kPages = Math.min(targetP, N);
-        const sim = buildWeightedItems(effCfg);
-        const prefix = [0];
-        for (let i = 0; i < N; i++) prefix.push(prefix[i] + sim.weights[i]);
-        const totalAll = sim.p1Ov + prefix[N] + sim.closeOv;
-        const idealPerPage = totalAll / kPages;
-
-        const pageMax = [];
-        for (let p = 0; p < kPages; p++) {
-          let cap = sim.safeCap;
-          if (p === 0) cap -= sim.p1Ov;
-          if (p === kPages - 1) cap -= sim.closeOv;
-          pageMax.push(Math.max(60, cap));
+      if (baseRes.pages > targetP) {
+        // Compress strictly via continuous flow (ZERO auto hard breaks)
+        const scaleGrid = [1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.76, 0.72, 0.68, 0.64, 0.60, 0.56, 0.52, 0.48, 0.44, 0.40, 0.36, 0.34];
+        effCfg = buildScaledLayoutCfg(cfg, scaleGrid[scaleGrid.length - 1]);
+        for (let si = 0; si < scaleGrid.length; si++) {
+          const candCfg = buildScaledLayoutCfg(cfg, scaleGrid[si]);
+          const sim = buildWeightedItems(candCfg);
+          if (simulateNatural(sim, manualFlags).pages <= targetP) {
+            effCfg = candCfg;
+            break;
+          }
         }
-
-        const INF = 1e15;
-        const dp = [];
-        const parent = [];
-        for (let p = 0; p <= kPages; p++) {
-          dp.push(new Array(N + 1).fill(INF));
-          parent.push(new Array(N + 1).fill(-1));
+      } else if (baseRes.pages < targetP) {
+        // Gently expand spacing/padding/essay lines/modest font+figures so natural flow fills targetP pages
+        const expandGrid = [1.06, 1.12, 1.18, 1.25, 1.32, 1.40, 1.48];
+        let hitTarget = false;
+        let bestExpCfg = cfg;
+        for (let ei = 0; ei < expandGrid.length; ei++) {
+          const expCfg = buildScaledLayoutCfg(cfg, expandGrid[ei]);
+          const expSim = buildWeightedItems(expCfg);
+          const expRes = simulateNatural(expSim, manualFlags);
+          const lastQPage = expRes.pageNums.length ? expRes.pageNums[expRes.pageNums.length - 1] : 1;
+          if (expRes.pages <= targetP) {
+            bestExpCfg = expCfg;
+            if (expRes.pages === targetP && lastQPage === targetP) {
+              hitTarget = true;
+            }
+          } else {
+            break;
+          }
         }
-        dp[0][0] = 0;
-        for (let p = 1; p <= kPages; p++) {
-          const extraOv = (p === 1 ? sim.p1Ov : 0) + (p === kPages ? sim.closeOv : 0);
-          for (let end = p; end <= N - (kPages - p); end++) {
-            for (let start = p - 1; start < end; start++) {
-              if (dp[p - 1][start] >= INF) continue;
-              const segW = prefix[end] - prefix[start];
-              const overflowPenalty = segW > pageMax[p - 1] ? Math.pow(segW - pageMax[p - 1], 2) * 1000 : 0;
-              const cost = dp[p - 1][start] + overflowPenalty + Math.pow((segW + extraOv) - idealPerPage, 2);
-              if (cost < dp[p][end]) {
-                dp[p][end] = cost;
-                parent[p][end] = start;
+        effCfg = bestExpCfg;
+
+        // ONLY for ultra-short exams that still fall short of targetP even after max expansion, add balanced DP breaks
+        if (!hitTarget && N >= targetP) {
+          const kPages = Math.min(targetP, N);
+          const sim = buildWeightedItems(effCfg);
+          const prefix = [0];
+          for (let i = 0; i < N; i++) prefix.push(prefix[i] + sim.weights[i]);
+          const totalAll = sim.p1Ov + prefix[N] + sim.closeOv;
+          const idealPerPage = totalAll / kPages;
+          const INF = 1e15;
+          const dp = [];
+          const parent = [];
+          for (let p = 0; p <= kPages; p++) {
+            dp.push(new Array(N + 1).fill(INF));
+            parent.push(new Array(N + 1).fill(-1));
+          }
+          dp[0][0] = 0;
+          for (let p = 1; p <= kPages; p++) {
+            const extraOv = (p === 1 ? sim.p1Ov : 0) + (p === kPages ? sim.closeOv : 0);
+            for (let end = p; end <= N - (kPages - p); end++) {
+              for (let start = p - 1; start < end; start++) {
+                if (dp[p - 1][start] >= INF) continue;
+                const segW = prefix[end] - prefix[start];
+                const cost = dp[p - 1][start] + Math.pow((segW + extraOv) - idealPerPage, 2);
+                if (cost < dp[p][end]) {
+                  dp[p][end] = cost;
+                  parent[p][end] = start;
+                }
               }
             }
           }
+          let curEnd = N;
+          for (let p = kPages; p >= 2; p--) {
+            const prevStart = parent[p][curEnd];
+            if (prevStart > 0 && prevStart < N) breakFlags[prevStart] = true;
+            curEnd = prevStart > 0 ? prevStart : (p - 1);
+          }
         }
-        const splitPoints = [];
-        let curEnd = N;
-        for (let p = kPages; p >= 2; p--) {
-          const prevStart = parent[p][curEnd];
-          if (prevStart > 0 && prevStart < N) splitPoints.push(prevStart);
-          curEnd = prevStart > 0 ? prevStart : (p - 1);
-        }
-        splitPoints.forEach(function (idxB) { breakFlags[idxB] = true; });
       }
     }
 
     const finalSim = buildWeightedItems(effCfg);
-    const questionPageNumbers = [];
-    let curPage = 1;
-    let usedOnPage = finalSim.p1Ov;
-    for (let i = 0; i < N; i++) {
-      const w = finalSim.weights[i];
-      if (i > 0) {
-        if (breakFlags[i]) {
-          curPage += 1;
-          usedOnPage = 0;
-        } else if (usedOnPage + w > finalSim.safeCap && usedOnPage > 90) {
-          curPage += 1;
-          usedOnPage = 0;
-        }
-      }
-      questionPageNumbers.push(curPage);
-      usedOnPage += w;
-    }
+    const finalRes = simulateNatural(finalSim, breakFlags);
 
     const explicitBreakPages = {};
     let explicitPage = 1;
@@ -378,13 +493,14 @@
     }
 
     const includeAnswerKey = options.includeAnswerKey !== false;
-    const examPages = (targetP >= 2) ? Math.min(targetP, Math.max(curPage, Math.min(targetP, N))) : ((usedOnPage + finalSim.closeOv > finalSim.safeCap + 60) ? (curPage + 1) : curPage);
+    const examPages = finalRes.pages;
     return {
       breakSet: explicitBreakPages,
+      naturalPageStarts: finalRes.naturalStarts,
       examPages: examPages,
       totalPages: examPages + (includeAnswerKey ? 1 : 0),
       targetPages: cfg.targetPages,
-      questionPageNumbers: questionPageNumbers,
+      questionPageNumbers: finalRes.pageNums,
       effectiveFontCfg: effCfg
     };
   }
@@ -399,10 +515,18 @@
     const styleCss = cfg.isItalic ? 'italic' : 'normal';
     const isAll = cfg.mathFontScope === 'all';
     const forceStrict = !!cfg.strictScaled;
+    const fS = cfg.fontScale || 1.0;
+    const bodyPx = cfg.bodyFontPx || Math.max(7.2, Math.round(11.5 * fS * 10) / 10);
 
     const mathDecls = [];
     if (famCss) mathDecls.push('font-family: ' + famCss + ' !important;');
-    if (!isAll || forceStrict) mathDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
+    if (isAll) {
+      mathDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
+    } else if (forceStrict && (cfg.scale || 1) < 1) {
+      mathDecls.push('font-size: ' + Math.max(7.0, cfg.mathFontSize) + 'pt !important;');
+    } else {
+      mathDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
+    }
     mathDecls.push('font-weight: ' + weightCss + ' !important;');
     mathDecls.push('font-style: ' + styleCss + ' !important;');
     mathDecls.push('color: ' + cfg.mathFontColor + ' !important;');
@@ -413,39 +537,55 @@
 
     if (isAll || forceStrict) {
       const qDecls = [];
-      if (famCss && isAll) qDecls.push('font-family: ' + famCss + ' !important;');
-      qDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
       if (isAll) {
+        if (famCss) qDecls.push('font-family: ' + famCss + ' !important;');
+        qDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
         qDecls.push('font-weight: ' + weightCss + ' !important;');
         qDecls.push('font-style: ' + styleCss + ' !important;');
         qDecls.push('color: ' + cfg.mathFontColor + ' !important;');
+      } else {
+        // NEVER force mathFontSize pt onto non-math Arabic table cells!
+        qDecls.push('font-size: ' + bodyPx + 'px !important;');
       }
       const qSel = '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td';
       rules.push(qSel + ' { ' + qDecls.join(' ') + ' }');
-      rules.push('.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { font-size: ' + Math.max(9.5, Math.round(11.5 * (cfg.fontScale || 1) * 10) / 10) + 'px !important; height: ' + (cfg.essayDotH || 22) + 'px !important; font-weight: 400 !important; color: #334155 !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { font-size: ' + Math.max(8, Math.round(11 * fS * 10) / 10) + 'px !important; height: ' + (cfg.essayDotH || 22) + 'px !important; font-weight: 400 !important; color: #334155 !important; }');
     }
 
-    // المسافة بين كل سؤال والذي يليه + منع انقسام السؤال بين صفحتين + هامش الصفحة + ضبط الرسومات والترويسة عند تحديد عدد الصفحات
     rules.push('.a4-paper-sheet.a4-doc-sheet { padding: ' + cfg.previewPadMm + 'mm !important; }');
     rules.push('.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom: ' + cfg.gapPx + 'px !important; break-inside: avoid; page-break-inside: avoid; }');
+    rules.push('.a4-doc-sheet .a4-doc-tf-tbl { break-inside: auto !important; page-break-inside: auto !important; }');
+    rules.push('.a4-doc-sheet .a4-doc-tf-tbl tr { break-inside: avoid !important; page-break-inside: avoid !important; }');
     const padPx = (cfg.padPx !== undefined) ? cfg.padPx : 5;
-    const lh = cfg.lineHeight || 1.5;
+    const lh = cfg.lineHeight || 1.48;
     rules.push('.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-es-tbl td, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th { padding-top: ' + padPx + 'px !important; padding-bottom: ' + padPx + 'px !important; line-height: ' + lh + ' !important; }');
 
     if (forceStrict) {
-      const fS = cfg.figScale || 1.0;
+      const figS = cfg.figScale || 1.0;
       const hS = cfg.hdrScale || 1.0;
-      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(280 * fS) + 'px !important; max-height: ' + Math.round(145 * fS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(205 * fS) + 'px !important; max-height: ' + Math.round(100 * fS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-doc-sec-title { font-size: ' + Math.max(10.5, Math.round(13.5 * hS * 10) / 10) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-doc-sec-bar { margin: ' + Math.round(6 * hS) + 'px 0 ' + Math.round(4 * hS) + 'px 0 !important; }');
-      rules.push('.a4-doc-sheet .a4-doc-top-ribbon, .a4-doc-sheet .a4-doc-bot-ribbon { max-height: ' + Math.round(32 * hS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-doc-school-logo { max-height: ' + Math.round(74 * hS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-doc-moe-logo { max-height: ' + Math.round(46 * hS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-doc-stu-tbl td { padding: ' + Math.max(2, Math.round(4 * hS)) + 'px 6px !important; font-size: ' + Math.max(10, Math.round(12 * hS * 10) / 10) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(2, Math.round(4 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(1, Math.round(3 * figS)) + 'px ' + Math.max(2, Math.round(5 * figS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(280 * figS) + 'px !important; max-height: ' + Math.round(145 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(205 * figS) + 'px !important; max-height: ' + Math.round(100 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-sec { margin-bottom: ' + Math.max(2, Math.round(6 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-sec-title { font-size: ' + Math.max(9.5, Math.round(13.5 * hS * 10) / 10) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-sec-bar { margin: ' + Math.max(2, Math.round(6 * hS)) + 'px 0 ' + Math.max(2, Math.round(4 * hS)) + 'px 0 !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-top-ribbon { max-height: ' + Math.max(16, Math.round(34 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-bot-ribbon { max-height: ' + Math.max(14, Math.round(28 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-hdr-tbl { margin-bottom: ' + Math.max(2, Math.round(6 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-hdr-right { font-size: ' + Math.max(8.5, Math.round(11.5 * hS * 10) / 10) + 'px !important; line-height: 1.25 !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-title { font-size: ' + Math.max(10.5, Math.round(14 * hS * 10) / 10) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-sub { font-size: ' + Math.max(8.5, Math.round(11 * hS * 10) / 10) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-school-logo { max-height: ' + Math.max(36, Math.round(74 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-moe-logo { max-height: ' + Math.max(24, Math.round(46 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-stu-tbl { margin-bottom: ' + Math.max(2, Math.round(6 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-stu-tbl td { padding: ' + Math.max(1, Math.round(4 * hS)) + 'px 6px !important; font-size: ' + Math.max(9, Math.round(12 * hS * 10) / 10) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-closing { margin-top: ' + Math.max(3, Math.round(8 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-blessing { font-size: ' + Math.max(9.5, Math.round(13 * hS * 10) / 10) + 'px !important; margin-bottom: ' + Math.max(2, Math.round(5 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-sig-tbl { margin-bottom: ' + Math.max(2, Math.round(5 * hS)) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-doc-sig-tbl td { font-size: ' + Math.max(9, Math.round(12 * hS * 10) / 10) + 'px !important; padding: ' + Math.max(1, Math.round(2 * hS)) + 'px 4px !important; }');
     }
 
-    return '<style>' + rules.join('\n') + '</style>';
+    return '<style id="raed-dynamic-exam-css">' + rules.join('\n') + '</style>';
   }
 
   function resolveMatchingColWidths(q, options) {
@@ -639,9 +779,14 @@
     const fontCfg = pagePlan.effectiveFontCfg || baseFontCfg;
     const dynamicFontCss = buildDynamicMathFontCss(fontCfg);
     const breakSet = pagePlan.breakSet || {};
+    const naturalStarts = pagePlan.naturalPageStarts || {};
     function makeBreakHtml(pageNo) {
       if (o.forPrint) return '<div class="a4-page-break"></div>';
       return '<div class="a4-page-break a4-page-divider" data-page-label="صفحة ' + dNum(pageNo) + '"></div>';
+    }
+    function makeGuideHtml(pageNo) {
+      if (o.forPrint) return '';
+      return '<div class="a4-page-guide" data-page-label="بداية صفحة ' + dNum(pageNo) + '"></div>';
     }
 
     function renderA4Figure(q, extraClass) {
@@ -685,7 +830,10 @@
       const secMarksStr = utils.formatMarkShort(secMarks, isSec);
       const secStartFlatIdx = globalQ;
       const secBreakPage = breakSet[secStartFlatIdx];
-      const secBreakBeforeHtml = (sec.items.length && secBreakPage) ? makeBreakHtml(secBreakPage) : '';
+      const secGuidePage = !secBreakPage ? naturalStarts[secStartFlatIdx] : 0;
+      const secBreakBeforeHtml = (sec.items.length && secBreakPage)
+        ? makeBreakHtml(secBreakPage)
+        : ((sec.items.length && secGuidePage) ? makeGuideHtml(secGuidePage) : '');
       const secHeader =
         '<div class="a4-doc-sec-bar">' +
         '<div class="a4-doc-sec-title">' + utils.escapeHtml(dNum(sec.title)) + '</div>' +
@@ -708,7 +856,9 @@
             secLocalIdx++;
             secQ++;
             globalQ++;
-            const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
+            const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx])
+              ? makeBreakHtml(breakSet[qFlatIdx])
+              : ((!isFirstInSec && naturalStarts[qFlatIdx]) ? makeGuideHtml(naturalStarts[qFlatIdx]) : '');
             const qText = formatMathForDoc(q.q || q.statement || '');
             const qOpts = (q.options || []).slice(0, 4);
             while (qOpts.length < 4) qOpts.push('');
@@ -735,25 +885,38 @@
         }
 
         if (rtype === 'tf') {
-          return ritems.map(function (q, qi) {
+          // دمج عبارات صواب وخطأ المتتالية في جدول واحد متصل (دون تكرار الترويسة أو إضافة فراغات بينها)
+          const chunks = [];
+          let curChunk = null;
+          ritems.forEach(function (q) {
             const qFlatIdx = globalQ;
             const isFirstInSec = secLocalIdx === 0;
             secLocalIdx++;
             secQ++;
             globalQ++;
-            const hasBreakHere = !isFirstInSec && !!breakSet[qFlatIdx];
-            const qBreakHtml = hasBreakHere ? makeBreakHtml(breakSet[qFlatIdx]) : '';
-            const rowHtml =
-              '<tr>' +
-              '<td class="a4-doc-tf-num">' + dNum(secQ) + '</td>' +
-              '<td class="a4-doc-tf-stmt">' + formatMathForDoc(q.statement || q.q || '') + renderA4Figure(q, 'a4-q-fig-tf') + '</td>' +
-              '<td class="a4-doc-tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>' +
-              '</tr>';
+            const hasHardBreak = !isFirstInSec && !!breakSet[qFlatIdx];
+            if (!curChunk || hasHardBreak) {
+              curChunk = { breakPage: hasHardBreak ? breakSet[qFlatIdx] : 0, rows: [] };
+              chunks.push(curChunk);
+            }
+            curChunk.rows.push({ q: q, num: secQ });
+          });
+          return chunks.map(function (ch) {
+            const brk = ch.breakPage ? makeBreakHtml(ch.breakPage) : '';
+            const rowsHtml = ch.rows.map(function (r) {
+              return (
+                '<tr>' +
+                '<td class="a4-doc-tf-num">' + dNum(r.num) + '</td>' +
+                '<td class="a4-doc-tf-stmt">' + formatMathForDoc(r.q.statement || r.q.q || '') + renderA4Figure(r.q, 'a4-q-fig-tf') + '</td>' +
+                '<td class="a4-doc-tf-ans">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>' +
+                '</tr>'
+              );
+            }).join('');
             return (
-              qBreakHtml +
+              brk +
               '<table class="a4-doc-tf-tbl" dir="rtl">' +
-              ((qi === 0 || hasBreakHere) ? '<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>' : '') +
-              '<tbody>' + rowHtml + '</tbody>' +
+              '<thead><tr><th colspan="3">ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:</th></tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
               '</table>'
             );
           }).join('');
@@ -769,7 +932,9 @@
             secLocalIdx++;
             secQ++;
             globalQ++;
-            const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
+            const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx])
+              ? makeBreakHtml(breakSet[qFlatIdx])
+              : ((!isFirstInSec && naturalStarts[qFlatIdx]) ? makeGuideHtml(naturalStarts[qFlatIdx]) : '');
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
             const rowCount = Math.max(rItems.length, lItems.length);
@@ -879,7 +1044,7 @@
       }).join('');
 
       answerKeyHtml =
-        '<div class="a4-page-break"></div>' +
+        '<div class="a4-page-break a4-ak-break"></div>' +
         '<div class="a4-ak-header">نموذج الإجابة وتوزيع الدرجات — ' + utils.escapeHtml(dNum(header.examTitle || 'اختبار الرياضيات')) + '</div>' +
         '<table class="a4-ak-tbl" dir="rtl">' +
         '<thead><tr><th class="a4-c-num">س</th><th>النوع</th><th>الإجابة النموذجية والشرح</th><th class="a4-c-num">الدرجة</th></tr></thead>' +
@@ -999,9 +1164,8 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Cairo', 'Tajawal', 'Segoe UI', 'Arial', sans-serif; direction: rtl; text-align: right; background: #fff; color: #000; font-size: 11px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .page-frame-fixed { position: fixed; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #000; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.2px #000; pointer-events: none; z-index: 9999; ${includeBorder ? '' : 'display:none !important;'} }
-  .print-shell-tbl { width: 100%; border-collapse: collapse; border: none; }
-  .print-shell-tbl > thead > tr > td, .print-shell-tbl > tfoot > tr > td { height: ${Math.max(3, fontCfg.padMm - 1)}mm; border: none; }
-  .print-shell-tbl > tbody > tr > td { padding: 0 ${fontCfg.padMm}mm; border: none; vertical-align: top; }
+  .print-body-wrap { padding: ${Math.max(2, fontCfg.padMm)}mm ${fontCfg.padMm}mm; }
+  .a4-page-guide { display: none !important; }
   .a4-doc-top-ribbon { width: 100%; max-height: 36px; display: block; object-fit: cover; margin-bottom: 3px; }
   .a4-doc-hdr-tbl { width: 100%; border-collapse: collapse; border-bottom: 3px solid #3F9E35; margin-bottom: 6px; }
   .a4-doc-hdr-tbl td { border: none; padding: 3px 6px 6px 6px; vertical-align: middle; }
@@ -1136,11 +1300,156 @@
 </head>
 <body>
   <div class="page-frame-fixed"></div>
-  <table class="print-shell-tbl" dir="rtl">
-    <thead><tr><td></td></tr></thead>
-    <tfoot><tr><td></td></tr></tfoot>
-    <tbody><tr><td><div class="a4-doc-sheet">${docBodyContent}</div></td></tr></tbody>
-  </table>
+  <div class="print-body-wrap"><div class="a4-doc-sheet">${docBodyContent}</div></div>
+  ${(typeof fontCfg.targetPages === 'number' && fontCfg.targetPages >= 2) ? `<script>
+  (function () {
+    var TARGET_P = ${fontCfg.targetPages};
+    var BASE_MARGIN_MM = ${fontCfg.marginMm};
+    var BASE_PAD_MM = ${Math.max(2, fontCfg.padMm)};
+    var IS_ALL = ${fontCfg.mathFontScope === 'all' ? 'true' : 'false'};
+    var BASE_MATH_PT = ${fontCfg.mathFontSize};
+    var BASE_BODY_PX = ${fontCfg.bodyFontPx || Math.max(7.2, Math.round(11.5 * (fontCfg.fontScale || 1) * 10) / 10)};
+    var BASE_GAP_PX = ${fontCfg.gapPx};
+    var BASE_PAD_PX = ${fontCfg.padPx !== undefined ? fontCfg.padPx : 5};
+    var BASE_LH = ${fontCfg.lineHeight || 1.48};
+    var BASE_DOT_H = ${fontCfg.essayDotH || 22};
+    var BASE_FIG_S = ${fontCfg.figScale || 1.0};
+    var BASE_HDR_S = ${fontCfg.hdrScale || 1.0};
+
+    function measurePxPerMm() {
+      var probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:100mm;height:100mm;top:-9999px;';
+      document.body.appendChild(probe);
+      var h = probe.getBoundingClientRect().height || 377.95;
+      document.body.removeChild(probe);
+      return h / 100;
+    }
+
+    function simulateExamPages(pageH) {
+      var sheet = document.querySelector('.a4-doc-sheet');
+      if (!sheet) return { pages: 1, lastUsed: 0 };
+      var blocks = [];
+      var stopEl = sheet.querySelector('.a4-ak-break, .a4-ak-header');
+      function isBeforeStop(el) {
+        if (!stopEl || !el) return true;
+        return !!(el.compareDocumentPosition(stopEl) & Node.DOCUMENT_POSITION_FOLLOWING);
+      }
+      var sel = '.a4-doc-top-ribbon, .a4-doc-custom-hdr, .a4-doc-hdr-tbl, .a4-doc-stu-tbl, .a4-inst-box, .a4-doc-sec-bar, .a4-doc-mcq-tbl, .a4-doc-tf-tbl thead, .a4-doc-tf-tbl tbody tr, .a4-doc-match-tbl, .a4-doc-es-tbl, .a4-doc-closing, .a4-page-break';
+      var nodes = sheet.querySelectorAll(sel);
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (n === stopEl || !isBeforeStop(n)) break;
+        if (n.classList && n.classList.contains('a4-page-break')) {
+          blocks.push({ isBreak: true, h: 0, mb: 0 });
+          continue;
+        }
+        var cs = window.getComputedStyle(n);
+        var h = n.getBoundingClientRect().height;
+        var mb = parseFloat(cs.marginBottom) || 0;
+        var mt = parseFloat(cs.marginTop) || 0;
+        if (h > 0) blocks.push({ isBreak: false, h: h + mt, mb: mb, keepNext: n.classList.contains('a4-doc-sec-bar'), isClosing: n.classList.contains('a4-doc-closing') });
+      }
+      var pages = 1, used = 0, lastQPage = 1;
+      for (var b = 0; b < blocks.length; b++) {
+        var bl = blocks[b];
+        if (bl.isBreak) { pages++; used = 0; continue; }
+        var extraNext = (bl.keepNext && b + 1 < blocks.length && !blocks[b + 1].isBreak) ? Math.min(blocks[b + 1].h, pageH * 0.45) : 0;
+        if (used > 20 && used + bl.h + extraNext > pageH) {
+          pages++;
+          used = 0;
+        }
+        if (!bl.isClosing) lastQPage = pages;
+        used += bl.h + bl.mb;
+      }
+      return { pages: pages, lastQPage: lastQPage, lastUsed: used };
+    }
+
+    function applyLiveScale(m) {
+      var styleEl = document.getElementById('raed-live-fit-css');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'raed-live-fit-css';
+        document.head.appendChild(styleEl);
+      }
+      var bodyPx = Math.max(6.8, Math.round(BASE_BODY_PX * Math.pow(m, 0.85) * 10) / 10);
+      var mathPt = Math.max(6.8, Math.round(BASE_MATH_PT * Math.pow(m, 0.85) * 2) / 2);
+      var gapPx = Math.max(1, Math.round(BASE_GAP_PX * Math.pow(m, 1.35)));
+      var padPx = Math.max(1, Math.round(BASE_PAD_PX * Math.pow(m, 0.9)));
+      var lh = m < 1 ? Math.max(1.08, Math.round((BASE_LH - (1 - m) * 0.35) * 100) / 100) : Math.min(1.85, Math.round(BASE_LH * Math.pow(m, 0.25) * 100) / 100);
+      var dotH = Math.max(10, Math.round(BASE_DOT_H * Math.pow(m, 0.95)));
+      var figS = Math.max(0.24, Math.min(1.25, BASE_FIG_S * Math.pow(m, 1.0)));
+      var hdrS = Math.max(0.50, Math.min(1.1, BASE_HDR_S * Math.pow(m, 0.65)));
+      var qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
+      styleEl.textContent = [
+        '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td { ' + qTxtDecl + ' padding-top:' + padPx + 'px !important; padding-bottom:' + padPx + 'px !important; line-height:' + lh + ' !important; }',
+        '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
+        '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
+        '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(280 * figS) + 'px !important; max-height:' + Math.round(145 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(205 * figS) + 'px !important; max-height:' + Math.round(100 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-doc-school-logo { max-height:' + Math.max(30, Math.round(74 * hdrS)) + 'px !important; }',
+        '.a4-doc-sheet .a4-doc-moe-logo { max-height:' + Math.max(20, Math.round(46 * hdrS)) + 'px !important; }',
+        '.a4-doc-sheet .a4-doc-top-ribbon { max-height:' + Math.max(14, Math.round(34 * hdrS)) + 'px !important; }',
+        '.a4-doc-sheet .a4-doc-bot-ribbon { max-height:' + Math.max(12, Math.round(28 * hdrS)) + 'px !important; }'
+      ].join('\\n');
+    }
+
+    function runFit() {
+      var pxPerMm = measurePxPerMm();
+      var pageH = (297 - 2 * BASE_MARGIN_MM - 2 * BASE_PAD_MM) * pxPerMm - 10;
+      var curScale = 1.0;
+      var res = simulateExamPages(pageH);
+      for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
+        curScale = Math.max(0.42, curScale * 0.89);
+        applyLiveScale(curScale);
+        res = simulateExamPages(pageH);
+        if (curScale <= 0.42) break;
+      }
+      if (res.pages < TARGET_P) {
+        for (var g = 0; g < 6 && res.pages < TARGET_P; g++) {
+          var nextS = curScale * 1.12;
+          applyLiveScale(nextS);
+          var testRes = simulateExamPages(pageH);
+          if (testRes.pages <= TARGET_P && testRes.lastQPage === testRes.pages) {
+            curScale = nextS;
+            res = testRes;
+          } else {
+            applyLiveScale(curScale);
+            break;
+          }
+        }
+      }
+      window.__RAED_FIT_DONE = { pages: res.pages, targetP: TARGET_P, scale: Math.round(curScale * 100) / 100 };
+      if (window.__RAED_AUTO_PRINT && !window.__RAED_PRINTED) {
+        window.__RAED_PRINTED = true;
+        setTimeout(function () { window.print(); }, 60);
+      }
+    }
+
+    function waitImgsThenFit() {
+      var imgs = document.querySelectorAll('img');
+      var pending = 0;
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        runFit();
+      }
+      for (var i = 0; i < imgs.length; i++) {
+        if (!imgs[i].complete) {
+          pending++;
+          imgs[i].addEventListener('load', function () { if (--pending <= 0) finish(); });
+          imgs[i].addEventListener('error', function () { if (--pending <= 0) finish(); });
+        }
+      }
+      if (pending === 0) finish();
+      else setTimeout(finish, 1500);
+    }
+
+    if (document.readyState === 'complete') waitImgsThenFit();
+    else window.addEventListener('load', waitImgsThenFit);
+  })();
+  </script>` : ''}
 </body>
 </html>`;
   }
@@ -1505,13 +1814,15 @@
       if (applyMathCfg) {
         if (mCfg.mathFontScope === 'all') {
           basePt = mCfg.mathFontSize;
+        } else if (mCfg.strictScaled && (mCfg.scale || 1) < 1) {
+          basePt = Math.max(7.5, Math.round((o.sizePt + (mCfg.baseSizeDelta || 0)) * (mCfg.fontScale || 1) * 2) / 2);
         } else if (mCfg.sizeDelta) {
-          basePt = Math.max(8, basePt + mCfg.sizeDelta);
+          basePt = Math.max(7.5, basePt + mCfg.sizeDelta);
         }
       } else if (mCfg && mCfg.strictScaled && basePt) {
-        basePt = Math.max(8, Math.round(basePt * (mCfg.fontScale || 1) * 2) / 2);
+        basePt = Math.max(7.0, Math.round(basePt * (mCfg.fontScale || 1) * 2) / 2);
       }
-      const sizeVal = isScript ? Math.max(6.5, Math.round(basePt * 0.68)) : basePt;
+      const sizeVal = isScript ? Math.max(6.0, Math.round(basePt * 0.68)) : basePt;
       const sz = String(Math.round(sizeVal * 2));
       const useLtr = !!(isLtr || o.ltr);
       let asciiFont = o.fontAscii || (useLtr ? 'Times New Roman' : (mCfg ? mCfg.docArabicFont : 'Traditional Arabic'));
@@ -1695,17 +2006,28 @@
   }
 
   function wPara(runsXml, opts) {
-    const o = Object.assign({ align: 'right', before: 40, after: 60, keepNext: false }, opts || {});
+    const o = Object.assign({ align: 'right', before: 40, after: 60, keepNext: false, lineTw: 0, lineRule: 'auto' }, opts || {});
+    const lineAttr = (o.lineTw && o.lineTw > 0) ? (' w:line="' + o.lineTw + '" w:lineRule="' + o.lineRule + '"') : '';
     return (
       '<w:p>' +
       '<w:pPr>' +
       (o.keepNext ? '<w:keepNext/>' : '') +
       '<w:bidi/>' +
-      '<w:spacing w:before="' + o.before + '" w:after="' + o.after + '"/>' +
+      '<w:spacing w:before="' + o.before + '" w:after="' + o.after + '"' + lineAttr + '/>' +
       '<w:jc w:val="' + o.align + '"/>' +
       '</w:pPr>' +
       runsXml +
       '</w:p>'
+    );
+  }
+
+  function tinySpacerPara(lineTw) {
+    const tw = Math.max(10, Math.round(lineTw || 20));
+    return (
+      '<w:p><w:pPr><w:bidi/>' +
+      '<w:spacing w:before="0" w:after="0" w:line="' + tw + '" w:lineRule="exact"/>' +
+      '<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>' +
+      '</w:pPr></w:p>'
     );
   }
 
@@ -1935,6 +2257,7 @@
       const s = v == null ? '' : String(v);
       return isSec ? (utils && utils.toWesternDigits ? utils.toWesternDigits(s) : s) : utils.toEasternDigits(s);
     };
+    const docLineTw = (fontCfg.strictScaled && fontCfg.docxLineTw) ? fontCfg.docxLineTw : 0;
     const secRun = function (txt, rOpts) {
       const ro = Object.assign({
         isSecondary: isSec,
@@ -1942,15 +2265,20 @@
         fontCs: fontCfg.docArabicFont
       }, rOpts || {});
       if (fontCfg.strictScaled && ro.sizePt) {
-        ro.sizePt = Math.max(8.5, Math.round(ro.sizePt * docHdrS * 2) / 2);
+        ro.sizePt = Math.max(7.5, Math.round(ro.sizePt * docHdrS * 2) / 2);
       }
       return wRun(txt, ro);
     };
     const qRun = function (txt, rOpts) {
       return wRun(txt, Object.assign({ isSecondary: isSec, mathFontCfg: fontCfg }, rOpts || {}));
     };
-    // فقرة فاصلة بارتفاع ثابت بين كل سؤال والذي يليه (تمنع أيضاً دمج الجداول المتجاورة في Word)
-    const gapPara = '<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="' + fontCfg.gapTw + '" w:lineRule="exact"/></w:pPr></w:p>';
+    const qPara = function (runsXml, pOpts) {
+      const po = Object.assign({}, pOpts || {});
+      if (docLineTw && !po.lineTw) po.lineTw = docLineTw;
+      return wPara(runsXml, po);
+    };
+    // فقرة فاصلة بارتفاع دقيق صغير (1pt font) لمنع تمدد Normal style
+    const gapPara = tinySpacerPara(fontCfg.gapTw);
 
     const mediaFiles = [];
     const mediaRelList = [];
@@ -2012,11 +2340,11 @@
     const bodyParts = [];
 
     // 1. Editable Top Spacer + Top Ribbon + Custom or 3-Column Editable Header
-    bodyParts.push(wPara('', { before: 0, after: 10 }));
+    bodyParts.push(tinySpacerPara(15));
     const assetsMap = examData._offlineAssets || {};
     const bannerWidthCm = Number(((contentW / 1440) * 2.54).toFixed(2));
     if (includeRibbons && assetsMap.topRibbon) {
-      const topPara = assetParaXml('__top_ribbon__', assetsMap.topRibbon, bannerWidthCm, Math.max(0.55, +(1.05 * docHdrS).toFixed(2)));
+      const topPara = assetParaXml('__top_ribbon__', assetsMap.topRibbon, bannerWidthCm, Math.max(0.45, +(0.95 * docHdrS).toFixed(2)));
       if (topPara) bodyParts.push(topPara);
     }
 
@@ -2027,12 +2355,14 @@
       customFullHdrAsset = decodeDataUrlToBytes(header.customFullHeaderDataUrl);
     }
 
+    const hdrMarTop = Math.max(10, Math.round(30 * docHdrS));
+    const hdrMarBot = Math.max(18, Math.round(55 * docHdrS));
     if (!includeHeader) {
       // خيار عدم وجود ترويسة
     } else if (customFullHdrAsset) {
-      const chPara = assetParaXml('__custom_full_hdr__', customFullHdrAsset, bannerWidthCm, 3.2);
+      const chPara = assetParaXml('__custom_full_hdr__', customFullHdrAsset, bannerWidthCm, Math.max(1.5, +(3.1 * docHdrS).toFixed(2)));
       if (chPara) bodyParts.push(chPara);
-      bodyParts.push(wPara('', { before: 15, after: 20 }));
+      bodyParts.push(tinySpacerPara(Math.max(15, Math.round(35 * docHdrS))));
     } else {
       const rightLinesList = [
         header.ministry !== undefined ? header.ministry : 'المملكة العربية السعودية',
@@ -2043,50 +2373,53 @@
       ].filter(function (v) { return (v || '').trim(); });
       const rightLinesXml = rightLinesList.length
         ? rightLinesList.map(function (v, idx) {
-            return wPara(secRun(ed(v), { sizePt: idx === 0 ? 12 : 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 15 });
+            return qPara(secRun(ed(v), { sizePt: idx === 0 ? 12 : 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) });
           }).join('')
-        : wPara('', { align: 'center', before: 0, after: 0 });
+        : tinySpacerPara(15);
 
-      const moeXml = (includeMoeLogo && assetsMap.moeLogo) ? assetParaXml('__moe_logo__', assetsMap.moeLogo, 4.2, 1.45) : '';
+      const moeXml = (includeMoeLogo && assetsMap.moeLogo)
+        ? assetParaXml('__moe_logo__', assetsMap.moeLogo, Math.max(2.4, +(4.2 * docHdrS).toFixed(2)), Math.max(0.75, +(1.45 * docHdrS).toFixed(2)))
+        : '';
       const dateStrDocx = (header.examDate || '').trim();
       const midXml =
         moeXml +
-        wPara(secRun(ed(header.examTitle !== undefined ? header.examTitle : 'اختبار مادة الرياضيات'), { sizePt: 13.5, bold: true, color: '000000' }), { align: 'center', before: 15, after: 15 }) +
-        wPara(secRun('المادة: ' + ed(header.subject !== undefined ? header.subject : 'الرياضيات') + '  |  الصف: ' + ed(header.grade || '') + '  |  الفصل: ' + ed(header.term !== undefined ? header.term : 'الأول'), { sizePt: 11, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: 15 }) +
-        wPara(secRun('العام الدراسي: ' + ed(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')) + '  |  الزمن: ' + ed(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')) + (dateStrDocx ? ('  |  التاريخ: ' + ed(dateStrDocx)) : ''), { sizePt: 11, color: '475569' }), { align: 'center', before: 0, after: 15 });
+        qPara(secRun(ed(header.examTitle !== undefined ? header.examTitle : 'اختبار مادة الرياضيات'), { sizePt: 13.5, bold: true, color: '000000' }), { align: 'center', before: Math.max(5, Math.round(15 * docHdrS)), after: Math.max(5, Math.round(15 * docHdrS)) }) +
+        qPara(secRun('المادة: ' + ed(header.subject !== undefined ? header.subject : 'الرياضيات') + '  |  الصف: ' + ed(header.grade || '') + '  |  الفصل: ' + ed(header.term !== undefined ? header.term : 'الأول'), { sizePt: 11, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) }) +
+        qPara(secRun('العام الدراسي: ' + ed(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')) + '  |  الزمن: ' + ed(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')) + (dateStrDocx ? ('  |  التاريخ: ' + ed(dateStrDocx)) : ''), { sizePt: 11, color: '475569' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) });
 
       let schoolLogoAsset = assetsMap.schoolLogo || null;
       if (!schoolLogoAsset && includeLogo && header.customLogoDataUrl) {
         schoolLogoAsset = decodeDataUrlToBytes(header.customLogoDataUrl);
       }
       const leftXml = (includeLogo && schoolLogoAsset)
-        ? assetParaXml('__school_logo__', schoolLogoAsset, 4.1, 2.2)
-        : wPara('', { align: 'center', before: 0, after: 0 });
+        ? assetParaXml('__school_logo__', schoolLogoAsset, Math.max(2.2, +(4.1 * docHdrS).toFixed(2)), Math.max(1.0, +(2.2 * docHdrS).toFixed(2)))
+        : tinySpacerPara(15);
 
       const hdrRow =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-        wCell(rightLinesXml, hdrWidths[0], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
-        wCell(midXml, hdrWidths[1], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
-        wCell(leftXml, hdrWidths[2], { borders: hdrBottomBdr, marTop: 30, marBot: 55 }) +
+        wCell(rightLinesXml, hdrWidths[0], { borders: hdrBottomBdr, marTop: hdrMarTop, marBot: hdrMarBot }) +
+        wCell(midXml, hdrWidths[1], { borders: hdrBottomBdr, marTop: hdrMarTop, marBot: hdrMarBot }) +
+        wCell(leftXml, hdrWidths[2], { borders: hdrBottomBdr, marTop: hdrMarTop, marBot: hdrMarBot }) +
         '</w:tr>';
       bodyParts.push(wTable(hdrRow, false, '000000', hdrWidths));
-      bodyParts.push(wPara('', { before: 15, after: 20 }));
+      bodyParts.push(tinySpacerPara(Math.max(15, Math.round(35 * docHdrS))));
     }
 
     // 2. Student Info + Total Score Box (optional & scaled to margin width)
+    const stuMar = Math.min(48, Math.max(16, docPadTw));
     if (includeStudentBox) {
       const stuWidths = scaleCols([1587, 6917, 1984]);
       const stuRow0 =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-        wCell(wPara(secRun('اسم الطالب', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2' }) +
-        wCell(wPara(secRun('..................................................................................', { sizePt: 11, color: '475569' }), { before: 0, after: 0 }), stuWidths[1]) +
-        wCell(wPara(secRun('الدرجة الكلية', { sizePt: 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { fill: 'F2F2F2' }) +
+        wCell(qPara(secRun('اسم الطالب', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2', marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun('..................................................................................', { sizePt: 11, color: '475569' }), { before: 0, after: 0 }), stuWidths[1], { marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun('الدرجة الكلية', { sizePt: 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { fill: 'F2F2F2', marTop: stuMar, marBot: stuMar }) +
         '</w:tr>';
       const stuRow1 =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-        wCell(wPara(secRun('الصف', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2' }) +
-        wCell(wPara(secRun(ed(header.grade || '') + '   /   (          )', { sizePt: 12, bold: true, color: '000000' }), { before: 0, after: 0 }), stuWidths[1]) +
-        wCell(wPara(secRun('          /  ' + totalStr, { sizePt: 13, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2]) +
+        wCell(qPara(secRun('الصف', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2', marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun(ed(header.grade || '') + '   /   (          )', { sizePt: 12, bold: true, color: '000000' }), { before: 0, after: 0 }), stuWidths[1], { marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun('          /  ' + totalStr, { sizePt: 13, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { marTop: stuMar, marBot: stuMar }) +
         '</w:tr>';
       bodyParts.push(wTable(stuRow0 + stuRow1, true, '000000', stuWidths));
     }
@@ -2125,10 +2458,10 @@
       if (sec.items.length && docBreakSet[globalQ]) {
         bodyParts.push(DOC_PAGE_BREAK);
       } else {
-        bodyParts.push(wPara('', { before: Math.round(35 * docHdrS), after: Math.round(15 * docHdrS) }));
+        bodyParts.push(tinySpacerPara(Math.max(15, Math.round(55 * docHdrS))));
       }
       bodyParts.push(wTable(shRows, false, '000000', shWidths));
-      bodyParts.push(wPara('', { before: 0, after: Math.round(20 * docHdrS) }));
+      bodyParts.push(tinySpacerPara(Math.max(15, Math.round(35 * docHdrS))));
 
       let secLocalDocIdx = 0;
       let secQDoc = 0;
@@ -2146,26 +2479,26 @@
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const qImgXml = maybeImageXml(q, Math.max(4.2, +(10.4 * docFigS).toFixed(2)), Math.max(1.8, +(4.6 * docFigS).toFixed(2)));
+            const qImgXml = maybeImageXml(q, Math.max(3.0, +(10.2 * docFigS).toFixed(2)), Math.max(1.1, +(4.4 * docFigS).toFixed(2)));
             const promptParas =
-              wPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) +
+              qPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) +
               qImgXml;
             const qOpts = (q.options || []).slice(0, 4);
             while (qOpts.length < 4) qOpts.push('');
             const optCells = qOpts.map(function (opt, oIdx) {
               return (
-                wCell(wPara(qRun(choiceLetters[oIdx] || (isSec ? 'A' : 'أ'), { sizePt: 10, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0 }), mcqWidths[1 + 2 * oIdx], { marLeft: 30, marRight: 30, marTop: docPadTw, marBot: docPadTw }) +
-                wCell(wPara(qRun(ed(opt), { sizePt: 10 }), { before: 0, after: 0 }), mcqWidths[2 + 2 * oIdx], { marLeft: 55, marRight: 55, marTop: docPadTw, marBot: docPadTw })
+                wCell(qPara(qRun(choiceLetters[oIdx] || (isSec ? 'A' : 'أ'), { sizePt: 10, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0 }), mcqWidths[1 + 2 * oIdx], { marLeft: 25, marRight: 25, marTop: docPadTw, marBot: docPadTw }) +
+                wCell(qPara(qRun(ed(opt), { sizePt: 10 }), { before: 0, after: 0 }), mcqWidths[2 + 2 * oIdx], { marLeft: 45, marRight: 45, marTop: docPadTw, marBot: docPadTw })
               );
             }).join('');
 
             const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mcqWidths[0], { vMerge: 'restart', marLeft: 30, marRight: 30, marTop: docPadTw, marBot: docPadTw }) +
+              wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mcqWidths[0], { vMerge: 'restart', marLeft: 25, marRight: 25, marTop: docPadTw, marBot: docPadTw }) +
               wCell(promptParas, promptSpanW, { gridSpan: 8, fill: 'F2F2F2', vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
               '</w:tr>' +
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell('', mcqWidths[0], { vMerge: 'continue', marLeft: 30, marRight: 30, marTop: docPadTw, marBot: docPadTw }) +
+              wCell('', mcqWidths[0], { vMerge: 'continue', marLeft: 25, marRight: 25, marTop: docPadTw, marBot: docPadTw }) +
               optCells +
               '</w:tr>';
             return { xml: xml, breakBefore: breakBefore };
@@ -2179,34 +2512,39 @@
         } else if (rtype === 'tf') {
           const tfWidths = scaleCols([794, 8220, 1474]);
           const tfHdr =
-            '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+            '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>' +
             wCell(
-              wPara(qRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
+              qPara(qRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
               tfWidths[0] + tfWidths[1] + tfWidths[2],
               { gridSpan: 3, fill: 'F2F2F2', marTop: docPadTw, marBot: docPadTw }
             ) +
             '</w:tr>';
-          const tfMeta = ritems.map(function (q) {
+          // دمج صفوف صواب وخطأ المتتالية في جدول واحد متصل لتفادي الفراغات وتكرار الترويسة
+          const tfChunks = [];
+          let curTfChunk = null;
+          ritems.forEach(function (q) {
             const qFlatIdx = globalQ;
             const isFirstInSec = secLocalDocIdx === 0;
             secLocalDocIdx++;
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const tfImg = maybeImageXml(q, Math.max(3.2, +(7.0 * docFigS).toFixed(2)), Math.max(1.4, +(3.5 * docFigS).toFixed(2)));
-            const xml =
+            if (!curTfChunk || breakBefore) {
+              curTfChunk = { breakBefore: breakBefore, rowsXml: [] };
+              tfChunks.push(curTfChunk);
+            }
+            const tfImg = maybeImageXml(q, Math.max(2.6, +(6.8 * docFigS).toFixed(2)), Math.max(0.95, +(3.2 * docFigS).toFixed(2)));
+            curTfChunk.rowsXml.push(
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0], { marTop: docPadTw, marBot: docPadTw }) +
-              wCell(wPara(qRun(ed(q.statement || q.q || ''), { sizePt: 10.5, color: '000000' }), { before: 0, after: tfImg ? 15 : 0 }) + tfImg, tfWidths[1], { marTop: docPadTw, marBot: docPadTw }) +
-              wCell(wPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[2], { marTop: docPadTw, marBot: docPadTw }) +
-              '</w:tr>';
-            return { xml: xml, breakBefore: breakBefore };
+              wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0], { marTop: docPadTw, marBot: docPadTw }) +
+              wCell(qPara(qRun(ed(q.statement || q.q || ''), { sizePt: 10.5, color: '000000' }), { before: 0, after: tfImg ? 15 : 0 }) + tfImg, tfWidths[1], { marTop: docPadTw, marBot: docPadTw }) +
+              wCell(qPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[2], { marTop: docPadTw, marBot: docPadTw }) +
+              '</w:tr>'
+            );
           });
-          tfMeta.forEach(function (tm, i) {
-            if (tm.breakBefore) bodyParts.push(DOC_PAGE_BREAK);
-            bodyParts.push(wTable(((i === 0 || tm.breakBefore) ? tfHdr : '') + tm.xml, true, '000000', tfWidths));
-            const nextBreaks = (i + 1 < tfMeta.length) && tfMeta[i + 1].breakBefore;
-            if (i < tfMeta.length - 1 && !nextBreaks) bodyParts.push(gapPara);
+          tfChunks.forEach(function (tc) {
+            if (tc.breakBefore) bodyParts.push(DOC_PAGE_BREAK);
+            bodyParts.push(wTable(tfHdr + tc.rowsXml.join(''), true, '000000', tfWidths));
           });
         } else if (rtype === 'matching') {
           const mLetters = isSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
@@ -2236,7 +2574,7 @@
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
             const rowCount = Math.max(rItems.length, lItems.length);
-            const mImg = maybeImageXml(q, Math.max(3.8, +(10.0 * docFigS).toFixed(2)), Math.max(1.6, +(4.2 * docFigS).toFixed(2)));
+            const mImg = maybeImageXml(q, Math.max(2.8, +(9.6 * docFigS).toFixed(2)), Math.max(1.0, +(3.8 * docFigS).toFixed(2)));
             const rawPrompt = (q.q || q.statement || '').trim();
             const showSubPrompt = (options.groupByType === false) || ritems.length > 1 || !!mImg || !isDefaultMatchingPrompt(rawPrompt);
             const promptRow = showSubPrompt ? (
@@ -2282,20 +2620,20 @@
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const qImgXml = maybeImageXml(q, Math.max(4.2, +(10.4 * docFigS).toFixed(2)), Math.max(1.8, +(4.6 * docFigS).toFixed(2)));
+            const qImgXml = maybeImageXml(q, Math.max(3.0, +(10.2 * docFigS).toFixed(2)), Math.max(1.1, +(4.4 * docFigS).toFixed(2)));
             const lc = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(q.lines, 3))));
             let solParas = '';
             const solBef = fontCfg.solBeforeTw !== undefined ? fontCfg.solBeforeTw : 20;
             const solAft = fontCfg.solAfterTw !== undefined ? fontCfg.solAfterTw : 25;
-            const dotSz = Math.max(8, Math.round(10 * (fontCfg.fontScale || 1) * 2) / 2);
+            const dotSz = Math.max(7.0, Math.round(10 * (fontCfg.fontScale || 1) * 2) / 2);
             for (let l = 0; l < lc; l++) {
               const prefix = l === 0 ? 'الحل /  ' : '';
-              solParas += wPara(secRun(prefix + '....................................................................................................', { sizePt: dotSz, bold: l === 0, color: '475569' }), { before: solBef, after: solAft });
+              solParas += qPara(secRun(prefix + '....................................................................................................', { sizePt: dotSz, bold: l === 0, color: '475569' }), { before: solBef, after: solAft });
             }
             const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), esWidths[0], { vMerge: 'restart', marTop: docPadTw, marBot: docPadTw }) +
-              wCell(wPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) + qImgXml, esWidths[1], { fill: 'F2F2F2', vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
+              wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), esWidths[0], { vMerge: 'restart', marTop: docPadTw, marBot: docPadTw }) +
+              wCell(qPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) + qImgXml, esWidths[1], { fill: 'F2F2F2', vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
               '</w:tr>' +
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell('', esWidths[0], { vMerge: 'continue', marTop: docPadTw, marBot: docPadTw }) +
@@ -2313,7 +2651,7 @@
 
         const runEndsBeforeBreak = !!docBreakSet[globalQ];
         if (!runEndsBeforeBreak) {
-          bodyParts.push(wPara('', { before: 0, after: Math.round(35 * docHdrS) }));
+          bodyParts.push(tinySpacerPara(Math.max(15, Math.round(45 * docHdrS))));
         }
       });
     });
@@ -2333,12 +2671,13 @@
     if (includePrincipal) sigItems.push({ role: 'مدير المدرسة', name: principalName });
     if (sigItems.length) {
       const sigWidths = sigItems.length === 2 ? scaleCols([5244, 5244]) : [contentW];
+      const sigMar = Math.min(40, Math.max(12, docPadTw));
       const sigCellsXml = sigItems.map(function (item, idx) {
         return wCell(
-          wPara(secRun(item.role, { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 15 }) +
-          wPara(secRun(ed(item.name), { sizePt: 12, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: 0 }),
+          qPara(secRun(item.role, { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) }) +
+          qPara(secRun(ed(item.name), { sizePt: 12, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: 0 }),
           sigWidths[idx],
-          { borders: noBdr }
+          { borders: noBdr, marTop: sigMar, marBot: sigMar }
         );
       }).join('');
       const sigRow = '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + sigCellsXml + '</w:tr>';
@@ -2346,7 +2685,7 @@
     }
 
     if (includeRibbons && assetsMap.bottomRibbon) {
-      const botPara = assetParaXml('__bot_ribbon__', assetsMap.bottomRibbon, bannerWidthCm, Math.max(0.5, +(0.9 * docHdrS).toFixed(2)));
+      const botPara = assetParaXml('__bot_ribbon__', assetsMap.bottomRibbon, bannerWidthCm, Math.max(0.40, +(0.85 * docHdrS).toFixed(2)));
       if (botPara) bodyParts.push(botPara);
     }
 
@@ -2400,15 +2739,19 @@
       bodyParts.push(wPara(secRun('المجموع الكلي للدرجات: ' + totalStr + ' درجة', { sizePt: 13, bold: true, color: '1E3A8A' }), { align: 'left', before: 100 }));
     }
 
+    const pgBdrSp = (fontCfg.docxBorderSpace !== undefined) ? fontCfg.docxBorderSpace : 18;
     const pgBordersXml = includeBorder
       ? '<w:pgBorders w:offsetFrom="page">' +
-        '<w:top w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-        '<w:left w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-        '<w:bottom w:val="thickThinSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
-        '<w:right w:val="thinThickSmallGap" w:sz="24" w:space="18" w:color="000000"/>' +
+        '<w:top w:val="thinThickSmallGap" w:sz="24" w:space="' + pgBdrSp + '" w:color="000000"/>' +
+        '<w:left w:val="thinThickSmallGap" w:sz="24" w:space="' + pgBdrSp + '" w:color="000000"/>' +
+        '<w:bottom w:val="thickThinSmallGap" w:sz="24" w:space="' + pgBdrSp + '" w:color="000000"/>' +
+        '<w:right w:val="thinThickSmallGap" w:sz="24" w:space="' + pgBdrSp + '" w:color="000000"/>' +
         '</w:pgBorders>'
       : '';
 
+    const docTopTw = (fontCfg.docxTopMarTw !== undefined) ? fontCfg.docxTopMarTw : fontCfg.docxMarTw;
+    const docBotTw = (fontCfg.docxBotMarTw !== undefined) ? fontCfg.docxBotMarTw : fontCfg.docxMarTw;
+    const docFootTw = (fontCfg.docxFooterTw !== undefined) ? fontCfg.docxFooterTw : 300;
     const documentXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
@@ -2419,11 +2762,11 @@
       'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
       '<w:body>' +
       bodyParts.join('') +
-      '<w:p><w:pPr><w:bidi/></w:pPr></w:p>' +
+      tinySpacerPara(20) +
       '<w:sectPr>' +
       '<w:footerReference w:type="default" r:id="rIdFooter1"/>' +
       '<w:pgSz w:w="11906" w:h="16838"/>' +
-      '<w:pgMar w:top="' + (fontCfg.docxVertMarTw || fontCfg.docxMarTw) + '" w:right="' + fontCfg.docxMarTw + '" w:bottom="' + (fontCfg.docxVertMarTw || fontCfg.docxMarTw) + '" w:left="' + fontCfg.docxMarTw + '" w:header="360" w:footer="360" w:gutter="0"/>' +
+      '<w:pgMar w:top="' + docTopTw + '" w:right="' + fontCfg.docxMarTw + '" w:bottom="' + docBotTw + '" w:left="' + fontCfg.docxMarTw + '" w:header="' + docFootTw + '" w:footer="' + docFootTw + '" w:gutter="0"/>' +
       pgBordersXml +
       '<w:bidi/>' +
       '</w:sectPr>' +
@@ -2440,7 +2783,7 @@
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
       '<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>' +
-      '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.settings+xml"/>' +
+      '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
       '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
       '</Types>';
 
@@ -2518,14 +2861,15 @@
       '<w:themeFontLang w:val="en-US" w:bidi="ar-SA"/>' +
       '</w:settings>';
 
+    const footPt = fontCfg.strictScaled && (fontCfg.scale || 1) < 1 ? 8 : 9.5;
     const footerXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
       wPara(
-        secRun('صفحة ', { sizePt: 9.5, color: '64748B' }) +
-        '<w:fldSimple w:instr="PAGE">' + secRun('1', { sizePt: 9.5, bold: true, color: '64748B' }) + '</w:fldSimple>' +
-        secRun(' من ', { sizePt: 9.5, color: '64748B' }) +
-        '<w:fldSimple w:instr="NUMPAGES">' + secRun('1', { sizePt: 9.5, bold: true, color: '64748B' }) + '</w:fldSimple>',
+        wRun('صفحة ', { sizePt: footPt, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
+        '<w:fldSimple w:instr="PAGE">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
+        wRun(' من ', { sizePt: footPt, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
+        '<w:fldSimple w:instr="NUMPAGES">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>',
         { align: 'center', before: 0, after: 0 }
       ) +
       '</w:ftr>';
@@ -2773,15 +3117,22 @@
       }
     }
 
-    // Fallback: Dedicated A4 Print Window
+    // Fallback: Dedicated A4 Print Window (wait for live DOM auto-fit before printing when targetPages >= 2)
     const html = buildExamPreviewHTML(examData, { forPrint: true });
     const win = window.open('', '_blank');
     if (win) {
+      win.__RAED_AUTO_PRINT = true;
       win.document.open();
       win.document.write(html);
       win.document.close();
       win.focus();
-      setTimeout(function () { win.print(); }, 450);
+      const cfg = resolveExamFontCfg(examData.options || {});
+      if (!(typeof cfg.targetPages === 'number' && cfg.targetPages >= 2)) {
+        setTimeout(function () { if (!win.__RAED_PRINTED) { win.__RAED_PRINTED = true; win.print(); } }, 450);
+      } else {
+        // Safety fallback in case load event already fired before __RAED_AUTO_PRINT checked
+        setTimeout(function () { if (!win.__RAED_PRINTED) { win.__RAED_PRINTED = true; win.print(); } }, 2100);
+      }
       utils.showToast('تم فتح نافذة الطباعة؛ اختر «حفظ بتنسيق PDF».', 'info', isSec);
     } else {
       utils.showToast('يرجى السماح بالنوافذ المنبثقة أو تشغيل الخادم للتصدير المباشر.', 'warning', isSec);

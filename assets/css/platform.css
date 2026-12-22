@@ -2913,6 +2913,15 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .qb-pill.type-mcq { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
 .qb-pill.type-tf { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 .qb-pill.type-essay { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+.qb-pill.type-matching { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+.qb-match-table-wrap { overflow-x: auto; margin-top: 8px; }
+.qb-match-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: #fff; border: 1px solid #cbd5e1; }
+.qb-match-table th, .qb-match-table td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: middle; }
+.qb-match-table th { background: #f1f5f9; color: #0f172a; font-weight: 800; text-align: center; }
+.qb-match-num, .qb-match-let, .qb-match-ans { width: 44px; text-align: center; font-weight: 800; white-space: nowrap; }
+.qb-match-ans { width: 64px; color: #64748b; }
+.qb-match-ans.revealed { background: #d1fae5; color: #065f46; }
+.qb-match-col { text-align: right; font-weight: 600; }
 .qb-pill.diff-easy { background: #ecfdf5; color: #15803d; }
 .qb-pill.diff-med { background: #fffbeb; color: #b45309; }
 .qb-pill.diff-hard { background: #fef2f2; color: #b91c1c; }
@@ -3491,6 +3500,54 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   padding: 2px 12px;
   font-size: 11px;
   font-weight: 800;
+}
+.a4-page-guide {
+  border-top: 1.5px dashed #93c5fd;
+  margin: 10px 0;
+  position: relative;
+  text-align: left;
+  pointer-events: none;
+}
+.a4-page-guide[data-page-label]::after {
+  content: attr(data-page-label);
+  display: inline-block;
+  position: relative;
+  top: -9px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 10px;
+  font-weight: 700;
+}
+@media print {
+  .a4-page-guide { display: none !important; }
+}
+.eb-subset-hint {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  border-right: 4px solid #059669;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: #065f46;
+}
+.eb-sel-type-hint,
+.qb-sel-type-hint {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  padding: 5px 10px;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: #166534;
+  width: 100%;
+  box-sizing: border-box;
 }
 .a4-ak-header { text-align: center; font-size: 15px; font-weight: 800; color: #047857; border: 2px solid #047857; background: #ecfdf5; padding: 8px; margin-bottom: 10px; }
 .a4-ak-tbl th, .a4-ak-tbl td { border: 1px solid #6ee7b7; padding: 5px 8px; font-size: 12px; }

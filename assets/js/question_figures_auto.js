@@ -76,7 +76,7 @@
   function svgDoc(w, h, body) {
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
-      '<rect x="1" y="1" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>' +
+      '<rect x="1" y="1" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.8"/>' +
       '<defs>' +
       '<marker id="arrBlue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1d4ed8"/></marker>' +
       '<marker id="arrDark" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L5,3 L0,6 Z" fill="#334155"/></marker>' +
@@ -84,11 +84,11 @@
       '</defs>' +
       '<style>' +
       'text{font-family:"Segoe UI",Tahoma,Arial,sans-serif;dominant-baseline:central;}' +
-      '.lbl{font-size:13px;font-weight:700;fill:#0f172a;}' +
-      '.vtx{font-size:14px;font-weight:800;fill:#1e3a8a;}' +
-      '.ang{font-size:12px;font-weight:700;fill:#dc2626;}' +
-      '.dim{font-size:12.5px;font-weight:700;fill:#0369a1;}' +
-      '.sub{font-size:11px;font-weight:600;fill:#475569;}' +
+      '.lbl{font-size:14.5px;font-weight:800;fill:#000000;}' +
+      '.vtx{font-size:16px;font-weight:900;fill:#1e3a8a;}' +
+      '.ang{font-size:14px;font-weight:800;fill:#b91c1c;}' +
+      '.dim{font-size:14.5px;font-weight:800;fill:#0369a1;}' +
+      '.sub{font-size:12.5px;font-weight:700;fill:#1e293b;}' +
       '</style>' +
       body +
       '</svg>'

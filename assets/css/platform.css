@@ -3662,12 +3662,12 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   text-align: center;
-  max-width: 340px;
+  max-width: 420px;
 }
 
 .eb-q-fig img {
   max-width: 100%;
-  max-height: 150px;
+  max-height: 210px;
   width: auto;
   height: auto;
   display: block;
@@ -3687,17 +3687,17 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   text-align: center;
   margin: 6px auto 8px auto;
   padding: 4px 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #94a3b8;
   border-radius: 6px;
   background: #ffffff;
   display: block;
   width: fit-content;
-  max-width: 92%;
+  max-width: 94%;
 }
 
 .a4-q-fig img {
-  max-width: 310px;
-  max-height: 155px;
+  max-width: 380px;
+  max-height: 195px;
   width: auto;
   height: auto;
   display: block;
@@ -3710,13 +3710,14 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-q-fig.a4-q-fig-tf img {
-  max-width: 215px;
-  max-height: 105px;
+  max-width: 260px;
+  max-height: 130px;
 }
 
 .a4-q-fig-cap {
-  font-size: 10.5px;
-  color: #475569;
+  font-size: 11px;
+  color: #1e293b;
+  font-weight: 700;
   margin-top: 3px;
 }
 

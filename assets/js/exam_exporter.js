@@ -130,7 +130,7 @@
       c.bodyFontPx = Math.max(7.2, Math.round(11.5 * fScale * 10) / 10);
       c.mathFontSize = Math.max(7.0, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.max(0.28, Math.round(Math.pow(scale, 1.05) * 100) / 100);
+      c.figScale = Math.max(0.76, Math.round(Math.pow(scale, 0.30) * 100) / 100);
       c.hdrScale = Math.max(0.55, Math.round(Math.pow(scale, 0.72) * 100) / 100);
       c.padPx = Math.max(1, Math.round(5 * Math.pow(scale, 0.95)));
       c.padTw = Math.max(10, Math.round(48 * Math.pow(scale, 0.95)));
@@ -212,8 +212,8 @@
     let imgTw = 0;
     if (hasImg) {
       const isCompactFig = q.type === 'tf' || isMatchingQuestion(q);
-      const maxWcm = isCompactFig ? Math.max(2.6, 6.8 * figScale) : Math.max(3.0, 10.2 * figScale);
-      const maxHcm = isCompactFig ? Math.max(0.95, 3.2 * figScale) : Math.max(1.1, 4.4 * figScale);
+      const maxWcm = isCompactFig ? Math.max(5.0, 8.4 * figScale) : Math.max(6.8, 12.2 * figScale);
+      const maxHcm = isCompactFig ? Math.max(2.4, 3.8 * figScale) : Math.max(3.2, 5.2 * figScale);
       if (q._imageWidthPx > 0 && q._imageHeightPx > 0) {
         const cmPerPx = 2.54 / 96;
         const natW = q._imageWidthPx * cmPerPx;
@@ -221,7 +221,7 @@
         const fitS = Math.min(maxWcm / Math.max(0.1, natW), maxHcm / Math.max(0.1, natH), 1.0);
         imgTw = Math.round(natH * fitS * 567) + 90;
       } else {
-        imgTw = Math.round(maxHcm * 0.88 * 567) + 90;
+        imgTw = Math.round(maxHcm * 0.78 * 567) + 90;
       }
       if (q.imageCaption) imgTw += 210;
     }
@@ -563,9 +563,10 @@
     if (forceStrict) {
       const figS = cfg.figScale || 1.0;
       const hS = cfg.hdrScale || 1.0;
-      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(2, Math.round(4 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(1, Math.round(3 * figS)) + 'px ' + Math.max(2, Math.round(5 * figS)) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(280 * figS) + 'px !important; max-height: ' + Math.round(145 * figS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(205 * figS) + 'px !important; max-height: ' + Math.round(100 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(2, Math.round(4 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(2, Math.round(4 * figS)) + 'px ' + Math.max(3, Math.round(6 * figS)) + 'px !important; border-color: #94a3b8 !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(380 * figS) + 'px !important; max-height: ' + Math.round(195 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(260 * figS) + 'px !important; max-height: ' + Math.round(130 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig-cap { font-size: 11px !important; color: #1e293b !important; font-weight: 700 !important; }');
       rules.push('.a4-doc-sheet .a4-sec { margin-bottom: ' + Math.max(2, Math.round(6 * hS)) + 'px !important; }');
       rules.push('.a4-doc-sheet .a4-doc-sec-title { font-size: ' + Math.max(9.5, Math.round(13.5 * hS * 10) / 10) + 'px !important; }');
       rules.push('.a4-doc-sheet .a4-doc-sec-bar { margin: ' + Math.max(2, Math.round(6 * hS)) + 'px 0 ' + Math.max(2, Math.round(4 * hS)) + 'px 0 !important; }');
@@ -1212,10 +1213,10 @@
   .a4-doc-es-prompt { width: 92%; background: #F2F2F2; font-weight: 700; text-align: right; vertical-align: top; }
   .a4-doc-es-sol { width: 92%; background: #fff; vertical-align: top; padding: 5px 8px; }
   .a4-doc-es-dot { border-bottom: 1px dotted #64748b; height: 22px; margin-top: 2px; font-size: 11.5px; color: #334155; }
-  .a4-q-fig { text-align: center; margin: 5px auto 3px auto; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; display: block; width: fit-content; max-width: 94%; }
-  .a4-q-fig img { max-width: 280px; max-height: 145px; width: auto; height: auto; display: block; margin: 0 auto; object-fit: contain; }
-  .a4-q-fig.a4-q-fig-tf img { max-width: 205px; max-height: 100px; }
-  .a4-q-fig-cap { font-size: 10px; color: #475569; margin-top: 2px; }
+  .a4-q-fig { text-align: center; margin: 5px auto 3px auto; padding: 4px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: #fff; display: block; width: fit-content; max-width: 94%; }
+  .a4-q-fig img { max-width: 380px; max-height: 195px; width: auto; height: auto; display: block; margin: 0 auto; object-fit: contain; }
+  .a4-q-fig.a4-q-fig-tf img { max-width: 260px; max-height: 130px; }
+  .a4-q-fig-cap { font-size: 11px; color: #1e293b; font-weight: 700; margin-top: 2px; }
   .a4-doc-closing { break-inside: avoid; margin-top: 10px; }
   .a4-doc-blessing { text-align: center; font-weight: 800; font-size: 13px; margin-bottom: 6px; }
   .a4-doc-sig-tbl { width: 100%; border-collapse: collapse; border: none; margin-bottom: 6px; }
@@ -1377,7 +1378,7 @@
       var padPx = Math.max(1, Math.round(BASE_PAD_PX * Math.pow(m, 0.9)));
       var lh = m < 1 ? Math.max(1.08, Math.round((BASE_LH - (1 - m) * 0.35) * 100) / 100) : Math.min(1.85, Math.round(BASE_LH * Math.pow(m, 0.25) * 100) / 100);
       var dotH = Math.max(10, Math.round(BASE_DOT_H * Math.pow(m, 0.95)));
-      var figS = Math.max(0.24, Math.min(1.25, BASE_FIG_S * Math.pow(m, 1.0)));
+      var figS = Math.max(0.74, Math.min(1.25, BASE_FIG_S * Math.pow(m, 0.30)));
       var hdrS = Math.max(0.50, Math.min(1.1, BASE_HDR_S * Math.pow(m, 0.65)));
       var qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
       styleEl.textContent = [
@@ -1385,8 +1386,8 @@
         '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
         '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',
-        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(280 * figS) + 'px !important; max-height:' + Math.round(145 * figS) + 'px !important; }',
-        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(205 * figS) + 'px !important; max-height:' + Math.round(100 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(380 * figS) + 'px !important; max-height:' + Math.round(195 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(260 * figS) + 'px !important; max-height:' + Math.round(130 * figS) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-school-logo { max-height:' + Math.max(30, Math.round(74 * hdrS)) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-moe-logo { max-height:' + Math.max(20, Math.round(46 * hdrS)) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-top-ribbon { max-height:' + Math.max(14, Math.round(34 * hdrS)) + 'px !important; }',
@@ -2479,7 +2480,7 @@
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const qImgXml = maybeImageXml(q, Math.max(3.0, +(10.2 * docFigS).toFixed(2)), Math.max(1.1, +(4.4 * docFigS).toFixed(2)));
+            const qImgXml = maybeImageXml(q, Math.max(6.8, +(12.2 * docFigS).toFixed(2)), Math.max(3.2, +(5.2 * docFigS).toFixed(2)));
             const promptParas =
               qPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) +
               qImgXml;
@@ -2533,7 +2534,7 @@
               curTfChunk = { breakBefore: breakBefore, rowsXml: [] };
               tfChunks.push(curTfChunk);
             }
-            const tfImg = maybeImageXml(q, Math.max(2.6, +(6.8 * docFigS).toFixed(2)), Math.max(0.95, +(3.2 * docFigS).toFixed(2)));
+            const tfImg = maybeImageXml(q, Math.max(5.0, +(8.4 * docFigS).toFixed(2)), Math.max(2.4, +(3.8 * docFigS).toFixed(2)));
             curTfChunk.rowsXml.push(
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0], { marTop: docPadTw, marBot: docPadTw }) +
@@ -2574,7 +2575,7 @@
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
             const rowCount = Math.max(rItems.length, lItems.length);
-            const mImg = maybeImageXml(q, Math.max(2.8, +(9.6 * docFigS).toFixed(2)), Math.max(1.0, +(3.8 * docFigS).toFixed(2)));
+            const mImg = maybeImageXml(q, Math.max(5.0, +(8.4 * docFigS).toFixed(2)), Math.max(2.4, +(3.8 * docFigS).toFixed(2)));
             const rawPrompt = (q.q || q.statement || '').trim();
             const showSubPrompt = (options.groupByType === false) || ritems.length > 1 || !!mImg || !isDefaultMatchingPrompt(rawPrompt);
             const promptRow = showSubPrompt ? (
@@ -2620,7 +2621,7 @@
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const qImgXml = maybeImageXml(q, Math.max(3.0, +(10.2 * docFigS).toFixed(2)), Math.max(1.1, +(4.4 * docFigS).toFixed(2)));
+            const qImgXml = maybeImageXml(q, Math.max(6.8, +(12.2 * docFigS).toFixed(2)), Math.max(3.2, +(5.2 * docFigS).toFixed(2)));
             const lc = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(q.lines, 3))));
             let solParas = '';
             const solBef = fontCfg.solBeforeTw !== undefined ? fontCfg.solBeforeTw : 20;
@@ -2937,7 +2938,7 @@
         try {
           const nw = img.naturalWidth || img.width || 360;
           const nh = img.naturalHeight || img.height || 220;
-          const scale = 2;
+          const scale = 3;
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(nw * scale));
           canvas.height = Math.max(1, Math.round(nh * scale));

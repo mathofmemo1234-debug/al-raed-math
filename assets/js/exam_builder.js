@@ -704,15 +704,30 @@
     if (!db || !owner || !Array.isArray(list)) return;
     const docId = owner + '__archive';
     try {
+      const userEntries = JSON.parse(JSON.stringify(list.filter(function (e) { return e && e.id && !e.builtin; })));
       db.collection(CLOUD_COLLECTION).doc(docId).set({
-        entries: list,
+        entries: userEntries,
         updatedAt: Date.now()
       }).then(function () {
+        const wasOffline = !cloudSyncMeta.cloudOk;
         cloudSyncMeta.cloudOk = true;
-      }).catch(function () {
+        if (wasOffline && state.showArchive && state.container && isActiveInViewport()) {
+          render();
+        }
+      }).catch(function (err) {
+        console.warn('ExamBuilder cloud archive push error:', err);
         cloudSyncMeta.cloudOk = false;
+        const utils = getUtils();
+        if (utils && err) {
+          const msg = String(err.message || err.code || '');
+          if (/size|exceed|invalid-argument|permission/i.test(msg)) {
+            utils.showToast('⚠️ تعذرت مزامنة الأرشيف سحابياً: ' + msg, 'warning', isSecondaryBook());
+          }
+        }
       });
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+      console.warn('ExamBuilder cloud archive serialize error:', e);
+    }
   }
 
   async function syncFromCloud(forceRefresh, targetBookId) {
@@ -725,33 +740,39 @@
     }
     cloudSyncMeta.syncedOwner = owner;
     cloudSyncMeta.syncedBooks[bid] = true;
+    const prevCloudOk = cloudSyncMeta.cloudOk;
     let changed = false;
 
     try {
       // 1. مزامنة الأرشيف السحابي ودمجه مع المحلي
       const archDoc = await db.collection(CLOUD_COLLECTION).doc(owner + '__archive').get();
       cloudSyncMeta.cloudOk = true;
-      if (archDoc && archDoc.exists) {
-        const data = archDoc.data() || {};
-        const cloudEntries = Array.isArray(data.entries) ? data.entries : [];
-        if (cloudEntries.length) {
-          const localEntries = readArchive();
-          const byId = {};
-          const merged = [];
-          cloudEntries.concat(localEntries).forEach(function (item) {
-            if (item && item.id && !byId[item.id]) {
-              byId[item.id] = true;
-              merged.push(item);
-            }
-          });
-          merged.sort(function (a, b) {
-            return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
-          });
-          if (merged.length !== localEntries.length || JSON.stringify(merged) !== JSON.stringify(localEntries)) {
-            try { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(merged)); } catch (e) {}
-            changed = true;
-          }
+      const localEntries = readArchive();
+      const cloudEntries = (archDoc && archDoc.exists && Array.isArray((archDoc.data() || {}).entries))
+        ? (archDoc.data() || {}).entries
+        : [];
+      const cloudIds = {};
+      cloudEntries.forEach(function (ci) { if (ci && ci.id) cloudIds[ci.id] = true; });
+      const byId = {};
+      const merged = [];
+      cloudEntries.concat(localEntries).forEach(function (item) {
+        if (item && item.id && !byId[item.id]) {
+          byId[item.id] = true;
+          merged.push(item);
         }
+      });
+      merged.sort(function (a, b) {
+        return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
+      });
+      if (cloudEntries.length && (merged.length !== localEntries.length || JSON.stringify(merged) !== JSON.stringify(localEntries))) {
+        try { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(merged)); } catch (e) {}
+        changed = true;
+      }
+      const hasUnsyncedLocal = localEntries.some(function (item) {
+        return item && item.id && !item.builtin && !cloudIds[item.id];
+      });
+      if (hasUnsyncedLocal) {
+        pushArchiveToCloud(merged);
       }
     } catch (e) {
       console.warn('ExamBuilder cloud archive pull warning:', e);
@@ -789,9 +810,9 @@
       console.warn('ExamBuilder cloud draft pull warning:', e);
     }
 
-    if (changed) {
+    if (changed || prevCloudOk !== cloudSyncMeta.cloudOk) {
       updateBadge();
-      if (state.container) render();
+      if (state.container && isActiveInViewport()) render();
     }
     return changed;
   }
@@ -873,6 +894,7 @@
       saveFontPrefs(state.options);
       const draftHeader = Object.assign({}, state.header);
       delete draftHeader.customLogoDataUrl;
+      delete draftHeader.customFullHeaderDataUrl;
       payloadObj = {
         bookId: state.bookId,
         examType: state.examType,
@@ -2108,6 +2130,7 @@
     }
     const hdr = Object.assign({}, state.header);
     delete hdr.customLogoDataUrl;
+    delete hdr.customFullHeaderDataUrl;
     const entry = {
       id: 'ar_' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
       title: title,
@@ -2137,6 +2160,14 @@
     }
     saveDraft();
     render();
+    try {
+      if (typeof document !== 'undefined') {
+        const archCard = document.querySelector('.eb-archive-card');
+        if (archCard && typeof archCard.scrollIntoView === 'function') {
+          archCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    } catch (e) { /* ignore */ }
     utils.showToast('✓ تمت أرشفة الاختبار: ' + title, 'success', isSec);
   }
 
@@ -2158,7 +2189,13 @@
       Object.assign({}, makeDefaultHeader(bid, state.examType), entry.header || {}, loadSavedProfile()),
       bid, state.examType
     );
-    state.options = Object.assign({ includeAnswerKey: true, groupByType: true }, entry.options || {});
+    state.options = Object.assign({
+      includeAnswerKey: true,
+      groupByType: true,
+      essaySectionTitle: '',
+      essayChooseOne: false,
+      essayRequiredCount: 'all'
+    }, loadFontPrefs(), entry.options || {});
     state.questions = Array.isArray(entry.questions) ? JSON.parse(JSON.stringify(entry.questions)) : [];
     state.editingIndex = -1;
     saveDraft();
@@ -4254,18 +4291,29 @@
   // ربط المزامنة السحابية تلقائياً عند تهيئة المصادقة أو تسجيل الدخول
   (function bindExamCloudAuth() {
     let bound = false;
-    function tryBind() {
-      if (bound) return;
-      if (global.FirebaseAuthManager && typeof global.FirebaseAuthManager.onAuthStateChanged === 'function') {
-        bound = true;
-        global.FirebaseAuthManager.onAuthStateChanged(function () {
-          syncFromCloud(false, state.bookId);
-        });
+    let retries = 0;
+    const retryDelays = [500, 1500, 3000];
+    function trySyncWithRetry() {
+      if (getFirestoreDb() && getCloudOwnerKey()) {
         syncFromCloud(false, state.bookId);
+        return;
+      }
+      if (retries < retryDelays.length) {
+        const delay = retryDelays[retries++];
+        setTimeout(trySyncWithRetry, delay);
       }
     }
+    function tryBind() {
+      if (!bound && global.FirebaseAuthManager && typeof global.FirebaseAuthManager.onAuthStateChanged === 'function') {
+        bound = true;
+        global.FirebaseAuthManager.onAuthStateChanged(function () {
+          trySyncWithRetry();
+        });
+      }
+      trySyncWithRetry();
+    }
     tryBind();
-    if (!bound && typeof global.addEventListener === 'function') {
+    if (typeof global.addEventListener === 'function') {
       global.addEventListener('DOMContentLoaded', tryBind);
       setTimeout(tryBind, 1200);
     }

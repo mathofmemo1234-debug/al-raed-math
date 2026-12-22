@@ -1212,7 +1212,7 @@
     init() {
       currentUser = loadCurrentUser();
       initFirebaseIfAvailable();
-      renderAuthNavbarWidget();
+      notifyChange();
       verifyActiveSession(false);
     },
 

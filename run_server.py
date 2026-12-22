@@ -385,20 +385,52 @@ def _is_matching_q(q):
     )
 
 
-def _format_matching_answer_summary(q, is_sec=False):
-    l_items = q.get("leftItems") or []
-    matches = q.get("matches") or []
-    left_to_right = {}
-    for r_idx, l_idx in enumerate(matches):
+MATCH_LETTERS_AR = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح", "ط", "ي", "ك", "ل", "م", "ن", "س", "ع"]
+MATCH_LETTERS_EN = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
+
+
+def _is_default_matching_prompt(txt):
+    t = str(txt or "").strip()
+    return (not t) or t.startswith("زاوج بين فقرات العمود") or t.startswith("صل من العمود")
+
+
+def _resolve_matching_col_widths(q, options):
+    raw = (q or {}).get("colWidths") or (options or {}).get("matchingColWidths") or {}
+    def _c(v, lo, hi, default):
         try:
-            left_to_right[int(l_idx)] = r_idx + 1
+            n = float(v)
+            return n if (lo <= n <= hi) else default
         except (TypeError, ValueError):
-            pass
+            return default
+    num_a = _c(raw.get("numA"), 3, 18, 5.0)
+    col_a = _c(raw.get("colA"), 12, 70, 40.0)
+    ans = _c(raw.get("ans"), 5, 25, 10.0)
+    let_b = _c(raw.get("letB"), 3, 18, 5.0)
+    col_b = _c(raw.get("colB"), 12, 70, 40.0)
+    s = num_a + col_a + ans + let_b + col_b
+    if abs(s - 100.0) > 0.01 and s > 0:
+        k = 100.0 / s
+        num_a = round(num_a * k, 1)
+        col_a = round(col_a * k, 1)
+        ans = round(ans * k, 1)
+        let_b = round(let_b * k, 1)
+        col_b = round(100.0 - num_a - col_a - ans - let_b, 1)
+    return {"numA": num_a, "colA": col_a, "ans": ans, "letB": let_b, "colB": col_b}
+
+
+def _format_matching_answer_summary(q, is_sec=False):
+    letters = MATCH_LETTERS_EN if is_sec else MATCH_LETTERS_AR
+    r_items = q.get("rightItems") or []
+    matches = q.get("matches") or []
     parts = []
-    for l_idx, l_txt in enumerate(l_items):
-        r_num = left_to_right.get(l_idx)
-        tag = f"({format_stage_digits(str(r_num), is_sec)})" if r_num else "(زائدة)"
-        parts.append(f"{tag} ← {l_txt}")
+    for r_idx in range(len(r_items)):
+        r_num = format_stage_digits(str(r_idx + 1), is_sec)
+        try:
+            l_idx = int(matches[r_idx])
+        except (IndexError, TypeError, ValueError):
+            l_idx = -1
+        l_let = letters[l_idx] if (0 <= l_idx < len(letters)) else "—"
+        parts.append(f"({r_num} ← {l_let})")
     return "  |  ".join(parts)
 
 
@@ -454,7 +486,7 @@ def _group_questions(questions, group_by_type=True):
     groups = [
         ("اختر الإجابة الصحيحة لكل فقرة مما يأتي:", mcqs),
         ("ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام العبارة الخاطئة:", tfs),
-        ("زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:", matchings),
+        ("صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:", matchings),
         ("أجب عن المسائل الآتية موضحاً خطوات الحل:", essays),
     ]
     idx = 0
@@ -1309,62 +1341,85 @@ def build_docx_bytes(payload):
                         add_q_run(p2, "(          )", size=12.5, bold=True, color=BLACK)
 
                 elif rtype == "matching":
-                    # 4-column Matching Table: [1.1, 7.3, 2.4, 7.7] = 18.5 cm
-                    m_widths = [1.1, 7.3, 2.4, 7.7]
+                    m_letters = MATCH_LETTERS_EN if is_sec else MATCH_LETTERS_AR
+                    col_a_hdr = "( A )" if is_sec else "( أ )"
+                    col_b_hdr = "( B )" if is_sec else "( ب )"
                     for q in ritems:
                         global_q_num += 1
+                        cw = _resolve_matching_col_widths(q, options)
+                        total_cm = 18.5
+                        m_widths = [
+                            round(total_cm * cw["numA"] / 100.0, 2),
+                            round(total_cm * cw["colA"] / 100.0, 2),
+                            round(total_cm * cw["ans"] / 100.0, 2),
+                            round(total_cm * cw["letB"] / 100.0, 2),
+                            0.0,
+                        ]
+                        m_widths[4] = round(max(1.5, total_cm - sum(m_widths[:4])), 2)
+
                         r_items = q.get("rightItems") or []
                         l_items = q.get("leftItems") or []
-                        row_count = max(len(r_items) + 1, len(l_items))
-                        m_tbl = doc.add_table(rows=row_count + 2, cols=4)
+                        row_count = max(len(r_items), len(l_items))
+                        raw_prompt = (q.get("q") or q.get("statement") or "").strip()
+                        has_fig_m = bool(q.get("image") or q.get("fig"))
+                        show_sub_prompt = (not group_by_type) or len(ritems) > 1 or has_fig_m or (not _is_default_matching_prompt(raw_prompt))
+                        extra_hdr = 1 if show_sub_prompt else 0
+                        m_tbl = doc.add_table(rows=row_count + 1 + extra_hdr, cols=5)
                         set_table_rtl(m_tbl, borders=True, border_color="000000", col_widths_cm=m_widths, outer_sz="6", inner_sz="4")
 
-                        r_prompt = m_tbl.rows[0]
-                        prevent_row_split(r_prompt)
-                        for ci, w in enumerate(m_widths):
-                            set_cell_width_dxa(r_prompt.cells[ci], w)
-                        merged_mp = r_prompt.cells[0].merge(r_prompt.cells[3])
-                        set_cell_width_dxa(merged_mp, sum(m_widths))
-                        set_cell_shading(merged_mp, "F2F2F2")
-                        set_cell_margins(merged_mp, top=55, bottom=55, left=80, right=80)
-                        p_mp = merged_mp.paragraphs[0]
-                        set_p_rtl(p_mp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
-                        prompt_txt = q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:"
-                        add_q_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
-                        add_question_image_docx(merged_mp, q, max_width_cm=10.0, max_height_cm=4.2)
+                        if show_sub_prompt:
+                            r_prompt = m_tbl.rows[0]
+                            prevent_row_split(r_prompt)
+                            for ci, w in enumerate(m_widths):
+                                set_cell_width_dxa(r_prompt.cells[ci], w)
+                            merged_mp = r_prompt.cells[0].merge(r_prompt.cells[4])
+                            set_cell_width_dxa(merged_mp, sum(m_widths))
+                            set_cell_shading(merged_mp, "F2F2F2")
+                            set_cell_margins(merged_mp, top=55, bottom=55, left=80, right=80)
+                            p_mp = merged_mp.paragraphs[0]
+                            set_p_rtl(p_mp, WD_ALIGN_PARAGRAPH.RIGHT, space_before=0, space_after=0, keep_next=True)
+                            prompt_txt = raw_prompt or "صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:"
+                            add_q_run(p_mp, f"{format_stage_digits(str(global_q_num), is_sec)} - {prompt_txt}", size=12, bold=True, color=BLACK)
+                            add_question_image_docx(merged_mp, q, max_width_cm=10.0, max_height_cm=4.2)
 
-                        r_hdr = m_tbl.rows[1]
+                        r_hdr = m_tbl.rows[extra_hdr]
                         prevent_row_split(r_hdr)
-                        for ci, (w, lbl) in enumerate(zip(m_widths, ["م", "العمود (أ)", "رقم الإجابة", "العمود (ب)"])):
-                            c = r_hdr.cells[ci]
-                            set_cell_width_dxa(c, w)
-                            set_cell_shading(c, "F2F2F2")
-                            c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                            set_cell_margins(c, top=45, bottom=45, left=60, right=60)
-                            p_mh = c.paragraphs[0]
+                        for ci, w in enumerate(m_widths):
+                            set_cell_width_dxa(r_hdr.cells[ci], w)
+                        c_a = r_hdr.cells[0].merge(r_hdr.cells[1])
+                        c_ans = r_hdr.cells[2]
+                        c_b = r_hdr.cells[3].merge(r_hdr.cells[4])
+                        for c_hdr, hdr_w, hdr_lbl in ((c_a, m_widths[0] + m_widths[1], col_a_hdr), (c_ans, m_widths[2], "الإجابة"), (c_b, m_widths[3] + m_widths[4], col_b_hdr)):
+                            set_cell_width_dxa(c_hdr, hdr_w)
+                            set_cell_shading(c_hdr, "F2F2F2")
+                            c_hdr.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            set_cell_margins(c_hdr, top=45, bottom=45, left=50, right=50)
+                            p_mh = c_hdr.paragraphs[0]
                             set_p_rtl(p_mh, WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=0, keep_next=True)
-                            add_q_run(p_mh, lbl, size=12, bold=True, color=BLACK)
+                            add_q_run(p_mh, hdr_lbl, size=12, bold=True, color=BLACK, is_ltr=(is_sec and hdr_lbl in (col_a_hdr, col_b_hdr)))
 
                         for r_i in range(row_count):
-                            row = m_tbl.rows[r_i + 2]
+                            row = m_tbl.rows[r_i + 1 + extra_hdr]
                             prevent_row_split(row)
                             has_r = r_i < len(r_items)
                             has_l = r_i < len(l_items)
+                            b_let = m_letters[r_i] if (has_l and r_i < len(m_letters)) else ""
                             vals = [
                                 format_stage_digits(str(r_i + 1), is_sec) if has_r else "",
                                 r_items[r_i] if has_r else "",
-                                "(          )",
+                                "",
+                                b_let,
                                 l_items[r_i] if has_l else "",
                             ]
                             for ci, w in enumerate(m_widths):
                                 c = row.cells[ci]
                                 set_cell_width_dxa(c, w)
                                 c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                                set_cell_margins(c, top=48, bottom=48, left=65, right=65)
+                                set_cell_margins(c, top=48, bottom=48, left=50 if ci in (0, 2, 3) else 65, right=50 if ci in (0, 2, 3) else 65)
                                 p_c = c.paragraphs[0]
-                                align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2) else WD_ALIGN_PARAGRAPH.RIGHT
+                                align = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2, 3) else WD_ALIGN_PARAGRAPH.RIGHT
                                 set_p_rtl(p_c, align, space_before=0, space_after=0)
-                                add_q_run(p_c, vals[ci], size=12, bold=(ci in (0, 2)), color=BLACK)
+                                add_q_run(p_c, vals[ci], size=12, bold=(ci in (0, 2, 3)), color=BLACK, is_ltr=(is_sec and ci == 3))
 
                 else:
                     # 2-column .doc Essay Table: [1.4, 17.1] = 18.5 cm
@@ -1682,33 +1737,42 @@ def build_exam_html(payload):
                         f'</table>'
                     )
                 elif rtype == "matching":
+                    m_letters = MATCH_LETTERS_EN if is_sec else MATCH_LETTERS_AR
+                    col_a_hdr = "( A )" if is_sec else "( أ )"
+                    col_b_hdr = "( B )" if is_sec else "( ب )"
                     for q in ritems:
                         global_q += 1
+                        cw = _resolve_matching_col_widths(q, options)
                         r_items = q.get("rightItems") or []
                         l_items = q.get("leftItems") or []
-                        row_count = max(len(r_items) + 1, len(l_items))
+                        row_count = max(len(r_items), len(l_items))
                         fig_html = render_pdf_fig_html(q, "q-fig-tf")
-                        prompt_html = _esc_html(q.get("q") or q.get("statement") or "زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:", is_sec=is_sec)
+                        raw_prompt = (q.get("q") or q.get("statement") or "").strip()
+                        show_sub_prompt = (not group_by_type) or len(ritems) > 1 or bool(fig_html) or (not _is_default_matching_prompt(raw_prompt))
+                        prompt_html = _esc_html(raw_prompt or "صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:", is_sec=is_sec)
                         rows_html = []
                         for r_i in range(row_count):
                             has_r = r_i < len(r_items)
                             has_l = r_i < len(l_items)
                             r_num = _esc_html(str(r_i + 1), is_sec=is_sec) if has_r else ""
                             r_txt = _esc_html(r_items[r_i], is_sec=is_sec) if has_r else ""
+                            b_let = m_letters[r_i] if (has_l and r_i < len(m_letters)) else ""
                             l_txt = _esc_html(l_items[r_i], is_sec=is_sec) if has_l else ""
                             rows_html.append(
                                 f'<tr>'
-                                f'<td class="m-num">{r_num}</td>'
-                                f'<td class="m-right">{r_txt}</td>'
-                                f'<td class="m-mid">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>'
-                                f'<td class="m-left">{l_txt}</td>'
+                                f'<td class="m-num" style="width:{cw["numA"]}%;">{r_num}</td>'
+                                f'<td class="m-right" style="width:{cw["colA"]}%;">{r_txt}</td>'
+                                f'<td class="m-mid" style="width:{cw["ans"]}%;">&nbsp;</td>'
+                                f'<td class="m-let" style="width:{cw["letB"]}%;">{b_let}</td>'
+                                f'<td class="m-left" style="width:{cw["colB"]}%;">{l_txt}</td>'
                                 f'</tr>'
                             )
+                        sub_prompt_row = f'<tr><th colspan="5" class="m-prompt">{_esc_html(str(global_q), is_sec=is_sec)} - {prompt_html}{fig_html}</th></tr>' if show_sub_prompt else ""
                         run_tables.append(
                             f'{brk_prefix}<table class="doc-match-tbl" dir="rtl">'
                             f'<thead>'
-                            f'<tr><th colspan="4" class="m-prompt">{_esc_html(str(global_q), is_sec=is_sec)} - {prompt_html}{fig_html}</th></tr>'
-                            f'<tr><th class="m-num">م</th><th class="m-right">العمود (أ)</th><th class="m-mid">رقم الإجابة</th><th class="m-left">العمود (ب)</th></tr>'
+                            f'{sub_prompt_row}'
+                            f'<tr><th colspan="2" style="width:{cw["numA"] + cw["colA"]}%;">{col_a_hdr}</th><th style="width:{cw["ans"]}%;">الإجابة</th><th colspan="2" style="width:{cw["letB"] + cw["colB"]}%;">{col_b_hdr}</th></tr>'
                             f'</thead>'
                             f'<tbody>{"".join(rows_html)}</tbody>'
                             f'</table>'
@@ -1923,10 +1987,11 @@ def build_exam_html(payload):
   .doc-match-tbl {{ break-inside: avoid; page-break-inside: avoid; }}
   .doc-match-tbl th {{ background: #F2F2F2; font-weight: 800; text-align: center; }}
   .doc-match-tbl th.m-prompt {{ text-align: right; }}
-  .m-num {{ width: 6%; text-align: center; font-weight: 800; }}
-  .m-right {{ width: 39%; text-align: right; font-weight: 600; }}
-  .m-mid {{ width: 13%; text-align: center; font-weight: 700; white-space: nowrap; }}
-  .m-left {{ width: 42%; text-align: right; font-weight: 600; }}
+  .m-num {{ width: 5%; text-align: center; font-weight: 800; }}
+  .m-right {{ width: 40%; text-align: right; font-weight: 600; }}
+  .m-mid {{ width: 10%; text-align: center; font-weight: 700; white-space: nowrap; }}
+  .m-let {{ width: 5%; text-align: center; font-weight: 800; }}
+  .m-left {{ width: 40%; text-align: right; font-weight: 600; }}
   .q-num-cell, .es-num {{ width: 5.5%; text-align: center; font-weight: 800; background: #ffffff; }}
   .q-prompt-cell, .es-prompt {{ width: 94.5%; background: #F2F2F2; font-weight: 700; text-align: right; vertical-align: top; }}
   .mcq-let {{ width: 4.5%; text-align: center; font-weight: 800; background: #ffffff; }}

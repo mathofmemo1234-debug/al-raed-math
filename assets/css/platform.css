@@ -3962,26 +3962,32 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-doc-m-num {
-  width: 6%;
+  width: 5%;
   text-align: center;
   font-weight: 800;
 }
 
 .a4-doc-m-right {
-  width: 39%;
+  width: 40%;
   text-align: right;
   font-weight: 600;
 }
 
 .a4-doc-m-mid {
-  width: 13%;
+  width: 10%;
   text-align: center;
   font-weight: 700;
   white-space: nowrap;
 }
 
+.a4-doc-m-let {
+  width: 5%;
+  text-align: center;
+  font-weight: 800;
+}
+
 .a4-doc-m-left {
-  width: 42%;
+  width: 40%;
   text-align: right;
   font-weight: 600;
 }

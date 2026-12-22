@@ -2028,13 +2028,16 @@
       return '<strong>الإجابة النموذجية:</strong> ' + tfAns + expText;
     }
     if (qType === 'matching' && Array.isArray(q.leftItems)) {
+      const mLetters = isSec
+        ? ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P']
+        : ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع'];
+      const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
       const matches = Array.isArray(q.matches) ? q.matches : [];
-      const leftToRight = {};
-      matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
-      const parts = q.leftItems.map(function (lTxt, lIdx) {
-        const rNum = leftToRight[lIdx];
-        const tag = rNum ? ('(' + (isSec ? String(rNum) : toEasternDigits(rNum)) + ')') : '(زائدة)';
-        return tag + ' ← ' + formatMathForWordHtml(lTxt, opts);
+      const parts = rItems.map(function (_, rIdx) {
+        const lIdx = Number(matches[rIdx]);
+        const rNum = isSec ? String(rIdx + 1) : toEasternDigits(rIdx + 1);
+        const lLet = (!isNaN(lIdx) && lIdx >= 0 && lIdx < mLetters.length) ? mLetters[lIdx] : '—';
+        return '(' + rNum + ' ← ' + lLet + ')';
       });
       return '<strong>الإجابة النموذجية:</strong> ' + parts.join(' &nbsp;|&nbsp; ');
     }
@@ -2168,35 +2171,42 @@
     }
 
     if (qType === 'matching') {
+      const mLetters = isSec
+        ? ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P']
+        : ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع'];
+      const colAHdr = isSec ? '( A )' : '( أ )';
+      const colBHdr = isSec ? '( B )' : '( ب )';
       return items.map(function (q, i) {
         const qNum = opts.numbered ? (isSec ? String(startNum + i) : toEasternDigits(startNum + i)) : (isSec ? '1' : '١');
-        const qText = formatMathForWordHtml(q.q || q.statement || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:', opts);
+        const qText = formatMathForWordHtml(q.q || q.statement || 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:', opts);
         const figHtml = buildWordFigHtml(q, imageMap, isSec);
         const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
         const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
-        const rowCount = Math.max(rItems.length + 1, lItems.length);
+        const rowCount = Math.max(rItems.length, lItems.length);
+        const cw = Object.assign({ numA: 5, colA: 40, ans: 10, letB: 5, colB: 40 }, q.colWidths || {});
         const rowsHtml = [];
         for (let r = 0; r < rowCount; r++) {
           const hasR = r < rItems.length;
           const hasL = r < lItems.length;
           const rNum = hasR ? (isSec ? String(r + 1) : toEasternDigits(r + 1)) : '';
+          const bLet = hasL ? (mLetters[r] || '') : '';
           rowsHtml.push(
             '<tr>' +
-            '<td style="width:6%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; ' + cellFont + '">' + rNum + '</td>' +
-            '<td style="width:39%; border:1px solid #000; text-align:right; vertical-align:middle; padding:4pt 6pt; ' + cellFont + '">' + (hasR ? formatMathForWordHtml(rItems[r], opts) : '') + '</td>' +
-            '<td style="width:13%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; white-space:nowrap; ' + cellFont + '">( &nbsp;&nbsp;&nbsp; )</td>' +
-            '<td style="width:42%; border:1px solid #000; text-align:right; vertical-align:middle; padding:4pt 6pt; ' + cellFont + '">' + (hasL ? formatMathForWordHtml(lItems[r], opts) : '') + '</td>' +
+            '<td style="width:' + cw.numA + '%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; ' + cellFont + '">' + rNum + '</td>' +
+            '<td style="width:' + cw.colA + '%; border:1px solid #000; text-align:right; vertical-align:middle; padding:4pt 6pt; ' + cellFont + '">' + (hasR ? formatMathForWordHtml(rItems[r], opts) : '') + '</td>' +
+            '<td style="width:' + cw.ans + '%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; ' + cellFont + '"></td>' +
+            '<td style="width:' + cw.letB + '%; border:1px solid #000; text-align:center; vertical-align:middle; font-weight:bold; padding:4pt; ' + cellFont + '">' + bLet + '</td>' +
+            '<td style="width:' + cw.colB + '%; border:1px solid #000; text-align:right; vertical-align:middle; padding:4pt 6pt; ' + cellFont + '">' + (hasL ? formatMathForWordHtml(lItems[r], opts) : '') + '</td>' +
             '</tr>'
           );
         }
         return (
           '<table dir="rtl" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; border:1px solid #000; margin-bottom:8pt; direction:rtl;">' +
-          '<tr><td colspan="4" style="border:1px solid #000; background:#F2F2F2; text-align:right; font-weight:bold; padding:5pt 8pt; ' + cellFont + '">' + qNum + ' - ' + qText + figHtml + '</td></tr>' +
+          '<tr><td colspan="5" style="border:1px solid #000; background:#F2F2F2; text-align:right; font-weight:bold; padding:5pt 8pt; ' + cellFont + '">' + qNum + ' - ' + qText + figHtml + '</td></tr>' +
           '<tr>' +
-          '<td style="width:6%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">م</td>' +
-          '<td style="width:39%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">العمود (أ)</td>' +
-          '<td style="width:13%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">رقم الإجابة</td>' +
-          '<td style="width:42%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">العمود (ب)</td>' +
+          '<td colspan="2" style="width:' + (cw.numA + cw.colA) + '%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">' + colAHdr + '</td>' +
+          '<td style="width:' + cw.ans + '%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">الإجابة</td>' +
+          '<td colspan="2" style="width:' + (cw.letB + cw.colB) + '%; border:1px solid #000; background:#F2F2F2; text-align:center; font-weight:bold; padding:4pt; ' + cellFont + '">' + colBHdr + '</td>' +
           '</tr>' +
           rowsHtml.join('') +
           '</table>'
@@ -2391,20 +2401,23 @@
           lines.push(RLM + 'الإجابة النموذجية: ' + (q.is_true ? 'صواب' : 'خطأ') + exp);
         }
       } else if (qType === 'matching' && Array.isArray(q.leftItems)) {
+        const mLetters = isSec
+          ? ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P']
+          : ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع'];
         const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
         const lItems = q.leftItems;
-        const rowCount = Math.max(rItems.length + 1, lItems.length);
+        const rowCount = Math.max(rItems.length, lItems.length);
         for (let r = 0; r < rowCount; r++) {
           const rStr = r < rItems.length ? ((isSec ? String(r + 1) : toEasternDigits(r + 1)) + ') ' + stripMathToPlain(rItems[r], isSec)) : '';
-          const lStr = r < lItems.length ? stripMathToPlain(lItems[r], isSec) : '';
+          const lStr = r < lItems.length ? ((mLetters[r] || '') + ') ' + stripMathToPlain(lItems[r], isSec)) : '';
           lines.push(RLM + (rStr ? rStr + '   |   (   )   |   ' : '—   |   (   )   |   ') + lStr);
         }
         if (opts.includeAnswers && Array.isArray(q.matches)) {
-          const leftToRight = {};
-          q.matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
-          const ansList = lItems.map(function (lTxt, lIdx) {
-            const rNum = leftToRight[lIdx];
-            return (rNum ? ('(' + (isSec ? String(rNum) : toEasternDigits(rNum)) + ')') : '(زائدة)') + ' ← ' + stripMathToPlain(lTxt, isSec);
+          const ansList = rItems.map(function (_, rIdx) {
+            const lIdx = Number(q.matches[rIdx]);
+            const rNum = isSec ? String(rIdx + 1) : toEasternDigits(rIdx + 1);
+            const lLet = (!isNaN(lIdx) && lIdx >= 0 && lIdx < mLetters.length) ? mLetters[lIdx] : '—';
+            return '(' + rNum + ' ← ' + lLet + ')';
           }).join(' | ');
           lines.push(RLM + 'الإجابة النموذجية: ' + ansList);
         }

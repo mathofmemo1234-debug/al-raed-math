@@ -19,6 +19,9 @@
   const GAP_LEVELS = ['compact', 'normal', 'wide', 'extra'];
   const MARGIN_LEVELS = ['narrow', 'normal', 'medium', 'wide'];
   const TARGET_PAGES_OPTIONS = ['auto', '2', '3', '4', '5', '6', '8'];
+  const DEFAULT_MATCH_COLS = { numA: 5, colA: 40, ans: 10, letB: 5, colB: 40 };
+  const MATCH_LETTERS_AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع'];
+  const MATCH_LETTERS_EN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
   // الإعدادات الافتراضية المعتمدة: خط 15 غامق أسود (قابلة للتحرير)
   const FONT_DEFAULTS = {
     mathFont: 'auto',
@@ -28,7 +31,8 @@
     mathFontColor: '#000000',
     questionGap: 'normal',
     pageMargin: 'normal',
-    targetPages: 'auto'
+    targetPages: 'auto',
+    matchingColWidths: Object.assign({}, DEFAULT_MATCH_COLS)
   };
   const CUSTOM_LOGO_STORAGE_KEY = 'raed_exam_custom_logo_v1';
   const CUSTOM_FULL_HEADER_STORAGE_KEY = 'raed_exam_custom_full_header_v1';
@@ -271,8 +275,37 @@
       if (GAP_LEVELS.indexOf(parsed.questionGap) !== -1) defaults.questionGap = parsed.questionGap;
       if (MARGIN_LEVELS.indexOf(parsed.pageMargin) !== -1) defaults.pageMargin = parsed.pageMargin;
       if (TARGET_PAGES_OPTIONS.indexOf(String(parsed.targetPages || 'auto')) !== -1) defaults.targetPages = String(parsed.targetPages || 'auto');
+      if (parsed.matchingColWidths && typeof parsed.matchingColWidths === 'object') {
+        defaults.matchingColWidths = resolveMatchingCols(parsed.matchingColWidths);
+      }
     } catch (e) { /* ignore */ }
     return defaults;
+  }
+
+  function resolveMatchingCols(raw) {
+    if (global.ExamExporter && typeof global.ExamExporter.resolveMatchingColWidths === 'function') {
+      return global.ExamExporter.resolveMatchingColWidths({ colWidths: raw });
+    }
+    const r = raw || {};
+    const clamp = function (v, lo, hi, def) {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= lo && n <= hi ? n : def;
+    };
+    let numA = clamp(r.numA, 3, 18, DEFAULT_MATCH_COLS.numA);
+    let colA = clamp(r.colA, 12, 70, DEFAULT_MATCH_COLS.colA);
+    let ans = clamp(r.ans, 5, 25, DEFAULT_MATCH_COLS.ans);
+    let letB = clamp(r.letB, 3, 18, DEFAULT_MATCH_COLS.letB);
+    let colB = clamp(r.colB, 12, 70, DEFAULT_MATCH_COLS.colB);
+    const s = numA + colA + ans + letB + colB;
+    if (Math.abs(s - 100) > 0.01 && s > 0) {
+      const k = 100 / s;
+      numA = Math.round(numA * k * 10) / 10;
+      colA = Math.round(colA * k * 10) / 10;
+      ans = Math.round(ans * k * 10) / 10;
+      letB = Math.round(letB * k * 10) / 10;
+      colB = Math.round((100 - numA - colA - ans - letB) * 10) / 10;
+    }
+    return { numA: numA, colA: colA, ans: ans, letB: letB, colB: colB };
   }
 
   function saveFontPrefs(optsObj) {
@@ -286,7 +319,8 @@
         mathFontColor: optsObj.mathFontColor || FONT_DEFAULTS.mathFontColor,
         questionGap: optsObj.questionGap || FONT_DEFAULTS.questionGap,
         pageMargin: optsObj.pageMargin || FONT_DEFAULTS.pageMargin,
-        targetPages: TARGET_PAGES_OPTIONS.indexOf(String(optsObj.targetPages || 'auto')) !== -1 ? String(optsObj.targetPages || 'auto') : 'auto'
+        targetPages: TARGET_PAGES_OPTIONS.indexOf(String(optsObj.targetPages || 'auto')) !== -1 ? String(optsObj.targetPages || 'auto') : 'auto',
+        matchingColWidths: resolveMatchingCols(optsObj.matchingColWidths)
       }));
     } catch (e) { /* ignore */ }
   }
@@ -484,6 +518,7 @@
     customMatchingMatches: [0, 1, 2, 3],
     customMatchingPrompt: '',
     customMatchingAutoShuffle: true,
+    customMatchingColWidths: Object.assign({}, DEFAULT_MATCH_COLS),
     customDraftImage: '',
     customDraftCaption: '',
     dragIndex: -1,
@@ -899,12 +934,13 @@
 
   function normalizeMatchingQuestion(q) {
     const rightArr = Array.isArray(q.rightItems) ? q.rightItems.slice() : [];
-    const rCount = Math.max(2, Math.min(10, rightArr.length || Number(q.rowCount) || 4));
+    const rCount = Math.max(2, Math.min(15, rightArr.length || Number(q.rowCount) || 4));
     while (rightArr.length < rCount) rightArr.push('');
     if (rightArr.length > rCount) rightArr.length = rCount;
 
     const leftArr = Array.isArray(q.leftItems) ? q.leftItems.slice() : [];
-    const lCount = rCount + 1;
+    const rawLCount = leftArr.length || Number(q.leftCount) || (rCount + 1);
+    const lCount = Math.max(rCount, Math.min(16, rawLCount));
     while (leftArr.length < lCount) leftArr.push('');
     if (leftArr.length > lCount) leftArr.length = lCount;
 
@@ -921,9 +957,11 @@
       matches.push(m);
     }
     q.rowCount = rCount;
+    q.leftCount = lCount;
     q.rightItems = rightArr;
     q.leftItems = leftArr;
     q.matches = matches;
+    if (q.colWidths) q.colWidths = resolveMatchingCols(q.colWidths);
     return q;
   }
 
@@ -1089,7 +1127,7 @@
     const approved = isUserApproved();
     const isSec = isSecondaryBook();
     if (key === 'matchingRows') {
-      const rows = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(val, 4))));
+      const rows = Math.max(2, Math.min(15, Math.round(utils.toWesternNumber(val, 4))));
       state.autoGen.matchingRows = rows;
       saveDraft();
       render();
@@ -1172,7 +1210,7 @@
 
   function buildAutoMatchingQuestions(mcqPool, count, rowCount, chapters, usedMcqUids) {
     if (count <= 0 || !mcqPool.length) return [];
-    const targetRows = Math.max(2, Math.min(10, Number(rowCount) || 4));
+    const targetRows = Math.max(2, Math.min(15, Number(rowCount) || 4));
     const utils = getUtils();
     // تفضيل الأسئلة التي لا تحتوي على صور وبخيارات نصية متميزة
     const sortedCandidates = mcqPool.slice().sort(function (a, b) {
@@ -1256,11 +1294,13 @@
         lessonTitle: 'توليد مزاوجة تلقائي',
         difficulty: 'متوسط',
         marks: rItems.length,
-        q: 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:',
+        q: 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:',
         rowCount: rItems.length,
+        leftCount: shuffled.leftItems.length,
         rightItems: rItems,
         leftItems: shuffled.leftItems,
         matches: shuffled.matches,
+        colWidths: resolveMatchingCols(state.options.matchingColWidths),
         image: '',
         imageCaption: ''
       }));
@@ -1286,7 +1326,7 @@
     let targetTf = state.autoGen.tfCount;
     let targetEssay = state.autoGen.essayCount;
     let targetMatching = Number(state.autoGen.matchingCount) || 0;
-    const targetMatchingRows = Math.max(2, Math.min(10, Number(state.autoGen.matchingRows) || 4));
+    const targetMatchingRows = Math.max(2, Math.min(15, Number(state.autoGen.matchingRows) || 4));
 
     const isSec = isSecondaryBook();
     const d = function (v) { return isSec ? utils.toWesternDigits(v) : utils.toEasternDigits(v); };
@@ -1482,6 +1522,12 @@
       state.options.pageMargin = MARGIN_LEVELS[nextIdx];
     } else if (key === 'resetFont') {
       Object.assign(state.options, FONT_DEFAULTS);
+      state.options.matchingColWidths = Object.assign({}, DEFAULT_MATCH_COLS);
+    } else if (key === 'resetMatchingCols') {
+      state.options.matchingColWidths = Object.assign({}, DEFAULT_MATCH_COLS);
+      state.questions.forEach(function (q) {
+        if (q && q.type === 'matching') q.colWidths = Object.assign({}, DEFAULT_MATCH_COLS);
+      });
     } else if (key === 'mathFontStyle') {
       state.options.mathFontStyle = (['normal', 'bold', 'italic', 'bold-italic'].indexOf(val) !== -1) ? val : 'normal';
     } else if (key === 'mathFontScope') {
@@ -1563,7 +1609,7 @@
     const shEl = document.getElementById('eb-cust-match-shuffle');
     if (shEl) state.customMatchingAutoShuffle = !!shEl.checked;
     const rCount = state.customMatchingRows;
-    const lCount = rCount + 1;
+    const lCount = state.customMatchingLeft.length;
     for (let i = 0; i < rCount; i++) {
       const rEl = document.getElementById('eb-cust-mr-' + i);
       if (rEl) state.customMatchingRight[i] = rEl.value;
@@ -1574,29 +1620,99 @@
       const lEl = document.getElementById('eb-cust-ml-' + j);
       if (lEl) state.customMatchingLeft[j] = lEl.value;
     }
+    const cw = Object.assign({}, state.customMatchingColWidths || DEFAULT_MATCH_COLS);
+    ['numA', 'colA', 'ans', 'letB', 'colB'].forEach(function (k) {
+      const el = document.getElementById('eb-cust-cw-' + k);
+      if (el) cw[k] = Number(el.value) || cw[k];
+    });
+    state.customMatchingColWidths = resolveMatchingCols(cw);
   }
 
   function setCustomMatchingRows(val) {
     syncCustomMatchingDraftFromDom();
     const utils = getUtils();
-    const n = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(val, 4))));
+    const n = Math.max(2, Math.min(15, Math.round(utils.toWesternNumber(val, 4))));
     state.customMatchingRows = n;
     while (state.customMatchingRight.length < n) state.customMatchingRight.push('');
     if (state.customMatchingRight.length > n) state.customMatchingRight.length = n;
-    while (state.customMatchingLeft.length < n + 1) state.customMatchingLeft.push('');
-    if (state.customMatchingLeft.length > n + 1) state.customMatchingLeft.length = n + 1;
+    const lTarget = Math.max(n, Math.min(16, state.customMatchingLeft.length <= n ? n + 1 : state.customMatchingLeft.length));
+    while (state.customMatchingLeft.length < lTarget) state.customMatchingLeft.push('');
+    if (state.customMatchingLeft.length > lTarget && state.customMatchingLeft.length > n + 1) {
+      state.customMatchingLeft.length = Math.max(n + 1, lTarget);
+    }
     const used = new Set();
     const nextMatches = [];
     for (let i = 0; i < n; i++) {
       let m = Number(state.customMatchingMatches[i]);
-      if (!Number.isInteger(m) || m < 0 || m >= n + 1 || used.has(m)) {
+      if (!Number.isInteger(m) || m < 0 || m >= state.customMatchingLeft.length || used.has(m)) {
         m = 0;
-        while (m < n + 1 && used.has(m)) m++;
+        while (m < state.customMatchingLeft.length && used.has(m)) m++;
       }
       used.add(m);
       nextMatches.push(m);
     }
     state.customMatchingMatches = nextMatches;
+    render();
+  }
+
+  function setCustomMatchingLeftRows(val) {
+    syncCustomMatchingDraftFromDom();
+    const utils = getUtils();
+    const rCount = state.customMatchingRows;
+    const lN = Math.max(rCount, Math.min(16, Math.round(utils.toWesternNumber(val, rCount + 1))));
+    while (state.customMatchingLeft.length < lN) state.customMatchingLeft.push('');
+    if (state.customMatchingLeft.length > lN) state.customMatchingLeft.length = lN;
+    const used = new Set();
+    state.customMatchingMatches = state.customMatchingMatches.map(function (m) {
+      let idxM = Number(m);
+      if (!Number.isInteger(idxM) || idxM < 0 || idxM >= lN || used.has(idxM)) {
+        idxM = 0;
+        while (idxM < lN && used.has(idxM)) idxM++;
+      }
+      used.add(idxM);
+      return idxM;
+    });
+    render();
+  }
+
+  function setMatchingColWidthValue(colKey, rawVal, targetIdx) {
+    const utils = getUtils();
+    const minW = (colKey === 'numA' || colKey === 'letB') ? 3 : (colKey === 'ans' ? 5 : 12);
+    const maxW = (colKey === 'numA' || colKey === 'letB') ? 18 : (colKey === 'ans' ? 25 : 70);
+    const val = Math.max(minW, Math.min(maxW, utils.toWesternNumber(rawVal, DEFAULT_MATCH_COLS[colKey] || 10)));
+    function rebalanceCols(baseObj) {
+      const cw = Object.assign({}, DEFAULT_MATCH_COLS, baseObj || {});
+      cw[colKey] = val;
+      if (colKey === 'colA') {
+        const rest = Math.max(12, 100 - cw.numA - cw.colA - cw.ans - cw.letB);
+        cw.colB = Math.round(rest * 10) / 10;
+      } else if (colKey === 'colB') {
+        const rest = Math.max(12, 100 - cw.numA - cw.ans - cw.letB - cw.colB);
+        cw.colA = Math.round(rest * 10) / 10;
+      }
+      return resolveMatchingCols(cw);
+    }
+    if (targetIdx === 'global') {
+      const next = rebalanceCols(state.options.matchingColWidths);
+      state.options.matchingColWidths = next;
+      state.questions.forEach(function (q) {
+        if (q && q.type === 'matching') q.colWidths = Object.assign({}, next);
+      });
+      saveDraft();
+      render();
+      return;
+    }
+    if (targetIdx === 'custom') {
+      syncCustomMatchingDraftFromDom();
+      state.customMatchingColWidths = rebalanceCols(state.customMatchingColWidths);
+      render();
+      return;
+    }
+    const q = state.questions[targetIdx];
+    if (!q || q.type !== 'matching') return;
+    syncEditMatchingFromDom(targetIdx);
+    q.colWidths = rebalanceCols(q.colWidths || state.options.matchingColWidths);
+    saveDraft();
     render();
   }
 
@@ -1608,7 +1724,7 @@
     state.customMatchingAutoShuffle = false;
     render();
     const utils = getUtils();
-    if (utils) utils.showToast('🔀 تم خلط ترتيب فقرات العمود الثاني وتحديث أرقام الإجابة تلقائياً.', 'info', isSecondaryBook());
+    if (utils) utils.showToast('🔀 تم خلط ترتيب فقرات العمود الثاني وتحديث الإجابات تلقائياً.', 'info', isSecondaryBook());
   }
 
   function syncEditMatchingFromDom(idx) {
@@ -1629,6 +1745,12 @@
       const lEl = document.getElementById('eb-edit-' + idx + '-ml-' + j);
       if (lEl) q.leftItems[j] = lEl.value;
     }
+    const cw = Object.assign({}, q.colWidths || state.options.matchingColWidths || DEFAULT_MATCH_COLS);
+    ['numA', 'colA', 'ans', 'letB', 'colB'].forEach(function (k) {
+      const el = document.getElementById('eb-edit-' + idx + '-cw-' + k);
+      if (el) cw[k] = Number(el.value) || cw[k];
+    });
+    q.colWidths = resolveMatchingCols(cw);
   }
 
   function setEditMatchingRows(idx, val) {
@@ -1636,13 +1758,31 @@
     if (!q || q.type !== 'matching') return;
     syncEditMatchingFromDom(idx);
     const utils = getUtils();
-    const n = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(val, 4))));
+    const n = Math.max(2, Math.min(15, Math.round(utils.toWesternNumber(val, 4))));
     while (q.rightItems.length < n) q.rightItems.push('');
     if (q.rightItems.length > n) q.rightItems.length = n;
-    while (q.leftItems.length < n + 1) q.leftItems.push('');
-    if (q.leftItems.length > n + 1) q.leftItems.length = n + 1;
+    const lTarget = Math.max(n, Math.min(16, q.leftItems.length <= n ? n + 1 : q.leftItems.length));
+    while (q.leftItems.length < lTarget) q.leftItems.push('');
     q.rowCount = n;
+    q.leftCount = q.leftItems.length;
+    q.marks = n;
     normalizeMatchingQuestion(q);
+    saveDraft();
+    render();
+  }
+
+  function setEditMatchingLeftRows(idx, val) {
+    const q = state.questions[idx];
+    if (!q || q.type !== 'matching') return;
+    syncEditMatchingFromDom(idx);
+    const utils = getUtils();
+    const rCount = q.rightItems.length;
+    const lN = Math.max(rCount, Math.min(16, Math.round(utils.toWesternNumber(val, rCount + 1))));
+    while (q.leftItems.length < lN) q.leftItems.push('');
+    if (q.leftItems.length > lN) q.leftItems.length = lN;
+    q.leftCount = lN;
+    normalizeMatchingQuestion(q);
+    saveDraft();
     render();
   }
 
@@ -1720,8 +1860,9 @@
     state.customMatchingRight = ['', '', '', ''];
     state.customMatchingLeft = ['', '', '', '', ''];
     state.customMatchingMatches = [0, 1, 2, 3];
-    state.customMatchingPrompt = 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:';
+    state.customMatchingPrompt = 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:';
     state.customMatchingAutoShuffle = true;
+    state.customMatchingColWidths = Object.assign({}, state.options.matchingColWidths || DEFAULT_MATCH_COLS);
   }
 
   function toggleCustomModal(open, initialType) {
@@ -1808,9 +1949,11 @@
         matches = shuffled.matches;
       }
       newQ.rowCount = rItems.length;
+      newQ.leftCount = finalLeft.length;
       newQ.rightItems = rItems;
       newQ.leftItems = finalLeft;
       newQ.matches = matches;
+      newQ.colWidths = resolveMatchingCols(state.customMatchingColWidths);
       normalizeMatchingQuestion(newQ);
     } else {
       newQ.ans = utils.formatMathExponents(normDigits(document.getElementById('eb-cust-ans').value.trim()), isSec);
@@ -3020,10 +3163,10 @@
                 <span class="eb-unlimited-hint">🔗 العمود الثاني يزيد بفقرة تلقائياً</span>
               </div>
               <div class="eb-count-box">
-                <label>عدد صفوف المزاوجة (الأيمن):</label>
-                <input type="number" min="2" max="10" value="${Number(state.autoGen.matchingRows) || 4}"
+                <label>عدد فقرات المزاوجة (${isSec ? '(A)' : '(أ)'}):</label>
+                <input type="number" min="2" max="15" value="${Number(state.autoGen.matchingRows) || 4}"
                   onchange="window.ExamBuilder.setAutoCount('matchingRows', this.value)">
-                <span class="eb-unlimited-hint">العمود الأيسر: ${dNum((Number(state.autoGen.matchingRows) || 4) + 1)} صفوف (بدون ترقيم)</span>
+                <span class="eb-unlimited-hint">العمود ${isSec ? '(B)' : '(ب)'}: ${dNum((Number(state.autoGen.matchingRows) || 4) + 1)} فقرة (${isSec ? 'A, B, C...' : 'أ، ب، ج...'})</span>
               </div>
               <button type="button" class="nav-btn primary eb-gen-btn" onclick="window.ExamBuilder.generateBalancedExam()">
                 ⚡ توليد الاختبار تلقائياً
@@ -3215,6 +3358,24 @@
                 <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.updateFontOption('resetFont')">↩️ استعادة الافتراضي (15 • غامق • أسود)</button>
               </div>
             </div>
+            ${matchCount > 0 ? (() => {
+              const gCw = resolveMatchingCols(state.options.matchingColWidths);
+              return `
+                <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                    <strong style="font-size:0.86rem; color:#1e3a8a;">🔗 تحرير عرض أعمدة جدول المزاوجة (%) — ${isSec ? 'ثانوي: أحرف إنجليزية (A, B, C...)' : 'ابتدائي/متوسط: ترويسة (أ) الإجابة (ب)'}</strong>
+                    <button type="button" class="qb-act-btn" onclick="window.ExamBuilder.updateFontOption('resetMatchingCols')">↩️ افتراضي (5 / 40 / 10 / 5 / 40)</button>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px;">
+                    <div class="eb-field" style="margin:0;"><label>عرض رقم ${isSec ? '(A)' : '(أ)'} %:</label><input type="number" min="3" max="18" value="${gCw.numA}" onchange="window.ExamBuilder.setMatchingColWidthValue('numA', this.value, 'global')"></div>
+                    <div class="eb-field" style="margin:0;"><label>عرض العمود ${isSec ? '(A)' : '(أ)'} %:</label><input type="number" min="12" max="70" value="${gCw.colA}" onchange="window.ExamBuilder.setMatchingColWidthValue('colA', this.value, 'global')"></div>
+                    <div class="eb-field" style="margin:0;"><label>عرض «الإجابة» %:</label><input type="number" min="5" max="25" value="${gCw.ans}" onchange="window.ExamBuilder.setMatchingColWidthValue('ans', this.value, 'global')"></div>
+                    <div class="eb-field" style="margin:0;"><label>عرض حرف ${isSec ? '(B)' : '(ب)'} %:</label><input type="number" min="3" max="18" value="${gCw.letB}" onchange="window.ExamBuilder.setMatchingColWidthValue('letB', this.value, 'global')"></div>
+                    <div class="eb-field" style="margin:0;"><label>عرض العمود ${isSec ? '(B)' : '(ب)'} %:</label><input type="number" min="12" max="70" value="${gCw.colB}" onchange="window.ExamBuilder.setMatchingColWidthValue('colB', this.value, 'global')"></div>
+                  </div>
+                </div>
+              `;
+            })() : ''}
           </div>
 
           <div class="eb-options-row">
@@ -3359,9 +3520,14 @@
     const isSec = opts.isSec;
     const dNum = opts.dNum;
     const prefix = opts.prefix;
+    const mLetters = isSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
+    const colAHdr = isSec ? '( A )' : '( أ )';
+    const colBHdr = isSec ? '( B )' : '( ب )';
     const rItems = opts.rightItems || [];
     const lItems = opts.leftItems || [];
     const matches = opts.matches || [];
+    const cw = resolveMatchingCols(opts.colWidths || state.options.matchingColWidths);
+    const colTarget = (opts.colTarget !== undefined) ? opts.colTarget : 'custom';
     const rCount = rItems.length;
     const lCount = lItems.length;
 
@@ -3371,42 +3537,57 @@
       const rightVal = hasRight ? utils.stripMathToInputText(rItems[r] || '', isSec) : '';
       const leftVal = utils.stripMathToInputText(lItems[r] || '', isSec);
       const matchIdx = hasRight ? (Number(matches[r]) || 0) : -1;
+      const bLetter = mLetters[r] || String(r + 1);
 
       const rightNumCell = hasRight
         ? '<td class="eb-match-num-cell">' + dNum(r + 1) + '</td>'
-        : '<td class="eb-match-num-cell eb-match-empty-cell">—</td>';
+        : '<td class="eb-match-num-cell eb-match-empty-cell"></td>';
 
       const rightTextCell = hasRight
-        ? '<td><input id="' + prefix + '-mr-' + r + '" type="text" placeholder="فقرة العمود الأيمن ' + dNum(r + 1) + '..." value="' + utils.escapeHtml(rightVal) + '" required></td>'
-        : '<td class="eb-match-empty-cell"><span>(فارغ — العمود الثاني يزيد بفقرة عن الأول)</span></td>';
+        ? '<td><input id="' + prefix + '-mr-' + r + '" type="text" placeholder="فقرة ' + colAHdr + ' ' + dNum(r + 1) + '..." value="' + utils.escapeHtml(rightVal) + '" required></td>'
+        : '<td class="eb-match-empty-cell"><span>(صف إضافي في العمود الثاني)</span></td>';
 
       const matchSelectCell = hasRight
-        ? '<td><select id="' + prefix + '-mm-' + r + '" title="الفقرة المطابقة في العمود الثاني">' +
+        ? '<td><select id="' + prefix + '-mm-' + r + '" title="الحرف المطابق في العمود ' + colBHdr + '">' +
           lItems.map(function (lv, j) {
             const plain = utils.stripMathToInputText(lv || '', isSec).trim();
-            const label = plain ? plain.slice(0, 42) : ('فقرة ' + dNum(j + 1) + ' من العمود (ب)');
+            const letJ = mLetters[j] || String(j + 1);
+            const label = letJ + ') ' + (plain ? plain.slice(0, 36) : ('فقرة ' + colBHdr));
             return '<option value="' + j + '" ' + (matchIdx === j ? 'selected' : '') + '>' + utils.escapeHtml(label) + '</option>';
           }).join('') +
           '</select></td>'
-        : '<td class="eb-match-empty-cell"><span>عمود أوسط لرقم الإجابة</span></td>';
+        : '<td class="eb-match-empty-cell"><span>—</span></td>';
 
       const leftTextCell =
-        '<td><input id="' + prefix + '-ml-' + r + '" type="text" placeholder="' +
-        (r === lCount - 1 ? 'فقرة زائدة في العمود الثاني (بدون ترقيم)...' : 'فقرة العمود الثاني (بدون ترقيم في الورقة)...') +
-        '" value="' + utils.escapeHtml(leftVal) + '" oninput="window.ExamBuilder.refreshMatchSelects(\'' + prefix + '\')" required></td>';
+        '<td><div style="display:flex;align-items:center;gap:6px;">' +
+        '<span class="eb-match-num-cell" style="min-width:28px;border-radius:4px;padding:3px 6px;border:1px solid #cbd5e1;">' + utils.escapeHtml(bLetter) + '</span>' +
+        '<input id="' + prefix + '-ml-' + r + '" type="text" placeholder="فقرة ' + colBHdr + ' (' + utils.escapeHtml(bLetter) + ')..." value="' + utils.escapeHtml(leftVal) + '" oninput="window.ExamBuilder.refreshMatchSelects(\'' + prefix + '\')" required style="flex:1;">' +
+        '</div></td>';
 
       rowsHtml.push('<tr>' + rightNumCell + rightTextCell + matchSelectCell + leftTextCell + '</tr>');
     }
 
+    const colTargetArg = typeof colTarget === 'string' ? ("'" + colTarget + "'") : String(colTarget);
     return `
       <div class="eb-match-editor-box">
         <div class="eb-match-toolbar">
-          <div class="eb-field" style="max-width:220px; margin:0;">
-            <label>عدد صفوف العمود الأيمن:</label>
-            <input id="${prefix}-match-rows" type="number" min="2" max="10" value="${rCount}" onchange="${opts.onRowsChange}">
+          <div class="eb-field" style="max-width:170px; margin:0;">
+            <label>عدد أسئلة ${colAHdr}:</label>
+            <input id="${prefix}-match-rows" type="number" min="2" max="15" value="${rCount}" onchange="${opts.onRowsChange}">
           </div>
-          <span class="eb-match-rule-pill">العمود الأيمن: <strong>${dNum(rCount)}</strong> (مرقّم فقط) • عمود أوسط لرقم الإجابة • العمود الأيسر: <strong>${dNum(lCount)}</strong> (صف زيادة، بدون ترقيم)</span>
-          <button type="button" class="qb-act-btn" onclick="${opts.onShuffle}">🔀 خلط ترتيب العمود الثاني</button>
+          <div class="eb-field" style="max-width:170px; margin:0;">
+            <label>عدد خيارات ${colBHdr}:</label>
+            <input id="${prefix}-match-left-rows" type="number" min="${rCount}" max="16" value="${lCount}" onchange="${opts.onLeftRowsChange}">
+          </div>
+          <span class="eb-match-rule-pill">${colAHdr}: <strong>${dNum(rCount)}</strong> • ${colBHdr}: <strong>${dNum(lCount)}</strong> (${isSec ? 'A, B, C...' : 'أ، ب، ج...'})</span>
+          <button type="button" class="qb-act-btn" onclick="${opts.onShuffle}">🔀 خلط ترتيب ${colBHdr}</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); gap:6px; margin-bottom:8px; padding:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;">
+          <div class="eb-field" style="margin:0;"><label>عرض رقم ${colAHdr} %:</label><input id="${prefix}-cw-numA" type="number" min="3" max="18" value="${cw.numA}" onchange="window.ExamBuilder.setMatchingColWidthValue('numA', this.value, ${colTargetArg})"></div>
+          <div class="eb-field" style="margin:0;"><label>عرض عمود ${colAHdr} %:</label><input id="${prefix}-cw-colA" type="number" min="12" max="70" value="${cw.colA}" onchange="window.ExamBuilder.setMatchingColWidthValue('colA', this.value, ${colTargetArg})"></div>
+          <div class="eb-field" style="margin:0;"><label>عرض «الإجابة» %:</label><input id="${prefix}-cw-ans" type="number" min="5" max="25" value="${cw.ans}" onchange="window.ExamBuilder.setMatchingColWidthValue('ans', this.value, ${colTargetArg})"></div>
+          <div class="eb-field" style="margin:0;"><label>عرض حرف ${colBHdr} %:</label><input id="${prefix}-cw-letB" type="number" min="3" max="18" value="${cw.letB}" onchange="window.ExamBuilder.setMatchingColWidthValue('letB', this.value, ${colTargetArg})"></div>
+          <div class="eb-field" style="margin:0;"><label>عرض عمود ${colBHdr} %:</label><input id="${prefix}-cw-colB" type="number" min="12" max="70" value="${cw.colB}" onchange="window.ExamBuilder.setMatchingColWidthValue('colB', this.value, ${colTargetArg})"></div>
         </div>
         ${opts.showAutoShuffle ? (
           '<label class="qb-checkbox-toggle" style="margin-bottom:6px;">' +
@@ -3419,9 +3600,9 @@
             <thead>
               <tr>
                 <th style="width:52px;">م</th>
-                <th>العمود الأول / الأيمن (مرقّم)</th>
-                <th style="width:200px;">الإجابة الصحيحة (تطابق من العمود الثاني)</th>
-                <th>العمود الثاني / الأيسر (بدون ترقيم في الاختبار)</th>
+                <th>العمود ${colAHdr}</th>
+                <th style="width:210px;">الإجابة الصحيحة (حرف من ${colBHdr})</th>
+                <th>العمود ${colBHdr} (${isSec ? 'A, B, C...' : 'أ، ب، ج...'})</th>
               </tr>
             </thead>
             <tbody>${rowsHtml.join('')}</tbody>
@@ -3432,30 +3613,41 @@
   }
 
   function renderMatchingPreviewSnippet(q, qIsSec, qDNum, utils) {
+    const mLetters = qIsSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
+    const colAHdr = qIsSec ? '( A )' : '( أ )';
+    const colBHdr = qIsSec ? '( B )' : '( ب )';
     const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
     const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
     const matches = Array.isArray(q.matches) ? q.matches : [];
-    const leftToRight = {};
-    matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
+    const cw = resolveMatchingCols(q.colWidths || state.options.matchingColWidths);
+    const rowCount = Math.max(rItems.length, lItems.length);
 
-    const rows = lItems.map(function (lTxt, idx) {
+    const rows = [];
+    for (let idx = 0; idx < rowCount; idx++) {
       const hasR = idx < rItems.length;
-      const ansNum = leftToRight[idx];
-      return (
+      const hasL = idx < lItems.length;
+      const matchIdx = hasR ? Number(matches[idx]) : -1;
+      const ansLetter = (hasR && !isNaN(matchIdx) && matchIdx >= 0 && matchIdx < mLetters.length) ? mLetters[matchIdx] : '';
+      const bLetter = hasL ? (mLetters[idx] || '') : '';
+      rows.push(
         '<tr>' +
-        '<td class="eb-mp-num">' + (hasR ? qDNum(idx + 1) : '') + '</td>' +
-        '<td class="eb-mp-right">' + (hasR ? utils.renderMathHtml(rItems[idx], qIsSec) : '') + '</td>' +
-        '<td class="eb-mp-mid">(' + (ansNum ? '<strong style="color:#047857;">' + qDNum(ansNum) + '</strong>' : '&nbsp;&nbsp;') + ')</td>' +
-        '<td class="eb-mp-left">' + utils.renderMathHtml(lTxt, qIsSec) + '</td>' +
+        '<td class="eb-mp-num" style="width:' + cw.numA + '%;">' + (hasR ? qDNum(idx + 1) : '') + '</td>' +
+        '<td class="eb-mp-right" style="width:' + cw.colA + '%;">' + (hasR ? utils.renderMathHtml(rItems[idx], qIsSec) : '') + '</td>' +
+        '<td class="eb-mp-mid" style="width:' + cw.ans + '%;">' + (ansLetter ? '<strong style="color:#047857;">' + utils.escapeHtml(ansLetter) + '</strong>' : '&nbsp;') + '</td>' +
+        '<td class="eb-mp-num" style="width:' + cw.letB + '%;">' + utils.escapeHtml(bLetter) + '</td>' +
+        '<td class="eb-mp-left" style="width:' + cw.colB + '%;">' + (hasL ? utils.renderMathHtml(lItems[idx], qIsSec) : '') + '</td>' +
         '</tr>'
       );
-    }).join('');
+    }
 
     return (
       '<div class="eb-q-match-preview">' +
+      '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px; font-size:0.8rem;">' +
+      '<span>عرض الأعمدة: <strong>' + cw.numA + '% / ' + cw.colA + '% / ' + cw.ans + '% / ' + cw.letB + '% / ' + cw.colB + '%</strong></span>' +
+      '</div>' +
       '<table class="eb-mp-tbl" dir="rtl">' +
-      '<thead><tr><th style="width:38px;">م</th><th>العمود (أ)</th><th style="width:78px;">رقم الإجابة</th><th>العمود (ب)</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody>' +
+      '<thead><tr><th colspan="2" style="width:' + (cw.numA + cw.colA) + '%;">' + colAHdr + '</th><th style="width:' + cw.ans + '%;">الإجابة</th><th colspan="2" style="width:' + (cw.letB + cw.colB) + '%;">' + colBHdr + '</th></tr></thead>' +
+      '<tbody>' + rows.join('') + '</tbody>' +
       '</table>' +
       '</div>'
     );
@@ -3524,7 +3716,10 @@
           rightItems: q.rightItems || [],
           leftItems: q.leftItems || [],
           matches: q.matches || [],
+          colWidths: q.colWidths || state.options.matchingColWidths,
+          colTarget: idx,
           onRowsChange: 'window.ExamBuilder.setEditMatchingRows(' + idx + ', this.value)',
+          onLeftRowsChange: 'window.ExamBuilder.setEditMatchingLeftRows(' + idx + ', this.value)',
           onShuffle: 'window.ExamBuilder.shuffleEditMatching(' + idx + ')',
           showAutoShuffle: false
         });
@@ -3619,7 +3814,7 @@
     const choiceLetters = (isSec && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : utils.CHOICE_LETTERS;
     const t = state.customType;
     const defaultPrompt = t === 'matching'
-      ? (state.customMatchingPrompt || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:')
+      ? (state.customMatchingPrompt || 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:')
       : '';
     const defaultMarks = t === 'matching'
       ? dNum(state.customMatchingRows)
@@ -3675,7 +3870,10 @@
             rightItems: state.customMatchingRight,
             leftItems: state.customMatchingLeft,
             matches: state.customMatchingMatches,
+            colWidths: state.customMatchingColWidths || state.options.matchingColWidths,
+            colTarget: 'custom',
             onRowsChange: 'window.ExamBuilder.setCustomMatchingRows(this.value)',
+            onLeftRowsChange: 'window.ExamBuilder.setCustomMatchingLeftRows(this.value)',
             onShuffle: 'window.ExamBuilder.shuffleCustomMatching()',
             showAutoShuffle: true,
             autoShuffle: state.customMatchingAutoShuffle
@@ -3784,8 +3982,11 @@
     toggleCustomModal: toggleCustomModal,
     setCustomType: setCustomType,
     setCustomMatchingRows: setCustomMatchingRows,
+    setCustomMatchingLeftRows: setCustomMatchingLeftRows,
     shuffleCustomMatching: shuffleCustomMatching,
     setEditMatchingRows: setEditMatchingRows,
+    setEditMatchingLeftRows: setEditMatchingLeftRows,
+    setMatchingColWidthValue: setMatchingColWidthValue,
     shuffleEditMatching: shuffleEditMatching,
     refreshMatchSelects: refreshMatchSelects,
     saveCustomQuestion: saveCustomQuestion,

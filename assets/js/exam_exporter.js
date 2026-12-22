@@ -293,19 +293,52 @@
     return '<style>' + rules.join('\n') + '</style>';
   }
 
+  function resolveMatchingColWidths(q, options) {
+    const raw = (q && q.colWidths) || (options && options.matchingColWidths) || {};
+    let numA = Number(raw.numA);
+    let colA = Number(raw.colA);
+    let ans = Number(raw.ans);
+    let letB = Number(raw.letB);
+    let colB = Number(raw.colB);
+    if (!Number.isFinite(numA) || numA < 3 || numA > 18) numA = 5;
+    if (!Number.isFinite(colA) || colA < 12 || colA > 70) colA = 40;
+    if (!Number.isFinite(ans) || ans < 5 || ans > 25) ans = 10;
+    if (!Number.isFinite(letB) || letB < 3 || letB > 18) letB = 5;
+    if (!Number.isFinite(colB) || colB < 12 || colB > 70) colB = 40;
+    const sum = numA + colA + ans + letB + colB;
+    if (Math.abs(sum - 100) > 0.01 && sum > 0) {
+      const s = 100 / sum;
+      numA = Math.round(numA * s * 10) / 10;
+      colA = Math.round(colA * s * 10) / 10;
+      ans = Math.round(ans * s * 10) / 10;
+      letB = Math.round(letB * s * 10) / 10;
+      colB = Math.round((100 - numA - colA - ans - letB) * 10) / 10;
+    }
+    return { numA: numA, colA: colA, ans: ans, letB: letB, colB: colB };
+  }
+
+  const MATCH_LETTERS_AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع'];
+  const MATCH_LETTERS_EN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
+
+  function isDefaultMatchingPrompt(txt) {
+    const t = String(txt || '').trim();
+    if (!t) return true;
+    return t.indexOf('زاوج بين فقرات العمود') === 0 || t.indexOf('صل من العمود') === 0;
+  }
+
   function formatMatchingAnswerSummary(q, isSec, utils) {
     const d = function (v) {
       const s = v === null || v === undefined ? '' : String(v);
       return isSec ? (utils && utils.toWesternDigits ? utils.toWesternDigits(s) : s) : (utils ? utils.toEasternDigits(s) : s);
     };
-    const lItems = Array.isArray(q && q.leftItems) ? q.leftItems : [];
+    const mLetters = isSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
+    const rItems = Array.isArray(q && q.rightItems) ? q.rightItems : [];
     const matches = Array.isArray(q && q.matches) ? q.matches : [];
-    const leftToRight = {};
-    matches.forEach(function (lIdx, rIdx) { leftToRight[lIdx] = rIdx + 1; });
-    return lItems.map(function (lTxt, lIdx) {
-      const rNum = leftToRight[lIdx];
-      const tag = rNum ? ('(' + d(rNum) + ')') : '(زائدة)';
-      return tag + ' ← ' + lTxt;
+    return rItems.map(function (_, rIdx) {
+      const lIdx = Number(matches[rIdx]);
+      const rNum = d(rIdx + 1);
+      const lLet = (!isNaN(lIdx) && lIdx >= 0 && lIdx < mLetters.length) ? mLetters[lIdx] : '—';
+      return '(' + rNum + ' ← ' + lLet + ')';
     }).join('  |  ');
   }
 
@@ -331,7 +364,7 @@
     const defs = [
       { type: 'mcq', desc: 'اختر الإجابة الصحيحة لكل فقرة مما يأتي:', items: mcqs },
       { type: 'tf', desc: 'ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام العبارة الخاطئة:', items: tfs },
-      { type: 'matching', desc: 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:', items: matchings },
+      { type: 'matching', desc: 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:', items: matchings },
       { type: 'essay', desc: customEssayDesc, items: essays }
     ];
     const sections = [];
@@ -542,6 +575,9 @@
         }
 
         if (rtype === 'matching') {
+          const mLetters = isSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
+          const colAHdr = isSec ? '( A )' : '( أ )';
+          const colBHdr = isSec ? '( B )' : '( ب )';
           return ritems.map(function (q) {
             const qFlatIdx = globalQ;
             const isFirstInSec = secLocalIdx === 0;
@@ -550,18 +586,24 @@
             const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
-            const rowCount = Math.max(rItems.length + 1, lItems.length);
-            const promptText = formatMathForDoc(q.q || q.statement || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:');
+            const rowCount = Math.max(rItems.length, lItems.length);
+            const rawPrompt = (q.q || q.statement || '').trim();
+            const hasFig = !!(q.image || q.fig);
+            const showSubPrompt = (options.groupByType === false) || ritems.length > 1 || hasFig || !isDefaultMatchingPrompt(rawPrompt);
+            const promptText = formatMathForDoc(rawPrompt || 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:');
+            const cw = resolveMatchingColWidths(q, options);
             const bodyRows = [];
             for (let r = 0; r < rowCount; r++) {
               const hasR = r < rItems.length;
               const hasL = r < lItems.length;
+              const bLet = hasL ? (mLetters[r] || '') : '';
               bodyRows.push(
                 '<tr>' +
-                '<td class="a4-doc-m-num">' + (hasR ? dNum(r + 1) : '') + '</td>' +
-                '<td class="a4-doc-m-right">' + (hasR ? formatMathForDoc(rItems[r]) : '') + '</td>' +
-                '<td class="a4-doc-m-mid">( &nbsp;&nbsp;&nbsp;&nbsp; )</td>' +
-                '<td class="a4-doc-m-left">' + (hasL ? formatMathForDoc(lItems[r]) : '') + '</td>' +
+                '<td class="a4-doc-m-num" style="width:' + cw.numA + '%;">' + (hasR ? dNum(r + 1) : '') + '</td>' +
+                '<td class="a4-doc-m-right" style="width:' + cw.colA + '%;">' + (hasR ? formatMathForDoc(rItems[r]) : '') + '</td>' +
+                '<td class="a4-doc-m-mid" style="width:' + cw.ans + '%;">&nbsp;</td>' +
+                '<td class="a4-doc-m-let" style="width:' + cw.letB + '%;">' + utils.escapeHtml(bLet) + '</td>' +
+                '<td class="a4-doc-m-left" style="width:' + cw.colB + '%;">' + (hasL ? formatMathForDoc(lItems[r]) : '') + '</td>' +
                 '</tr>'
               );
             }
@@ -569,12 +611,11 @@
               qBreakHtml +
               '<table class="a4-doc-match-tbl" dir="rtl">' +
               '<thead>' +
-              '<tr><th colspan="4" class="a4-doc-m-prompt">' + dNum(globalQ) + ' - ' + promptText + renderA4Figure(q, 'a4-q-fig-tf') + '</th></tr>' +
+              (showSubPrompt ? ('<tr><th colspan="5" class="a4-doc-m-prompt">' + dNum(globalQ) + ' - ' + promptText + renderA4Figure(q, 'a4-q-fig-tf') + '</th></tr>') : '') +
               '<tr>' +
-              '<th class="a4-doc-m-num">م</th>' +
-              '<th class="a4-doc-m-right">العمود (أ)</th>' +
-              '<th class="a4-doc-m-mid">رقم الإجابة</th>' +
-              '<th class="a4-doc-m-left">العمود (ب)</th>' +
+              '<th colspan="2" style="width:' + (cw.numA + cw.colA) + '%;">' + colAHdr + '</th>' +
+              '<th style="width:' + cw.ans + '%;">الإجابة</th>' +
+              '<th colspan="2" style="width:' + (cw.letB + cw.colB) + '%;">' + colBHdr + '</th>' +
               '</tr>' +
               '</thead>' +
               '<tbody>' + bodyRows.join('') + '</tbody>' +
@@ -801,10 +842,11 @@
   .a4-doc-match-tbl { break-inside: avoid; }
   .a4-doc-match-tbl th { background: #F2F2F2; font-weight: 800; text-align: center; }
   .a4-doc-match-tbl th.a4-doc-m-prompt { text-align: right; }
-  .a4-doc-m-num { width: 6%; text-align: center; font-weight: 800; }
-  .a4-doc-m-right { width: 39%; text-align: right; font-weight: 600; }
-  .a4-doc-m-mid { width: 13%; text-align: center; font-weight: 700; white-space: nowrap; }
-  .a4-doc-m-left { width: 42%; text-align: right; font-weight: 600; }
+  .a4-doc-m-num { width: 5%; text-align: center; font-weight: 800; }
+  .a4-doc-m-right { width: 40%; text-align: right; font-weight: 600; }
+  .a4-doc-m-mid { width: 10%; text-align: center; font-weight: 700; white-space: nowrap; }
+  .a4-doc-m-let { width: 5%; text-align: center; font-weight: 800; }
+  .a4-doc-m-left { width: 40%; text-align: right; font-weight: 600; }
   .a4-doc-num { width: 5.5%; text-align: center; font-weight: 800; background: #fff; }
   .a4-doc-prompt { width: 94.5%; background: #F2F2F2; font-weight: 700; text-align: right; vertical-align: top; }
   .a4-doc-mcq-let { width: 4.5%; text-align: center; font-weight: 800; background: #fff; }
@@ -1967,7 +2009,9 @@
             if (i < tfMeta.length - 1 && !nextBreaks) bodyParts.push(gapPara);
           });
         } else if (rtype === 'matching') {
-          const mWidths = scaleCols([630, 4150, 1360, 4348]);
+          const mLetters = isSec ? MATCH_LETTERS_EN : MATCH_LETTERS_AR;
+          const colAHdr = isSec ? '( A )' : '( أ )';
+          const colBHdr = isSec ? '( B )' : '( ب )';
           const mTotalW = contentW;
           ritems.forEach(function (q, mi) {
             const qFlatIdx = globalQ;
@@ -1977,35 +2021,50 @@
             if (!isFirstInSec && docBreakSet[qFlatIdx]) {
               bodyParts.push(DOC_PAGE_BREAK);
             }
+            const cw = resolveMatchingColWidths(q, options);
+            const rawWidths = [
+              Math.round((mTotalW * cw.numA) / 100),
+              Math.round((mTotalW * cw.colA) / 100),
+              Math.round((mTotalW * cw.ans) / 100),
+              Math.round((mTotalW * cw.letB) / 100),
+              0
+            ];
+            rawWidths[4] = Math.max(400, mTotalW - rawWidths[0] - rawWidths[1] - rawWidths[2] - rawWidths[3]);
+            const mWidths = rawWidths;
+
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
-            const rowCount = Math.max(rItems.length + 1, lItems.length);
+            const rowCount = Math.max(rItems.length, lItems.length);
             const mImg = maybeImageXml(q, 10.0, 4.2);
-            const promptRow =
+            const rawPrompt = (q.q || q.statement || '').trim();
+            const showSubPrompt = (options.groupByType === false) || ritems.length > 1 || !!mImg || !isDefaultMatchingPrompt(rawPrompt);
+            const promptRow = showSubPrompt ? (
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(
-                wPara(qRun(ed(globalQ) + ' - ' + ed(q.q || q.statement || 'زاوج بين فقرات العمود (أ) وما يناسبها من العمود (ب) بوضع رقم الفقرة في عمود الإجابة:'), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: mImg ? 20 : 0, keepNext: true }) + mImg,
+                wPara(qRun(ed(globalQ) + ' - ' + ed(rawPrompt || 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:'), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: mImg ? 20 : 0, keepNext: true }) + mImg,
                 mTotalW,
-                { gridSpan: 4, fill: 'F2F2F2', vAlign: 'top' }
+                { gridSpan: 5, fill: 'F2F2F2', vAlign: 'top' }
               ) +
-              '</w:tr>';
+              '</w:tr>'
+            ) : '';
             const hdrRowM =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(qRun('م', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[0], { fill: 'F2F2F2' }) +
-              wCell(wPara(qRun('العمود (أ)', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[1], { fill: 'F2F2F2' }) +
-              wCell(wPara(qRun('رقم الإجابة', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[2], { fill: 'F2F2F2' }) +
-              wCell(wPara(qRun('العمود (ب)', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[3], { fill: 'F2F2F2' }) +
+              wCell(wPara(qRun(colAHdr, { sizePt: 11, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[0] + mWidths[1], { gridSpan: 2, fill: 'F2F2F2' }) +
+              wCell(wPara(qRun('الإجابة', { sizePt: 11, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[2], { fill: 'F2F2F2' }) +
+              wCell(wPara(qRun(colBHdr, { sizePt: 11, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[3] + mWidths[4], { gridSpan: 2, fill: 'F2F2F2' }) +
               '</w:tr>';
             const bodyRowsM = [];
             for (let r = 0; r < rowCount; r++) {
               const hasR = r < rItems.length;
               const hasL = r < lItems.length;
+              const bLet = hasL ? (mLetters[r] || '') : '';
               bodyRowsM.push(
                 '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-                wCell(wPara(qRun(hasR ? ed(r + 1) : '', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[0]) +
+                wCell(wPara(qRun(hasR ? ed(r + 1) : '', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[0], { marLeft: 25, marRight: 25 }) +
                 wCell(wPara(qRun(hasR ? ed(rItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[1]) +
-                wCell(wPara(qRun('(          )', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[2]) +
-                wCell(wPara(qRun(hasL ? ed(lItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[3]) +
+                wCell(wPara(qRun('', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), mWidths[2]) +
+                wCell(wPara(qRun(bLet, { sizePt: 10.5, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0 }), mWidths[3], { marLeft: 25, marRight: 25 }) +
+                wCell(wPara(qRun(hasL ? ed(lItems[r]) : '', { sizePt: 10.5, color: '000000' }), { before: 0, after: 0 }), mWidths[4]) +
                 '</w:tr>'
               );
             }
@@ -2531,6 +2590,9 @@
     groupQuestions: groupQuestions,
     computeTotalMarks: computeTotalMarks,
     computePagePlan: computePagePlan,
-    resolveExamFontCfg: resolveExamFontCfg
+    resolveExamFontCfg: resolveExamFontCfg,
+    resolveMatchingColWidths: resolveMatchingColWidths,
+    MATCH_LETTERS_AR: MATCH_LETTERS_AR,
+    MATCH_LETTERS_EN: MATCH_LETTERS_EN
   };
 })(typeof window !== 'undefined' ? window : globalThis);

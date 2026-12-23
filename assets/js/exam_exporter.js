@@ -118,30 +118,32 @@
 
   function buildScaledLayoutCfg(baseCfg, scale) {
     const c = Object.assign({}, baseCfg);
-    if (!Number.isFinite(scale) || Math.abs(scale - 1.0) < 0.01) {
+    if (!Number.isFinite(scale) || Math.abs(scale - 1.0) < 0.008) {
       return c;
     }
     c.strictScaled = true;
     c.scale = scale;
     c.baseSizeDelta = baseCfg.sizeDelta || 0;
+    const baseGapRef = Math.min(baseCfg.gapPx || 12, 14);
+    const baseGapTwRef = Math.min(baseCfg.gapTw || 170, 200);
     if (scale < 1.0) {
-      const fScale = Math.max(0.48, Math.pow(scale, 0.62));
-      const extremeTight = scale < 0.34;
+      const tDown = Math.max(0, Math.min(1, (1.0 - scale) / 0.72));
+      const fScale = Math.max(0.48, Math.pow(scale, 0.56));
       c.fontScale = fScale;
-      c.bodyFontPx = Math.max(extremeTight ? 10.0 : 11.0, Math.round(13.0 * fScale * 10) / 10);
-      c.mathFontSize = Math.max(extremeTight ? 7.8 : 8.5, Math.min(24, Math.round(baseCfg.mathFontSize * fScale * 5) / 5));
+      c.bodyFontPx = Math.round((13.2 - 3.2 * tDown) * 10) / 10;
+      c.mathFontSize = Math.max(7.6, Math.min(24, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.54) * 10) / 10));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.max(extremeTight ? 0.64 : 0.72, Math.round(Math.pow(scale, 0.42) * 100) / 100);
-      c.hdrScale = Math.max(0.56, Math.round(Math.pow(scale, 0.62) * 100) / 100);
-      c.padPx = Math.max(extremeTight ? 4 : 5, Math.round(6 * Math.pow(scale, 0.42)));
-      c.padTw = Math.max(extremeTight ? 28 : 36, Math.round(52 * Math.pow(scale, 0.50)));
-      c.lineHeight = Math.max(extremeTight ? 1.43 : 1.48, Math.round((1.62 - (1 - scale) * 0.22) * 100) / 100);
-      c.docxLineTw = Math.max(extremeTight ? 250 : 265, Math.round(305 - (1 - scale) * 55));
-      c.gapPx = Math.max(extremeTight ? 5 : 6, Math.round(Math.min(baseCfg.gapPx, scale < 0.85 ? 16 : baseCfg.gapPx) * Math.pow(scale, 0.88)));
-      c.gapTw = Math.max(extremeTight ? 45 : 55, Math.round(Math.min(baseCfg.gapTw, scale < 0.85 ? 180 : baseCfg.gapTw) * Math.pow(scale, 0.92)));
-      c.essayDotH = Math.max(12, Math.round(22 * Math.pow(scale, 0.72)));
-      c.solBeforeTw = Math.max(8, Math.round(20 * Math.pow(scale, 0.85)));
-      c.solAfterTw = Math.max(10, Math.round(25 * Math.pow(scale, 0.85)));
+      c.figScale = Math.round((1.0 - 0.36 * tDown) * 100) / 100;
+      c.hdrScale = Math.round((1.0 - 0.42 * tDown) * 100) / 100;
+      c.padPx = Math.round((6.0 - 2.0 * tDown) * 10) / 10;
+      c.padTw = Math.round(56 - 26 * tDown);
+      c.lineHeight = Math.round((1.58 - 0.16 * tDown) * 100) / 100;
+      c.docxLineTw = Math.round(305 - 55 * tDown);
+      c.gapPx = Math.round((baseGapRef - (baseGapRef - 4.5) * tDown) * 10) / 10;
+      c.gapTw = Math.round(baseGapTwRef - (baseGapTwRef - 45) * tDown);
+      c.essayDotH = Math.round((22 - 9 * tDown) * 10) / 10;
+      c.solBeforeTw = Math.round(20 - 12 * tDown);
+      c.solAfterTw = Math.round(25 - 15 * tDown);
       if (scale < 0.94) {
         c.marginMm = Math.min(baseCfg.marginMm, 5);
         c.padMm = 2.5;
@@ -154,20 +156,20 @@
         c.docxBorderSpace = 10;
       }
     } else {
-      const upFont = Math.min(2.25, Math.pow(scale, 0.88));
+      const upFont = Math.min(2.25, Math.pow(scale, 0.86));
       c.fontScale = upFont;
-      c.bodyFontPx = Math.min(24.0, Math.round(13.0 * upFont * 10) / 10);
-      c.mathFontSize = Math.min(24.0, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.80) * 5) / 5);
+      c.bodyFontPx = Math.min(24.0, Math.round(13.2 * Math.pow(scale, 0.84) * 10) / 10);
+      c.mathFontSize = Math.min(24.0, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.80) * 10) / 10);
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.min(1.42, Math.round(Math.pow(scale, 0.65) * 100) / 100);
+      c.figScale = Math.min(1.42, Math.round(Math.pow(scale, 0.55) * 100) / 100);
       c.hdrScale = 1.0;
-      c.padPx = Math.min(12, Math.round(5.5 * Math.pow(scale, 0.55)));
-      c.padTw = Math.min(115, Math.round(48 * Math.pow(scale, 0.55)));
+      c.padPx = Math.min(12.0, Math.round(6.0 * Math.pow(scale, 0.55) * 10) / 10);
+      c.padTw = Math.min(115, Math.round(52 * Math.pow(scale, 0.55)));
       c.lineHeight = Math.min(1.96, Math.round(1.58 * Math.pow(scale, 0.25) * 100) / 100);
-      c.docxLineTw = Math.min(365, Math.round(290 * Math.pow(scale, 0.24)));
-      c.gapPx = Math.min(36, Math.max(baseCfg.gapPx, Math.round(Math.max(8, baseCfg.gapPx) * Math.pow(scale, 1.15))));
-      c.gapTw = Math.min(460, Math.max(baseCfg.gapTw, Math.round(Math.max(100, baseCfg.gapTw) * Math.pow(scale, 1.15))));
-      c.essayDotH = Math.min(38, Math.round(22 * Math.pow(scale, 0.72)));
+      c.docxLineTw = Math.min(365, Math.round(305 * Math.pow(scale, 0.22)));
+      c.gapPx = Math.min(34.0, Math.max(baseCfg.gapPx, Math.round(Math.max(8, baseCfg.gapPx) * Math.pow(scale, 0.90) * 10) / 10));
+      c.gapTw = Math.min(460, Math.max(baseCfg.gapTw, Math.round(Math.max(100, baseCfg.gapTw) * Math.pow(scale, 0.95))));
+      c.essayDotH = Math.min(38.0, Math.round(22 * Math.pow(scale, 0.70) * 10) / 10);
       c.solBeforeTw = Math.min(45, Math.round(20 * scale));
       c.solAfterTw = Math.min(55, Math.round(25 * scale));
     }
@@ -1335,6 +1337,9 @@
     var BASE_MARGIN_MM = ${fontCfg.marginMm};
     var BASE_PAD_MM = ${Math.max(2, fontCfg.padMm)};
     var IS_ALL = ${fontCfg.mathFontScope === 'all' ? 'true' : 'false'};
+    var ORIG_MATH_PT = ${baseFontCfg.mathFontSize};
+    var ORIG_GAP_PX = ${baseFontCfg.gapPx};
+    var INIT_SCALE = ${fontCfg.scale || 1.0};
     var BASE_MATH_PT = ${fontCfg.mathFontSize};
     var BASE_BODY_PX = ${fontCfg.bodyFontPx || Math.max(7.2, Math.round(11.5 * (fontCfg.fontScale || 1) * 10) / 10)};
     var BASE_GAP_PX = ${fontCfg.gapPx};
@@ -1450,38 +1455,35 @@
       }
     }
 
-    function applyLiveScale(m) {
+    function applyLiveScale(s) {
       var styleEl = document.getElementById('raed-live-fit-css');
       if (!styleEl) {
         styleEl = document.createElement('style');
         styleEl.id = 'raed-live-fit-css';
         document.head.appendChild(styleEl);
       }
-      var isGrow = m >= 1.0;
-      var fontPow = isGrow ? Math.pow(m, 0.80) : Math.pow(m, 0.65);
-      var extremeShrink = !isGrow && m < 0.72;
-      var bodyPx = isGrow
-        ? Math.min(24.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10)
-        : Math.max(extremeShrink ? 9.8 : 11.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10);
-      var mathPt = isGrow
-        ? Math.min(24.0, Math.round(BASE_MATH_PT * fontPow * 5) / 5)
-        : Math.max(extremeShrink ? 7.8 : 8.5, Math.round(BASE_MATH_PT * fontPow * 5) / 5);
-      var gapPx = isGrow
-        ? Math.min(34, Math.round(Math.max(6, BASE_GAP_PX) * Math.pow(m, 0.70)))
-        : Math.max(extremeShrink ? 5 : 6, Math.round(Math.min(BASE_GAP_PX, m < 0.85 ? 16 : BASE_GAP_PX) * Math.pow(m, 0.88)));
-      var padPx = isGrow
-        ? Math.min(12, Math.round(BASE_PAD_PX * Math.pow(m, 0.45)))
-        : Math.max(extremeShrink ? 4 : 5, Math.round(BASE_PAD_PX * Math.pow(m, 0.42)));
-      var lh = isGrow
-        ? Math.min(1.96, Math.round(BASE_LH * Math.pow(m, 0.22) * 100) / 100)
-        : Math.max(extremeShrink ? 1.42 : 1.48, Math.round((BASE_LH - (1 - m) * 0.22) * 100) / 100);
-      var dotH = isGrow
-        ? Math.min(38, Math.round(BASE_DOT_H * Math.pow(m, 0.65)))
-        : Math.max(12, Math.round(BASE_DOT_H * Math.pow(m, 0.70)));
-      var figS = isGrow
-        ? Math.min(1.40, Math.round(BASE_FIG_S * Math.pow(m, 0.45) * 100) / 100)
-        : Math.max(0.66, Math.min(1.08, BASE_FIG_S * Math.pow(m, 0.40)));
-      var hdrS = Math.max(0.58, Math.min(1.12, BASE_HDR_S * Math.pow(m, 0.60)));
+      var gapRef = Math.min(ORIG_GAP_PX || 12, 14);
+      var bodyPx, mathPt, gapPx, padPx, lh, dotH, figS, hdrS;
+      if (s <= 1.0) {
+        var tDown = Math.max(0, Math.min(1, (1.0 - s) / 0.65));
+        bodyPx = Math.round((13.2 - 3.2 * tDown) * 10) / 10;
+        mathPt = Math.max(7.6, Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.54) * 10) / 10));
+        gapPx = Math.round((gapRef - (gapRef - 4.5) * tDown) * 10) / 10;
+        padPx = Math.round((6.0 - 2.0 * tDown) * 10) / 10;
+        lh = Math.round((1.58 - 0.16 * tDown) * 100) / 100;
+        dotH = Math.round((22 - 9 * tDown) * 10) / 10;
+        figS = Math.round((1.0 - 0.36 * tDown) * 100) / 100;
+        hdrS = Math.round((1.0 - 0.42 * tDown) * 100) / 100;
+      } else {
+        bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
+        mathPt = Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.80) * 10) / 10);
+        gapPx = Math.min(34.0, Math.round(Math.max(8, gapRef) * Math.pow(s, 0.90) * 10) / 10);
+        padPx = Math.min(12.0, Math.round(6.0 * Math.pow(s, 0.55) * 10) / 10);
+        lh = Math.min(1.96, Math.round(1.58 * Math.pow(s, 0.25) * 100) / 100);
+        dotH = Math.min(38.0, Math.round(22 * Math.pow(s, 0.70) * 10) / 10);
+        figS = Math.min(1.42, Math.round(Math.pow(s, 0.55) * 100) / 100);
+        hdrS = 1.0;
+      }
       var qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
       styleEl.textContent = [
         '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td { ' + qTxtDecl + ' padding:' + padPx + 'px 8px !important; line-height:' + lh + ' !important; word-spacing:0.04em !important; }',
@@ -1500,23 +1502,27 @@
 
     function runFit() {
       var pxPerMm = measurePxPerMm();
-      var pageH = (297 - 2 * BASE_MARGIN_MM - 2 * BASE_PAD_MM) * pxPerMm - 32;
-      var curScale = 1.0;
+      var padPerPageMm = (2 * BASE_PAD_MM) / Math.max(1, TARGET_P || 1);
+      var pageH = (297 - 2 * BASE_MARGIN_MM - padPerPageMm) * pxPerMm - 18;
+      var curScale = INIT_SCALE || 1.0;
+      applyLiveScale(curScale);
       var res = simulateExamPages(pageH);
       if (TARGET_P >= 2) {
-        var lo = 1.0, hi = 1.0;
+        var lo = 0.35, hi = 2.40;
         if (res.pages > TARGET_P) {
-          hi = 1.0;
-          for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
+          hi = curScale;
+          lo = curScale;
+          for (var step = 0; step < 12 && res.pages > TARGET_P; step++) {
             hi = lo;
-            lo = Math.max(0.40, lo * 0.88);
+            lo = Math.max(0.35, lo * 0.86);
             applyLiveScale(lo);
             res = simulateExamPages(pageH);
-            if (lo <= 0.40) break;
+            if (lo <= 0.35) break;
           }
         } else {
-          lo = 1.0;
-          for (var g = 0; g < 12; g++) {
+          lo = curScale;
+          hi = curScale;
+          for (var g = 0; g < 14; g++) {
             var up = Math.min(2.40, lo * 1.12);
             applyLiveScale(up);
             var upRes = simulateExamPages(pageH);
@@ -1530,12 +1536,12 @@
             }
           }
         }
-        if (hi > lo + 0.004) {
-          for (var b = 0; b < 12; b++) {
+        if (hi > lo + 0.002) {
+          for (var b = 0; b < 16; b++) {
             var mid = (lo + hi) / 2;
             applyLiveScale(mid);
             var mr = simulateExamPages(pageH);
-            if (mr.pages <= TARGET_P && (mr.pages < TARGET_P || mr.lastUsed <= pageH * 0.975)) {
+            if (mr.pages <= TARGET_P && (mr.pages < TARGET_P || mr.lastUsed <= pageH * 0.98)) {
               lo = mid;
             } else {
               hi = mid;
@@ -1545,8 +1551,8 @@
         curScale = lo;
         applyLiveScale(curScale);
         res = simulateExamPages(pageH);
-        for (var guard = 0; guard < 3 && res.pages > TARGET_P && curScale > 0.40; guard++) {
-          curScale = Math.max(0.40, curScale * 0.97);
+        for (var guard = 0; guard < 4 && res.pages > TARGET_P && curScale > 0.35; guard++) {
+          curScale = Math.max(0.35, curScale * 0.98);
           applyLiveScale(curScale);
           res = simulateExamPages(pageH);
         }
@@ -3314,7 +3320,8 @@
 
     const sheetW = sheet.getBoundingClientRect().width || sheet.offsetWidth || 793.7;
     const pxPerMm = sheetW / 210;
-    const pageH = (297 - 2 * fontCfg.marginMm - 2 * Math.max(2, fontCfg.padMm)) * pxPerMm - 32;
+    const previewPadPerPageMm = (2 * (fontCfg.previewPadMm || 6)) / Math.max(1, TARGET_P || 1);
+    const pageH = (297 - 2 * fontCfg.marginMm - previewPadPerPageMm) * pxPerMm - 18;
 
     const staleGuides = sheet.querySelectorAll('.a4-page-guide, .a4-next-page-hint');
     for (let i = 0; i < staleGuides.length; i++) {
@@ -3322,47 +3329,38 @@
     }
 
     const IS_ALL = fontCfg.mathFontScope === 'all';
-    const BASE_MATH_PT = fontCfg.mathFontSize;
-    const BASE_BODY_PX = fontCfg.bodyFontPx || Math.max(11.0, Math.round(13.0 * (fontCfg.fontScale || 1) * 10) / 10);
-    const BASE_GAP_PX = fontCfg.gapPx;
-    const BASE_PAD_PX = fontCfg.padPx !== undefined ? fontCfg.padPx : 5;
-    const BASE_LH = fontCfg.lineHeight || 1.48;
-    const BASE_DOT_H = fontCfg.essayDotH || 22;
-    const BASE_FIG_S = fontCfg.figScale || 1.0;
-    const BASE_HDR_S = fontCfg.hdrScale || 1.0;
+    const ORIG_MATH_PT = baseFontCfg.mathFontSize;
+    const ORIG_GAP_PX = Math.min(baseFontCfg.gapPx || 12, 14);
+    const INIT_SCALE = fontCfg.scale || 1.0;
 
-    function applyPreviewScale(m) {
+    function applyPreviewScale(s) {
       let styleEl = document.getElementById('raed-live-preview-fit-css');
       if (!styleEl) {
         styleEl = document.createElement('style');
         styleEl.id = 'raed-live-preview-fit-css';
         document.head.appendChild(styleEl);
       }
-      const isGrow = m >= 1.0;
-      const fontPow = isGrow ? Math.pow(m, 0.80) : Math.pow(m, 0.65);
-      const extremeShrink = !isGrow && m < 0.72;
-      const bodyPx = isGrow
-        ? Math.min(24.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10)
-        : Math.max(extremeShrink ? 9.8 : 11.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10);
-      const mathPt = isGrow
-        ? Math.min(24.0, Math.round(BASE_MATH_PT * fontPow * 5) / 5)
-        : Math.max(extremeShrink ? 7.8 : 8.5, Math.round(BASE_MATH_PT * fontPow * 5) / 5);
-      const gapPx = isGrow
-        ? Math.min(34, Math.round(Math.max(6, BASE_GAP_PX) * Math.pow(m, 0.70)))
-        : Math.max(extremeShrink ? 5 : 6, Math.round(Math.min(BASE_GAP_PX, m < 0.85 ? 16 : BASE_GAP_PX) * Math.pow(m, 0.88)));
-      const padPx = isGrow
-        ? Math.min(12, Math.round(BASE_PAD_PX * Math.pow(m, 0.45)))
-        : Math.max(extremeShrink ? 4 : 5, Math.round(BASE_PAD_PX * Math.pow(m, 0.42)));
-      const lh = isGrow
-        ? Math.min(1.96, Math.round(BASE_LH * Math.pow(m, 0.22) * 100) / 100)
-        : Math.max(extremeShrink ? 1.42 : 1.48, Math.round((BASE_LH - (1 - m) * 0.22) * 100) / 100);
-      const dotH = isGrow
-        ? Math.min(38, Math.round(BASE_DOT_H * Math.pow(m, 0.65)))
-        : Math.max(12, Math.round(BASE_DOT_H * Math.pow(m, 0.70)));
-      const figS = isGrow
-        ? Math.min(1.40, Math.round(BASE_FIG_S * Math.pow(m, 0.45) * 100) / 100)
-        : Math.max(0.66, Math.min(1.08, BASE_FIG_S * Math.pow(m, 0.40)));
-      const hdrS = Math.max(0.58, Math.min(1.12, BASE_HDR_S * Math.pow(m, 0.60)));
+      let bodyPx, mathPt, gapPx, padPx, lh, dotH, figS, hdrS;
+      if (s <= 1.0) {
+        const tDown = Math.max(0, Math.min(1, (1.0 - s) / 0.65));
+        bodyPx = Math.round((13.2 - 3.2 * tDown) * 10) / 10;
+        mathPt = Math.max(7.6, Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.54) * 10) / 10));
+        gapPx = Math.round((ORIG_GAP_PX - (ORIG_GAP_PX - 4.5) * tDown) * 10) / 10;
+        padPx = Math.round((6.0 - 2.0 * tDown) * 10) / 10;
+        lh = Math.round((1.58 - 0.16 * tDown) * 100) / 100;
+        dotH = Math.round((22 - 9 * tDown) * 10) / 10;
+        figS = Math.round((1.0 - 0.36 * tDown) * 100) / 100;
+        hdrS = Math.round((1.0 - 0.42 * tDown) * 100) / 100;
+      } else {
+        bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
+        mathPt = Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.80) * 10) / 10);
+        gapPx = Math.min(34.0, Math.round(Math.max(8, ORIG_GAP_PX) * Math.pow(s, 0.90) * 10) / 10);
+        padPx = Math.min(12.0, Math.round(6.0 * Math.pow(s, 0.55) * 10) / 10);
+        lh = Math.min(1.96, Math.round(1.58 * Math.pow(s, 0.25) * 100) / 100);
+        dotH = Math.min(38.0, Math.round(22 * Math.pow(s, 0.70) * 10) / 10);
+        figS = Math.min(1.42, Math.round(Math.pow(s, 0.55) * 100) / 100);
+        hdrS = 1.0;
+      }
       const qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
       const root = '#eb-live-preview-box .a4-doc-sheet';
       styleEl.textContent = [
@@ -3428,18 +3426,19 @@
       return { pages: pages, lastUsed: used, wrapNodes: wrapNodes, manualBreaks: manualBreaks };
     }
 
-    let lo = 1.0, hi = 1.0;
+    let lo = INIT_SCALE, hi = INIT_SCALE;
+    applyPreviewScale(INIT_SCALE);
     let res = simPreview();
     if (res.pages > TARGET_P) {
-      for (let s = 0; s < 14 && res.pages > TARGET_P; s++) {
+      for (let s = 0; s < 12 && res.pages > TARGET_P; s++) {
         hi = lo;
-        lo = Math.max(0.40, lo * 0.88);
+        lo = Math.max(0.35, lo * 0.86);
         applyPreviewScale(lo);
         res = simPreview();
-        if (lo <= 0.40) break;
+        if (lo <= 0.35) break;
       }
     } else {
-      for (let g = 0; g < 12; g++) {
+      for (let g = 0; g < 14; g++) {
         const up = Math.min(2.40, lo * 1.12);
         applyPreviewScale(up);
         const upRes = simPreview();
@@ -3453,12 +3452,12 @@
         }
       }
     }
-    if (hi > lo + 0.004) {
-      for (let b = 0; b < 10; b++) {
+    if (hi > lo + 0.002) {
+      for (let b = 0; b < 14; b++) {
         const mid = (lo + hi) / 2;
         applyPreviewScale(mid);
         const mr = simPreview();
-        if (mr.pages <= TARGET_P && (mr.pages < TARGET_P || mr.lastUsed <= pageH * 0.975)) {
+        if (mr.pages <= TARGET_P && (mr.pages < TARGET_P || mr.lastUsed <= pageH * 0.98)) {
           lo = mid;
         } else {
           hi = mid;
@@ -3467,8 +3466,8 @@
     }
     applyPreviewScale(lo);
     res = simPreview();
-    for (let guard = 0; guard < 3 && res.pages > TARGET_P && lo > 0.40; guard++) {
-      lo = Math.max(0.40, lo * 0.97);
+    for (let guard = 0; guard < 4 && res.pages > TARGET_P && lo > 0.35; guard++) {
+      lo = Math.max(0.35, lo * 0.98);
       applyPreviewScale(lo);
       res = simPreview();
     }

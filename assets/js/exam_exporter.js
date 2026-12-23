@@ -133,7 +133,7 @@
       c.bodyFontPx = Math.round((13.2 - 3.4 * tDown) * 10) / 10;
       c.mathFontSize = Math.max(7.2, Math.min(24, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.54) * 10) / 10));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.round((1.0 - 0.12 * tDown) * 100) / 100;
+      c.figScale = Math.round((1.0 - 0.32 * tDown) * 100) / 100;
       c.hdrScale = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       c.padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
       c.padTw = Math.round(56 - 28 * tDown);
@@ -1495,7 +1495,7 @@
         padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
         lh = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
         dotH = Math.round((22 - 10 * tDown) * 10) / 10;
-        figS = Math.round((1.0 - 0.12 * tDown) * 100) / 100;
+        figS = Math.round((1.0 - 0.32 * tDown) * 100) / 100;
         hdrS = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       } else {
         bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
@@ -3516,7 +3516,7 @@
         padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
         lh = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
         dotH = Math.round((22 - 10 * tDown) * 10) / 10;
-        figS = Math.round((1.0 - 0.12 * tDown) * 100) / 100;
+        figS = Math.round((1.0 - 0.32 * tDown) * 100) / 100;
         hdrS = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       } else {
         bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);

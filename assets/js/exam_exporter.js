@@ -1252,7 +1252,7 @@
   .a4-doc-bot-ribbon { width: 100%; max-height: 28px; display: block; object-fit: contain; }
   .a4-page-break { page-break-before: always; break-before: page; border: none !important; margin: 0 !important; height: 0 !important; }
   .a4-page-divider::after { display: none !important; }
-  .a4-next-page-hint { text-align: left; font-weight: 800; font-size: 11px; color: #000000; background: #ffffff; padding: 3px 4px 2px 4px; margin: 2px 0 0 0; break-inside: avoid; page-break-inside: avoid; }
+  .a4-next-page-hint { text-align: left; font-weight: 800; font-size: 10.5px; line-height: 1.15; color: #000000; background: #ffffff; padding: 2px 4px 0 4px; margin: 1px 0 0 0; break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
   .a4-ak-header { text-align: center; font-size: 15px; font-weight: 800; color: #047857; border: 2px solid #047857; background: #ecfdf5; padding: 7px; margin-bottom: 8px; }
   .a4-ak-tbl { width: 100%; border-collapse: collapse; }
   .a4-ak-tbl th, .a4-ak-tbl td { border: 1px solid #6ee7b7; padding: 4px 7px; font-size: 11.5px; }
@@ -1404,7 +1404,8 @@
         var bl = blocks[b];
         if (bl.isBreak) { pages++; used = 0; hadBreakJustBefore = true; continue; }
         var extraNext = (bl.keepNext && b + 1 < blocks.length && !blocks[b + 1].isBreak) ? Math.min(blocks[b + 1].h, pageH * 0.45) : 0;
-        if (used > 20 && used + bl.h + extraNext > pageH) {
+        var hintRes = (!bl.isClosing && !hadBreakJustBefore) ? 26 : 0;
+        if (used > 20 && used + bl.h + extraNext + hintRes > pageH) {
           pages++;
           used = 0;
           if (!hadBreakJustBefore && !bl.isClosing) {
@@ -1502,8 +1503,7 @@
 
     function runFit() {
       var pxPerMm = measurePxPerMm();
-      var padPerPageMm = (2 * BASE_PAD_MM) / Math.max(1, TARGET_P || 1);
-      var pageH = (297 - 2 * BASE_MARGIN_MM - padPerPageMm) * pxPerMm - 18;
+      var pageH = (297 - 2 * BASE_MARGIN_MM - 2 * BASE_PAD_MM) * pxPerMm - 28;
       var curScale = INIT_SCALE || 1.0;
       applyLiveScale(curScale);
       var res = simulateExamPages(pageH);

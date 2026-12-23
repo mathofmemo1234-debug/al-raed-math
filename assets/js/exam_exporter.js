@@ -812,7 +812,7 @@
     const dynamicFontCss = buildDynamicMathFontCss(fontCfg);
     const breakSet = pagePlan.breakSet || {};
     const naturalStarts = pagePlan.naturalPageStarts || {};
-    const nextHintHtml = '<div class="a4-next-page-hint">انتقل للصفحة التالية ◀</div>';
+    const nextHintHtml = '<div class="a4-next-page-hint"><span class="a4-hint-side"></span><span class="a4-page-num-lbl"></span><span class="a4-hint-next">انتقل للصفحة التالية ◀</span></div>';
     function makeBreakHtml(pageNo) {
       if (o.forPrint) return nextHintHtml + '<div class="a4-page-break"></div>';
       return nextHintHtml + '<div class="a4-page-break a4-page-divider" data-page-label="صفحة ' + dNum(pageNo) + '"></div>';
@@ -1086,7 +1086,8 @@
         '<thead><tr><th class="a4-c-num">س</th><th>النوع</th><th>الإجابة النموذجية والشرح</th><th class="a4-c-num">الدرجة</th></tr></thead>' +
         '<tbody>' + akRows + '</tbody>' +
         '</table>' +
-        '<div class="a4-ak-total">المجموع الكلي للدرجات: ' + utils.escapeHtml(totalStr) + ' درجة</div>';
+        '<div class="a4-ak-total">المجموع الكلي للدرجات: ' + utils.escapeHtml(totalStr) + ' درجة</div>' +
+        '<div class="a4-page-footer-num a4-ak-footer-num">صفحة ' + dNum((pagePlan.examPages || 1) + 1) + '</div>';
     }
 
     const instructions = (header.instructions || '').trim();
@@ -1166,6 +1167,7 @@
         <div class="a4-doc-blessing">انتهت الأسئلة &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; مع خالص الدعوات بالتوفيق والنجاح</div>
         ${sigTableHtml}
         ${includeRibbons ? '<img src="assets/img/exam_bottom_ribbon.png" alt="جيل ينتج المعرفة" class="a4-doc-bot-ribbon" onerror="this.style.display=\'none\'">' : ''}
+        <div class="a4-page-footer-num a4-closing-footer-num">صفحة ${dNum(pagePlan.examPages || 1)}</div>
       </div>
       ${answerKeyHtml}
     `;
@@ -1259,7 +1261,11 @@
   .a4-doc-bot-ribbon { width: 100%; max-height: 28px; display: block; object-fit: contain; }
   .a4-page-break { page-break-before: always; break-before: page; border: none !important; margin: 0 !important; height: 0 !important; }
   .a4-page-divider::after { display: none !important; }
-  .a4-next-page-hint { text-align: left; font-weight: 800; font-size: 10.5px; line-height: 1.15; color: #000000; background: #ffffff; padding: 2px 4px 0 4px; margin: 1px 0 0 0; break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
+  .a4-next-page-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 10.5px; line-height: 1.15; color: #000000; background: #ffffff; padding: 2px 4px 0 4px; margin: 1px 0 0 0; break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
+  .a4-hint-side { flex: 1; }
+  .a4-page-num-lbl { flex: 1; text-align: center; font-weight: 900; font-size: 11.5px; color: #000000; }
+  .a4-hint-next { flex: 1; text-align: left; }
+  .a4-page-footer-num { text-align: center; font-weight: 900; font-size: 11.5px; line-height: 1.15; color: #000000; background: #ffffff; margin-top: 4px; break-inside: avoid; page-break-inside: avoid; }
   .a4-ak-header { text-align: center; font-size: 15px; font-weight: 800; color: #047857; border: 2px solid #047857; background: #ecfdf5; padding: 7px; margin-bottom: 8px; }
   .a4-ak-tbl { width: 100%; border-collapse: collapse; }
   .a4-ak-tbl th, .a4-ak-tbl td { border: 1px solid #6ee7b7; padding: 4px 7px; font-size: 11.5px; }
@@ -1433,7 +1439,7 @@
         if (!target || !target.parentNode) continue;
         var hint = document.createElement('div');
         hint.className = 'a4-next-page-hint';
-        hint.textContent = 'انتقل للصفحة التالية ◀';
+        hint.innerHTML = '<span class="a4-hint-side"></span><span class="a4-page-num-lbl">صفحة ' + toStageDigits(i + 1) + '</span><span class="a4-hint-next">انتقل للصفحة التالية ◀</span>';
         var brk = document.createElement('div');
         brk.className = 'a4-page-break';
         if (target.tagName === 'TR') {
@@ -1616,6 +1622,14 @@
         }
       }
       insertPrintTransitions(res.wrapNodes);
+      var allHints = document.querySelectorAll('.a4-next-page-hint .a4-page-num-lbl');
+      for (var hiIdx = 0; hiIdx < allHints.length; hiIdx++) {
+        allHints[hiIdx].textContent = 'صفحة ' + toStageDigits(hiIdx + 1);
+      }
+      var closeFooter = document.querySelector('.a4-closing-footer-num');
+      if (closeFooter) closeFooter.textContent = 'صفحة ' + toStageDigits(res.pages || 1);
+      var akFooter = document.querySelector('.a4-ak-footer-num');
+      if (akFooter) akFooter.textContent = 'صفحة ' + toStageDigits((res.pages || 1) + 1);
       updateHeaderPagePhrase(res.pages);
       window.__RAED_FIT_DONE = { pages: res.pages, targetP: TARGET_P, fillPct: Math.round((res.lastUsed / Math.max(1, pageH)) * 100), scale: Math.round(curScale * 100) / 100 };
       if (window.__RAED_AUTO_PRINT && !window.__RAED_PRINTED) {
@@ -3066,7 +3080,7 @@
       '<w:themeFontLang w:val="en-US" w:bidi="ar-SA"/>' +
       '</w:settings>';
 
-    const footPt = fontCfg.strictScaled && (fontCfg.scale || 1) < 1 ? 8 : 9.5;
+    const footPt = Math.max(9.5, fontCfg.strictScaled && (fontCfg.scale || 1) < 1 ? 9.5 : 10.5);
     const examPagesLimit = docPagePlan.examPages || 1;
     const docNextPageFieldXml = examPagesLimit > 1
       ? ('<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
@@ -3085,10 +3099,10 @@
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
       wPara(
-        wRun('صفحة ', { sizePt: footPt, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
-        '<w:fldSimple w:instr="PAGE">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
-        wRun(' من ', { sizePt: footPt, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
-        '<w:fldSimple w:instr="NUMPAGES">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
+        wRun('صفحة ', { sizePt: footPt, bold: true, color: '000000', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
+        '<w:fldSimple w:instr="PAGE">' + wRun('1', { sizePt: footPt, bold: true, color: '000000', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
+        wRun(' من ', { sizePt: footPt, bold: true, color: '000000', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
+        '<w:fldSimple w:instr="NUMPAGES">' + wRun('1', { sizePt: footPt, bold: true, color: '000000', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
         (docNextPageFieldXml ? (secRun('          ', { sizePt: footPt }) + docNextPageFieldXml) : ''),
         { align: 'center', before: 0, after: 0 }
       ) +
@@ -3602,7 +3616,7 @@
       if (!brk.parentNode) return;
       const hEl = document.createElement('div');
       hEl.className = 'a4-next-page-hint';
-      hEl.textContent = 'انتقل للصفحة التالية ◀';
+      hEl.innerHTML = '<span class="a4-hint-side"></span><span class="a4-page-num-lbl"></span><span class="a4-hint-next">انتقل للصفحة التالية ◀</span>';
       brk.parentNode.insertBefore(hEl, brk);
     });
     res.wrapNodes.forEach(function (item) {
@@ -3610,7 +3624,7 @@
       if (!target || !target.parentNode) return;
       const hEl = document.createElement('div');
       hEl.className = 'a4-next-page-hint';
-      hEl.textContent = 'انتقل للصفحة التالية ◀';
+      hEl.innerHTML = '<span class="a4-hint-side"></span><span class="a4-page-num-lbl"></span><span class="a4-hint-next">انتقل للصفحة التالية ◀</span>';
       const gEl = document.createElement('div');
       gEl.className = 'a4-page-guide';
       gEl.setAttribute('data-page-label', 'بداية صفحة ' + dNumLocal(item.pageNo));
@@ -3625,6 +3639,15 @@
         target.parentNode.insertBefore(gEl, target);
       }
     });
+
+    const numLbls = sheet.querySelectorAll('.a4-next-page-hint .a4-page-num-lbl');
+    for (let i = 0; i < numLbls.length; i++) {
+      numLbls[i].textContent = 'صفحة ' + dNumLocal(i + 1);
+    }
+    const closeFooterEl = sheet.querySelector('.a4-closing-footer-num');
+    if (closeFooterEl) closeFooterEl.textContent = 'صفحة ' + dNumLocal(res.pages || 1);
+    const akFooterEl = sheet.querySelector('.a4-ak-footer-num');
+    if (akFooterEl) akFooterEl.textContent = 'صفحة ' + dNumLocal((res.pages || 1) + 1);
 
     const phraseEls = sheet.querySelectorAll('.a4-hdr-pages-phrase');
     if (phraseEls.length) {

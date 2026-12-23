@@ -3522,19 +3522,45 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   font-weight: 700;
 }
 .a4-next-page-hint {
-  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 800;
   font-size: 11px;
+  line-height: 1.15;
   color: #000000;
   background: #ffffff;
-  padding: 3px 4px 2px 4px;
-  margin: 4px 0 2px 0;
+  padding: 2px 4px 0 4px;
+  margin: 3px 0 1px 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-before: avoid;
+  page-break-before: avoid;
+}
+.a4-hint-side { flex: 1; }
+.a4-page-num-lbl {
+  flex: 1;
+  text-align: center;
+  font-weight: 900;
+  font-size: 11.5px;
+  color: #000000;
+}
+.a4-hint-next { flex: 1; text-align: left; }
+.a4-page-footer-num {
+  text-align: center;
+  font-weight: 900;
+  font-size: 11.5px;
+  line-height: 1.15;
+  color: #000000;
+  background: #ffffff;
+  margin-top: 4px;
   break-inside: avoid;
   page-break-inside: avoid;
 }
 @media print {
   .a4-page-guide { display: none !important; }
-  .a4-next-page-hint { background: #ffffff !important; color: #000000 !important; }
+  .a4-next-page-hint, .a4-page-num-lbl, .a4-page-footer-num { background: #ffffff !important; color: #000000 !important; font-weight: 900 !important; }
 }
 .eb-subset-hint {
   background: #ecfdf5;

@@ -133,7 +133,7 @@
       c.bodyFontPx = Math.round((13.2 - 3.4 * tDown) * 10) / 10;
       c.mathFontSize = Math.max(7.2, Math.min(24, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.54) * 10) / 10));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.round((1.0 - 0.38 * tDown) * 100) / 100;
+      c.figScale = Math.round((1.0 - 0.12 * tDown) * 100) / 100;
       c.hdrScale = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       c.padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
       c.padTw = Math.round(56 - 28 * tDown);
@@ -587,9 +587,9 @@
     if (forceStrict) {
       const figS = cfg.figScale || 1.0;
       const hS = cfg.hdrScale || 1.0;
-      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(1, Math.round(2 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(1, Math.round(2 * figS)) + 'px !important; border: none !important; background: #ffffff !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(170 * figS) + 'px !important; max-height: ' + Math.round(78 * figS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(135 * figS) + 'px !important; max-height: ' + Math.round(60 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(1, Math.round(2 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(1, Math.round(2 * figS)) + 'px !important; border: none !important; background: transparent !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(230 * figS) + 'px !important; max-height: ' + Math.round(105 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(170 * figS) + 'px !important; max-height: ' + Math.round(78 * figS) + 'px !important; }');
       rules.push('.a4-doc-sheet .a4-q-fig-cap { font-size: 11px !important; color: #000000 !important; font-weight: 700 !important; }');
       rules.push('.a4-doc-sheet .a4-sec { margin-bottom: ' + Math.max(2, Math.round(6 * hS)) + 'px !important; }');
       rules.push('.a4-doc-sheet .a4-doc-sec-bar { margin: ' + Math.max(2, Math.round(6 * hS)) + 'px 0 ' + Math.max(2, Math.round(4 * hS)) + 'px 0 !important; }');
@@ -831,8 +831,8 @@
       if (!imgSrc) return '';
       const cap = q.imageCaption ? utils.escapeHtml(dNum(q.imageCaption)) : '';
       return (
-        '<div class="a4-q-fig ' + (extraClass || '') + '">' +
-        '<img src="' + utils.escapeHtml(imgSrc) + '" alt="' + (cap || 'شكل السؤال') + '" />' +
+        '<div class="a4-q-fig ' + (extraClass || '') + '" title="اضغط لتكبير الشكل">' +
+        '<img src="' + utils.escapeHtml(imgSrc) + '" alt="' + (cap || 'شكل السؤال') + '" data-caption="' + cap + '" onclick="if(window.Platform&&window.Platform.openImageLightbox){window.Platform.openImageLightbox(this.getAttribute(\'src\'),this.getAttribute(\'data-caption\'));}" />' +
         (cap ? '<div class="a4-q-fig-cap">' + cap + '</div>' : '') +
         '</div>'
       );
@@ -1255,9 +1255,11 @@
   .a4-doc-es-prompt { width: 92%; background: #ffffff; font-weight: 700; text-align: right; vertical-align: top; }
   .a4-doc-es-sol { width: 92%; background: #fff; vertical-align: top; padding: 5px 8px; }
   .a4-doc-es-dot { border-bottom: 1px dotted #475569; height: 22px; margin-top: 2px; font-size: 11.5px; font-weight: 700; color: #000; }
-  .a4-q-fig { text-align: center; margin: 4px auto 2px auto; padding: 2px 4px; border: none; border-radius: 4px; background: #fff; display: block; width: fit-content; max-width: 94%; }
-  .a4-q-fig img { max-width: 170px; max-height: 78px; width: auto; height: auto; display: block; margin: 0 auto; object-fit: contain; }
-  .a4-q-fig.a4-q-fig-tf img { max-width: 135px; max-height: 60px; }
+  .a4-q-fig { text-align: center; margin: 4px auto 2px auto; padding: 2px 4px; border: none; border-radius: 4px; background: transparent; display: block; width: fit-content; max-width: 94%; cursor: zoom-in; }
+  @media screen { .a4-q-fig { position: relative; } .a4-q-fig::after { content: '🔍'; position: absolute; top: 0; left: 0; font-size: 11px; line-height: 1; opacity: .75; pointer-events: none; } }
+  @media print { .a4-q-fig { cursor: default; } }
+  .a4-q-fig img { max-width: 230px; max-height: 105px; width: auto; height: auto; display: block; margin: 0 auto; object-fit: contain; }
+  .a4-q-fig.a4-q-fig-tf img { max-width: 170px; max-height: 78px; }
   .a4-q-fig-cap { font-size: 11px; color: #000; font-weight: 700; margin-top: 2px; }
   .a4-doc-closing { break-inside: avoid; margin-top: 10px; }
   .a4-doc-blessing { text-align: center; font-weight: 800; font-size: 13px; margin-bottom: 6px; }
@@ -1493,7 +1495,7 @@
         padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
         lh = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
         dotH = Math.round((22 - 10 * tDown) * 10) / 10;
-        figS = Math.round((1.0 - 0.38 * tDown) * 100) / 100;
+        figS = Math.round((1.0 - 0.12 * tDown) * 100) / 100;
         hdrS = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       } else {
         bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
@@ -1518,8 +1520,8 @@
         '.a4-doc-sheet .ar-frac { font-size:' + Math.max(6.8, Math.round(mathPt * 0.84 * 10) / 10) + 'pt !important; line-height:1.0 !important; margin:0 2px !important; }',
         '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',
-        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
-        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(135 * figS) + 'px !important; max-height:' + Math.round(60 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(230 * figS) + 'px !important; max-height:' + Math.round(105 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-school-logo { max-height:' + Math.max(30, Math.round(74 * hdrS)) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-moe-logo { max-height:' + Math.max(20, Math.round(46 * hdrS)) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-top-ribbon { max-height:' + Math.max(14, Math.round(34 * hdrS)) + 'px !important; }',
@@ -3514,7 +3516,7 @@
         padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
         lh = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
         dotH = Math.round((22 - 10 * tDown) * 10) / 10;
-        figS = Math.round((1.0 - 0.38 * tDown) * 100) / 100;
+        figS = Math.round((1.0 - 0.12 * tDown) * 100) / 100;
         hdrS = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       } else {
         bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
@@ -3540,8 +3542,8 @@
         root + ' .ar-frac { font-size:' + Math.max(6.8, Math.round(mathPt * 0.84 * 10) / 10) + 'pt !important; line-height:1.0 !important; margin:0 2px !important; }',
         root + ' .a4-doc-mcq-tbl, ' + root + ' .a4-doc-tf-tbl, ' + root + ' .a4-doc-es-tbl, ' + root + ' .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         root + ' .a4-doc-es-dot { height:' + dotH + 'px !important; }',
-        root + ' .a4-q-fig img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
-        root + ' .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(135 * figS) + 'px !important; max-height:' + Math.round(60 * figS) + 'px !important; }',
+        root + ' .a4-q-fig img { max-width:' + Math.round(230 * figS) + 'px !important; max-height:' + Math.round(105 * figS) + 'px !important; }',
+        root + ' .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
         root + ' .a4-doc-school-logo { max-height:' + Math.max(30, Math.round(74 * hdrS)) + 'px !important; }',
         root + ' .a4-doc-moe-logo { max-height:' + Math.max(20, Math.round(46 * hdrS)) + 'px !important; }',
         root + ' .a4-doc-top-ribbon { max-height:' + Math.max(14, Math.round(34 * hdrS)) + 'px !important; }',

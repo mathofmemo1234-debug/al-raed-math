@@ -3727,15 +3727,16 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   padding: 2px 4px;
   border: none;
   border-radius: 4px;
-  background: #ffffff;
+  background: transparent;
   display: block;
   width: fit-content;
   max-width: 94%;
+  cursor: zoom-in;
 }
 
 .a4-q-fig img {
-  max-width: 170px;
-  max-height: 78px;
+  max-width: 230px;
+  max-height: 105px;
   width: auto;
   height: auto;
   display: block;
@@ -3748,8 +3749,8 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-q-fig.a4-q-fig-tf img {
-  max-width: 135px;
-  max-height: 60px;
+  max-width: 170px;
+  max-height: 78px;
 }
 
 .a4-q-fig-cap {
@@ -3788,7 +3789,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .raed-lightbox-dialog img {
   max-width: 82vw;
   max-height: 74vh;
-  width: auto;
+  width: min(82vw, 760px);
   height: auto;
   display: block;
   margin: 0 auto;
@@ -4234,7 +4235,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   .a4-doc-sheet .a4-doc-score-top,
   .a4-doc-sheet .a4-inst-box,
   .a4-doc-sheet .a4-q-fig {
-    background: #ffffff !important;
+    background: transparent !important;
   }
 }
 

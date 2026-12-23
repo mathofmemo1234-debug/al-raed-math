@@ -3422,10 +3422,36 @@
     };
   }
 
+  function scheduleLivePreviewRefine() {
+    if (typeof document === 'undefined' || !global.ExamExporter || typeof global.ExamExporter.refineLivePreviewFit !== 'function') return;
+    const runPass = function () {
+      const box = document.getElementById('eb-live-preview-box');
+      if (!box) return;
+      global.ExamExporter.refineLivePreviewFit(box, getExamPayload());
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(runPass);
+    else setTimeout(runPass, 30);
+    setTimeout(function () {
+      const box = document.getElementById('eb-live-preview-box');
+      if (!box) return;
+      const imgs = box.querySelectorAll('img');
+      let pending = 0;
+      for (let i = 0; i < imgs.length; i++) {
+        if (!imgs[i].complete) {
+          pending++;
+          imgs[i].addEventListener('load', function () { if (--pending <= 0) runPass(); }, { once: true });
+          imgs[i].addEventListener('error', function () { if (--pending <= 0) runPass(); }, { once: true });
+        }
+      }
+      if (pending === 0) runPass();
+    }, 60);
+  }
+
   function renderPreviewOnly() {
     const el = document.getElementById('eb-live-preview-box');
     if (el && global.ExamExporter) {
       el.innerHTML = global.ExamExporter.buildExamPreviewHTML(getExamPayload(), { forPrint: false });
+      scheduleLivePreviewRefine();
     }
   }
 
@@ -4023,6 +4049,7 @@
     `;
 
     state.container.innerHTML = html;
+    if (state.showPreview) scheduleLivePreviewRefine();
     syncFromCloud(false, state.bookId);
   }
 

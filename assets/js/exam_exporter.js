@@ -118,27 +118,28 @@
 
   function buildScaledLayoutCfg(baseCfg, scale) {
     const c = Object.assign({}, baseCfg);
-    if (!Number.isFinite(scale) || Math.abs(scale - 1.0) < 0.015) {
+    if (!Number.isFinite(scale) || Math.abs(scale - 1.0) < 0.01) {
       return c;
     }
     c.strictScaled = true;
     c.scale = scale;
     c.baseSizeDelta = baseCfg.sizeDelta || 0;
     if (scale < 1.0) {
-      const fScale = Math.max(0.56, Math.pow(scale, 0.62));
+      const fScale = Math.max(0.48, Math.pow(scale, 0.62));
+      const extremeTight = scale < 0.34;
       c.fontScale = fScale;
-      c.bodyFontPx = Math.max(11.0, Math.round(13.0 * fScale * 10) / 10);
-      c.mathFontSize = Math.max(8.5, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
+      c.bodyFontPx = Math.max(extremeTight ? 10.0 : 11.0, Math.round(13.0 * fScale * 10) / 10);
+      c.mathFontSize = Math.max(extremeTight ? 7.8 : 8.5, Math.min(24, Math.round(baseCfg.mathFontSize * fScale * 5) / 5));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.max(0.72, Math.round(Math.pow(scale, 0.42) * 100) / 100);
-      c.hdrScale = Math.max(0.60, Math.round(Math.pow(scale, 0.62) * 100) / 100);
-      c.padPx = Math.max(5, Math.round(6 * Math.pow(scale, 0.45)));
-      c.padTw = Math.max(36, Math.round(52 * Math.pow(scale, 0.50)));
-      c.lineHeight = Math.max(1.48, Math.round((1.62 - (1 - scale) * 0.22) * 100) / 100);
-      c.docxLineTw = Math.max(265, Math.round(305 - (1 - scale) * 55));
-      c.gapPx = Math.max(6, Math.round(Math.min(baseCfg.gapPx, scale < 0.85 ? 16 : baseCfg.gapPx) * Math.pow(scale, 0.90)));
-      c.gapTw = Math.max(55, Math.round(Math.min(baseCfg.gapTw, scale < 0.85 ? 180 : baseCfg.gapTw) * Math.pow(scale, 0.95)));
-      c.essayDotH = Math.max(14, Math.round(22 * Math.pow(scale, 0.72)));
+      c.figScale = Math.max(extremeTight ? 0.64 : 0.72, Math.round(Math.pow(scale, 0.42) * 100) / 100);
+      c.hdrScale = Math.max(0.56, Math.round(Math.pow(scale, 0.62) * 100) / 100);
+      c.padPx = Math.max(extremeTight ? 4 : 5, Math.round(6 * Math.pow(scale, 0.42)));
+      c.padTw = Math.max(extremeTight ? 28 : 36, Math.round(52 * Math.pow(scale, 0.50)));
+      c.lineHeight = Math.max(extremeTight ? 1.43 : 1.48, Math.round((1.62 - (1 - scale) * 0.22) * 100) / 100);
+      c.docxLineTw = Math.max(extremeTight ? 250 : 265, Math.round(305 - (1 - scale) * 55));
+      c.gapPx = Math.max(extremeTight ? 5 : 6, Math.round(Math.min(baseCfg.gapPx, scale < 0.85 ? 16 : baseCfg.gapPx) * Math.pow(scale, 0.88)));
+      c.gapTw = Math.max(extremeTight ? 45 : 55, Math.round(Math.min(baseCfg.gapTw, scale < 0.85 ? 180 : baseCfg.gapTw) * Math.pow(scale, 0.92)));
+      c.essayDotH = Math.max(12, Math.round(22 * Math.pow(scale, 0.72)));
       c.solBeforeTw = Math.max(8, Math.round(20 * Math.pow(scale, 0.85)));
       c.solAfterTw = Math.max(10, Math.round(25 * Math.pow(scale, 0.85)));
       if (scale < 0.94) {
@@ -153,20 +154,20 @@
         c.docxBorderSpace = 10;
       }
     } else {
-      const upFont = Math.min(1.15, scale);
+      const upFont = Math.min(2.25, Math.pow(scale, 0.88));
       c.fontScale = upFont;
-      c.bodyFontPx = Math.min(15.0, Math.round(13.5 * Math.min(1.18, scale) * 10) / 10);
-      c.mathFontSize = Math.min(20, Math.round(baseCfg.mathFontSize * upFont * 2) / 2);
+      c.bodyFontPx = Math.min(24.0, Math.round(13.0 * upFont * 10) / 10);
+      c.mathFontSize = Math.min(24.0, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.80) * 5) / 5);
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.min(1.15, Math.round(scale * 100) / 100);
+      c.figScale = Math.min(1.42, Math.round(Math.pow(scale, 0.65) * 100) / 100);
       c.hdrScale = 1.0;
-      c.padPx = Math.min(11, Math.round(5.5 * scale));
-      c.padTw = Math.min(105, Math.round(48 * scale));
-      c.lineHeight = Math.min(1.88, Math.round(1.58 * Math.pow(scale, 0.35) * 100) / 100);
-      c.docxLineTw = Math.min(320, Math.round(290 * Math.pow(scale, 0.2)));
-      c.gapPx = Math.min(52, Math.max(baseCfg.gapPx, Math.round(baseCfg.gapPx * Math.pow(scale, 1.6))));
-      c.gapTw = Math.min(620, Math.max(baseCfg.gapTw, Math.round(baseCfg.gapTw * Math.pow(scale, 1.6))));
-      c.essayDotH = Math.min(34, Math.round(22 * Math.pow(scale, 0.85)));
+      c.padPx = Math.min(12, Math.round(5.5 * Math.pow(scale, 0.55)));
+      c.padTw = Math.min(115, Math.round(48 * Math.pow(scale, 0.55)));
+      c.lineHeight = Math.min(1.96, Math.round(1.58 * Math.pow(scale, 0.25) * 100) / 100);
+      c.docxLineTw = Math.min(365, Math.round(290 * Math.pow(scale, 0.24)));
+      c.gapPx = Math.min(36, Math.max(baseCfg.gapPx, Math.round(Math.max(8, baseCfg.gapPx) * Math.pow(scale, 1.15))));
+      c.gapTw = Math.min(460, Math.max(baseCfg.gapTw, Math.round(Math.max(100, baseCfg.gapTw) * Math.pow(scale, 1.15))));
+      c.essayDotH = Math.min(38, Math.round(22 * Math.pow(scale, 0.72)));
       c.solBeforeTw = Math.min(45, Math.round(20 * scale));
       c.solAfterTw = Math.min(55, Math.round(25 * scale));
     }
@@ -370,6 +371,7 @@
     function simulateNatural(sim, flags) {
       let pages = 1;
       let used = sim.p1Ov;
+      let lastQPage = 1;
       const pageNums = [];
       const naturalStarts = {};
       for (let i = 0; i < N; i++) {
@@ -385,12 +387,17 @@
           }
         }
         pageNums.push(pages);
+        lastQPage = pages;
         used += w;
       }
       if (used + sim.closeOv > sim.safeCap) {
         pages += 1;
+        used = sim.closeOv;
+      } else {
+        used += sim.closeOv;
       }
-      return { pages: pages, pageNums: pageNums, naturalStarts: naturalStarts };
+      const fillRatio = sim.safeCap > 0 ? Math.min(1, used / sim.safeCap) : 1;
+      return { pages: pages, pageNums: pageNums, naturalStarts: naturalStarts, lastQPage: lastQPage, lastUsed: used, fillRatio: fillRatio };
     }
 
     const targetP = (typeof cfg.targetPages === 'number' && cfg.targetPages >= 2) ? cfg.targetPages : 0;
@@ -404,78 +411,78 @@
     let breakFlags = Object.assign({}, manualFlags);
 
     if (targetP >= 2) {
-      const baseSim = buildWeightedItems(cfg);
-      const baseRes = simulateNatural(baseSim, manualFlags);
-
-      if (baseRes.pages > targetP) {
-        // Compress strictly via continuous flow (ZERO auto hard breaks)
-        const scaleGrid = [1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.76, 0.72, 0.68, 0.64, 0.60, 0.56, 0.52, 0.48, 0.44, 0.40, 0.36, 0.34];
-        effCfg = buildScaledLayoutCfg(cfg, scaleGrid[scaleGrid.length - 1]);
-        for (let si = 0; si < scaleGrid.length; si++) {
-          const candCfg = buildScaledLayoutCfg(cfg, scaleGrid[si]);
-          const sim = buildWeightedItems(candCfg);
-          if (simulateNatural(sim, manualFlags).pages <= targetP) {
-            effCfg = candCfg;
-            break;
-          }
+      // خوارزمية صارمة: دائماً نبحث عن أكبر حجم خط وتباعد يُعبئ الصفحات المطلوبة (targetP) كاملة دون تجاوز
+      const sweepGrid = [2.50, 2.20, 1.95, 1.72, 1.52, 1.36, 1.22, 1.10, 1.00, 0.92, 0.84, 0.76, 0.68, 0.60, 0.52, 0.44, 0.36, 0.30, 0.28];
+      function fitsTargetStrict(simRes) {
+        return simRes.pages < targetP || (simRes.pages === targetP && simRes.fillRatio <= 0.975);
+      }
+      let loScale = sweepGrid[sweepGrid.length - 1];
+      let hiScale = loScale;
+      for (let si = 0; si < sweepGrid.length; si++) {
+        const candScale = sweepGrid[si];
+        const candRes = simulateNatural(buildWeightedItems(buildScaledLayoutCfg(cfg, candScale)), manualFlags);
+        if (fitsTargetStrict(candRes)) {
+          loScale = candScale;
+          hiScale = si > 0 ? sweepGrid[si - 1] : candScale;
+          break;
         }
-      } else if (baseRes.pages < targetP) {
-        // Gently expand spacing/padding/essay lines/modest font+figures so natural flow fills targetP pages
-        const expandGrid = [1.06, 1.12, 1.18, 1.25, 1.32, 1.40, 1.48];
-        let hitTarget = false;
-        let bestExpCfg = cfg;
-        for (let ei = 0; ei < expandGrid.length; ei++) {
-          const expCfg = buildScaledLayoutCfg(cfg, expandGrid[ei]);
-          const expSim = buildWeightedItems(expCfg);
-          const expRes = simulateNatural(expSim, manualFlags);
-          const lastQPage = expRes.pageNums.length ? expRes.pageNums[expRes.pageNums.length - 1] : 1;
-          if (expRes.pages <= targetP) {
-            bestExpCfg = expCfg;
-            if (expRes.pages === targetP && lastQPage === targetP) {
-              hitTarget = true;
-            }
+      }
+      if (hiScale > loScale) {
+        for (let b = 0; b < 14; b++) {
+          const midScale = (loScale + hiScale) / 2;
+          const midRes = simulateNatural(buildWeightedItems(buildScaledLayoutCfg(cfg, midScale)), manualFlags);
+          if (fitsTargetStrict(midRes)) {
+            loScale = midScale;
           } else {
-            break;
+            hiScale = midScale;
           }
         }
-        effCfg = bestExpCfg;
+      }
+      effCfg = buildScaledLayoutCfg(cfg, Math.floor(loScale * 1000) / 1000);
+      let fitCheckRes = simulateNatural(buildWeightedItems(effCfg), manualFlags);
+      for (let g = 0; g < 12 && fitCheckRes.pages > targetP && loScale > 0.28; g++) {
+        loScale = Math.max(0.28, Math.floor((loScale - 0.012) * 1000) / 1000);
+        effCfg = buildScaledLayoutCfg(cfg, loScale);
+        fitCheckRes = simulateNatural(buildWeightedItems(effCfg), manualFlags);
+      }
+      const lastQPage = fitCheckRes.lastQPage || (fitCheckRes.pageNums.length ? fitCheckRes.pageNums[fitCheckRes.pageNums.length - 1] : 1);
+      const hitTarget = (fitCheckRes.pages === targetP && lastQPage === targetP);
 
-        // ONLY for ultra-short exams that still fall short of targetP even after max expansion, add balanced DP breaks
-        if (!hitTarget && N >= targetP) {
-          const kPages = Math.min(targetP, N);
-          const sim = buildWeightedItems(effCfg);
-          const prefix = [0];
-          for (let i = 0; i < N; i++) prefix.push(prefix[i] + sim.weights[i]);
-          const totalAll = sim.p1Ov + prefix[N] + sim.closeOv;
-          const idealPerPage = totalAll / kPages;
-          const INF = 1e15;
-          const dp = [];
-          const parent = [];
-          for (let p = 0; p <= kPages; p++) {
-            dp.push(new Array(N + 1).fill(INF));
-            parent.push(new Array(N + 1).fill(-1));
-          }
-          dp[0][0] = 0;
-          for (let p = 1; p <= kPages; p++) {
-            const extraOv = (p === 1 ? sim.p1Ov : 0) + (p === kPages ? sim.closeOv : 0);
-            for (let end = p; end <= N - (kPages - p); end++) {
-              for (let start = p - 1; start < end; start++) {
-                if (dp[p - 1][start] >= INF) continue;
-                const segW = prefix[end] - prefix[start];
-                const cost = dp[p - 1][start] + Math.pow((segW + extraOv) - idealPerPage, 2);
-                if (cost < dp[p][end]) {
-                  dp[p][end] = cost;
-                  parent[p][end] = start;
-                }
+      // ONLY for ultra-short exams that still fall short of targetP even after max 2.50x font expansion, add balanced DP breaks
+      if (!hitTarget && fitCheckRes.pages < targetP && N >= targetP) {
+        const kPages = Math.min(targetP, N);
+        const sim = buildWeightedItems(effCfg);
+        const prefix = [0];
+        for (let i = 0; i < N; i++) prefix.push(prefix[i] + sim.weights[i]);
+        const totalAll = sim.p1Ov + prefix[N] + sim.closeOv;
+        const idealPerPage = totalAll / kPages;
+        const INF = 1e15;
+        const dp = [];
+        const parent = [];
+        for (let p = 0; p <= kPages; p++) {
+          dp.push(new Array(N + 1).fill(INF));
+          parent.push(new Array(N + 1).fill(-1));
+        }
+        dp[0][0] = 0;
+        for (let p = 1; p <= kPages; p++) {
+          const extraOv = (p === 1 ? sim.p1Ov : 0) + (p === kPages ? sim.closeOv : 0);
+          for (let end = p; end <= N - (kPages - p); end++) {
+            for (let start = p - 1; start < end; start++) {
+              if (dp[p - 1][start] >= INF) continue;
+              const segW = prefix[end] - prefix[start];
+              const cost = dp[p - 1][start] + Math.pow((segW + extraOv) - idealPerPage, 2);
+              if (cost < dp[p][end]) {
+                dp[p][end] = cost;
+                parent[p][end] = start;
               }
             }
           }
-          let curEnd = N;
-          for (let p = kPages; p >= 2; p--) {
-            const prevStart = parent[p][curEnd];
-            if (prevStart > 0 && prevStart < N) breakFlags[prevStart] = true;
-            curEnd = prevStart > 0 ? prevStart : (p - 1);
-          }
+        }
+        let curEnd = N;
+        for (let p = kPages; p >= 2; p--) {
+          const prevStart = parent[p][curEnd];
+          if (prevStart > 0 && prevStart < N) breakFlags[prevStart] = true;
+          curEnd = prevStart > 0 ? prevStart : (p - 1);
         }
       }
     }
@@ -1450,17 +1457,35 @@
         styleEl.id = 'raed-live-fit-css';
         document.head.appendChild(styleEl);
       }
-      var bodyPx = Math.max(11.0, Math.round(BASE_BODY_PX * Math.pow(m, 0.62) * 10) / 10);
-      var mathPt = Math.max(8.5, Math.round(BASE_MATH_PT * Math.pow(m, 0.62) * 2) / 2);
-      var gapPx = Math.max(6, Math.round(Math.min(BASE_GAP_PX, m < 0.85 ? 16 : BASE_GAP_PX) * Math.pow(m, 0.90)));
-      var padPx = Math.max(5, Math.round(BASE_PAD_PX * Math.pow(m, 0.45)));
-      var lh = m < 1 ? Math.max(1.48, Math.round((BASE_LH - (1 - m) * 0.22) * 100) / 100) : Math.min(1.88, Math.round(BASE_LH * Math.pow(m, 0.25) * 100) / 100);
-      var dotH = Math.max(14, Math.round(BASE_DOT_H * Math.pow(m, 0.72)));
-      var figS = Math.max(0.72, Math.min(1.08, BASE_FIG_S * Math.pow(m, 0.40)));
-      var hdrS = Math.max(0.60, Math.min(1.1, BASE_HDR_S * Math.pow(m, 0.60)));
+      var isGrow = m >= 1.0;
+      var fontPow = isGrow ? Math.pow(m, 0.80) : Math.pow(m, 0.65);
+      var extremeShrink = !isGrow && m < 0.72;
+      var bodyPx = isGrow
+        ? Math.min(24.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10)
+        : Math.max(extremeShrink ? 9.8 : 11.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10);
+      var mathPt = isGrow
+        ? Math.min(24.0, Math.round(BASE_MATH_PT * fontPow * 5) / 5)
+        : Math.max(extremeShrink ? 7.8 : 8.5, Math.round(BASE_MATH_PT * fontPow * 5) / 5);
+      var gapPx = isGrow
+        ? Math.min(34, Math.round(Math.max(6, BASE_GAP_PX) * Math.pow(m, 0.70)))
+        : Math.max(extremeShrink ? 5 : 6, Math.round(Math.min(BASE_GAP_PX, m < 0.85 ? 16 : BASE_GAP_PX) * Math.pow(m, 0.88)));
+      var padPx = isGrow
+        ? Math.min(12, Math.round(BASE_PAD_PX * Math.pow(m, 0.45)))
+        : Math.max(extremeShrink ? 4 : 5, Math.round(BASE_PAD_PX * Math.pow(m, 0.42)));
+      var lh = isGrow
+        ? Math.min(1.96, Math.round(BASE_LH * Math.pow(m, 0.22) * 100) / 100)
+        : Math.max(extremeShrink ? 1.42 : 1.48, Math.round((BASE_LH - (1 - m) * 0.22) * 100) / 100);
+      var dotH = isGrow
+        ? Math.min(38, Math.round(BASE_DOT_H * Math.pow(m, 0.65)))
+        : Math.max(12, Math.round(BASE_DOT_H * Math.pow(m, 0.70)));
+      var figS = isGrow
+        ? Math.min(1.40, Math.round(BASE_FIG_S * Math.pow(m, 0.45) * 100) / 100)
+        : Math.max(0.66, Math.min(1.08, BASE_FIG_S * Math.pow(m, 0.40)));
+      var hdrS = Math.max(0.58, Math.min(1.12, BASE_HDR_S * Math.pow(m, 0.60)));
       var qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
       styleEl.textContent = [
         '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td { ' + qTxtDecl + ' padding:' + padPx + 'px 8px !important; line-height:' + lh + ' !important; word-spacing:0.04em !important; }',
+        '.a4-doc-sheet .a4-doc-mcq-opt, .a4-doc-sheet .a4-doc-tf-stmt, .a4-doc-sheet .a4-doc-m-right, .a4-doc-sheet .a4-doc-m-left { font-weight:400 !important; }',
         '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
         '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',
@@ -1479,31 +1504,56 @@
       var curScale = 1.0;
       var res = simulateExamPages(pageH);
       if (TARGET_P >= 2) {
-        for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
-          curScale = Math.max(0.42, curScale * 0.89);
-          applyLiveScale(curScale);
-          res = simulateExamPages(pageH);
-          if (curScale <= 0.42) break;
-        }
-        if (res.pages < TARGET_P) {
-          for (var g = 0; g < 6 && res.pages < TARGET_P; g++) {
-            var nextS = curScale * 1.12;
-            applyLiveScale(nextS);
-            var testRes = simulateExamPages(pageH);
-            if (testRes.pages <= TARGET_P && testRes.lastQPage === testRes.pages) {
-              curScale = nextS;
-              res = testRes;
+        var lo = 1.0, hi = 1.0;
+        if (res.pages > TARGET_P) {
+          hi = 1.0;
+          for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
+            hi = lo;
+            lo = Math.max(0.40, lo * 0.88);
+            applyLiveScale(lo);
+            res = simulateExamPages(pageH);
+            if (lo <= 0.40) break;
+          }
+        } else {
+          lo = 1.0;
+          for (var g = 0; g < 12; g++) {
+            var up = Math.min(2.40, lo * 1.12);
+            applyLiveScale(up);
+            var upRes = simulateExamPages(pageH);
+            if (upRes.pages <= TARGET_P) {
+              lo = up;
+              res = upRes;
+              if (lo >= 2.39) { hi = lo; break; }
             } else {
-              applyLiveScale(curScale);
+              hi = up;
               break;
             }
           }
+        }
+        if (hi > lo + 0.004) {
+          for (var b = 0; b < 12; b++) {
+            var mid = (lo + hi) / 2;
+            applyLiveScale(mid);
+            var mr = simulateExamPages(pageH);
+            if (mr.pages <= TARGET_P && (mr.pages < TARGET_P || mr.lastUsed <= pageH * 0.975)) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+        }
+        curScale = lo;
+        applyLiveScale(curScale);
+        res = simulateExamPages(pageH);
+        for (var guard = 0; guard < 3 && res.pages > TARGET_P && curScale > 0.40; guard++) {
+          curScale = Math.max(0.40, curScale * 0.97);
+          applyLiveScale(curScale);
           res = simulateExamPages(pageH);
         }
       }
       insertPrintTransitions(res.wrapNodes);
       updateHeaderPagePhrase(res.pages);
-      window.__RAED_FIT_DONE = { pages: res.pages, targetP: TARGET_P, scale: Math.round(curScale * 100) / 100 };
+      window.__RAED_FIT_DONE = { pages: res.pages, targetP: TARGET_P, fillPct: Math.round((res.lastUsed / Math.max(1, pageH)) * 100), scale: Math.round(curScale * 100) / 100 };
       if (window.__RAED_AUTO_PRINT && !window.__RAED_PRINTED) {
         window.__RAED_PRINTED = true;
         setTimeout(function () { window.print(); }, 60);
@@ -3240,8 +3290,239 @@
     }
   }
 
+  function refineLivePreviewFit(containerEl, examData) {
+    if (typeof document === 'undefined' || !containerEl || !examData) return null;
+    const sheet = containerEl.querySelector('.a4-doc-sheet');
+    if (!sheet) return null;
+    const utils = getUtils();
+    const header = examData.header || {};
+    const options = examData.options || {};
+    const questions = examData.questions || [];
+    if (!questions.length) return null;
+
+    const baseFontCfg = resolveExamFontCfg(options);
+    const pagePlan = computePagePlan(examData);
+    const fontCfg = pagePlan.effectiveFontCfg || baseFontCfg;
+    const TARGET_P = (typeof baseFontCfg.targetPages === 'number' && baseFontCfg.targetPages >= 2) ? baseFontCfg.targetPages : 0;
+    if (TARGET_P < 2) return pagePlan;
+
+    const isSec = typeof examData.isSecondary === 'boolean'
+      ? examData.isSecondary
+      : (examData.bookId
+        ? !!(utils && utils.isSecondaryStage && utils.isSecondaryStage(examData.bookId))
+        : !!((utils && utils.isSecondaryStage && utils.isSecondaryStage(header)) || (questions[0] && utils && utils.isSecondaryStage && utils.isSecondaryStage(questions[0]))));
+
+    const sheetW = sheet.getBoundingClientRect().width || sheet.offsetWidth || 793.7;
+    const pxPerMm = sheetW / 210;
+    const pageH = (297 - 2 * fontCfg.marginMm - 2 * Math.max(2, fontCfg.padMm)) * pxPerMm - 32;
+
+    const staleGuides = sheet.querySelectorAll('.a4-page-guide, .a4-next-page-hint');
+    for (let i = 0; i < staleGuides.length; i++) {
+      if (staleGuides[i].parentNode) staleGuides[i].parentNode.removeChild(staleGuides[i]);
+    }
+
+    const IS_ALL = fontCfg.mathFontScope === 'all';
+    const BASE_MATH_PT = fontCfg.mathFontSize;
+    const BASE_BODY_PX = fontCfg.bodyFontPx || Math.max(11.0, Math.round(13.0 * (fontCfg.fontScale || 1) * 10) / 10);
+    const BASE_GAP_PX = fontCfg.gapPx;
+    const BASE_PAD_PX = fontCfg.padPx !== undefined ? fontCfg.padPx : 5;
+    const BASE_LH = fontCfg.lineHeight || 1.48;
+    const BASE_DOT_H = fontCfg.essayDotH || 22;
+    const BASE_FIG_S = fontCfg.figScale || 1.0;
+    const BASE_HDR_S = fontCfg.hdrScale || 1.0;
+
+    function applyPreviewScale(m) {
+      let styleEl = document.getElementById('raed-live-preview-fit-css');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'raed-live-preview-fit-css';
+        document.head.appendChild(styleEl);
+      }
+      const isGrow = m >= 1.0;
+      const fontPow = isGrow ? Math.pow(m, 0.80) : Math.pow(m, 0.65);
+      const extremeShrink = !isGrow && m < 0.72;
+      const bodyPx = isGrow
+        ? Math.min(24.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10)
+        : Math.max(extremeShrink ? 9.8 : 11.0, Math.round(BASE_BODY_PX * fontPow * 10) / 10);
+      const mathPt = isGrow
+        ? Math.min(24.0, Math.round(BASE_MATH_PT * fontPow * 5) / 5)
+        : Math.max(extremeShrink ? 7.8 : 8.5, Math.round(BASE_MATH_PT * fontPow * 5) / 5);
+      const gapPx = isGrow
+        ? Math.min(34, Math.round(Math.max(6, BASE_GAP_PX) * Math.pow(m, 0.70)))
+        : Math.max(extremeShrink ? 5 : 6, Math.round(Math.min(BASE_GAP_PX, m < 0.85 ? 16 : BASE_GAP_PX) * Math.pow(m, 0.88)));
+      const padPx = isGrow
+        ? Math.min(12, Math.round(BASE_PAD_PX * Math.pow(m, 0.45)))
+        : Math.max(extremeShrink ? 4 : 5, Math.round(BASE_PAD_PX * Math.pow(m, 0.42)));
+      const lh = isGrow
+        ? Math.min(1.96, Math.round(BASE_LH * Math.pow(m, 0.22) * 100) / 100)
+        : Math.max(extremeShrink ? 1.42 : 1.48, Math.round((BASE_LH - (1 - m) * 0.22) * 100) / 100);
+      const dotH = isGrow
+        ? Math.min(38, Math.round(BASE_DOT_H * Math.pow(m, 0.65)))
+        : Math.max(12, Math.round(BASE_DOT_H * Math.pow(m, 0.70)));
+      const figS = isGrow
+        ? Math.min(1.40, Math.round(BASE_FIG_S * Math.pow(m, 0.45) * 100) / 100)
+        : Math.max(0.66, Math.min(1.08, BASE_FIG_S * Math.pow(m, 0.40)));
+      const hdrS = Math.max(0.58, Math.min(1.12, BASE_HDR_S * Math.pow(m, 0.60)));
+      const qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
+      const root = '#eb-live-preview-box .a4-doc-sheet';
+      styleEl.textContent = [
+        root + ' .a4-doc-mcq-tbl td, ' + root + ' .a4-doc-tf-tbl td, ' + root + ' .a4-doc-tf-tbl th, ' + root + ' .a4-doc-match-tbl td, ' + root + ' .a4-doc-match-tbl th, ' + root + ' .a4-doc-es-tbl td { ' + qTxtDecl + ' padding:' + padPx + 'px 8px !important; line-height:' + lh + ' !important; word-spacing:0.04em !important; }',
+        root + ' .a4-doc-mcq-opt, ' + root + ' .a4-doc-tf-stmt, ' + root + ' .a4-doc-m-right, ' + root + ' .a4-doc-m-left { font-weight:400 !important; }',
+        root + ' .katex, ' + root + ' .sec-math, ' + root + ' .ltr-math, ' + root + ' .ar-pow, ' + root + ' .sec-pow, ' + root + ' .ar-frac, ' + root + ' .ar-mixed { font-size:' + mathPt + 'pt !important; }',
+        root + ' .a4-doc-mcq-tbl, ' + root + ' .a4-doc-tf-tbl, ' + root + ' .a4-doc-es-tbl, ' + root + ' .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
+        root + ' .a4-doc-es-dot { height:' + dotH + 'px !important; }',
+        root + ' .a4-q-fig img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
+        root + ' .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(135 * figS) + 'px !important; max-height:' + Math.round(60 * figS) + 'px !important; }',
+        root + ' .a4-doc-school-logo { max-height:' + Math.max(30, Math.round(74 * hdrS)) + 'px !important; }',
+        root + ' .a4-doc-moe-logo { max-height:' + Math.max(20, Math.round(46 * hdrS)) + 'px !important; }',
+        root + ' .a4-doc-top-ribbon { max-height:' + Math.max(14, Math.round(34 * hdrS)) + 'px !important; }',
+        root + ' .a4-doc-bot-ribbon { max-height:' + Math.max(12, Math.round(28 * hdrS)) + 'px !important; }'
+      ].join('\n');
+    }
+
+    function simPreview() {
+      const blocks = [];
+      const stopEl = sheet.querySelector('.a4-ak-break, .a4-ak-header');
+      function isBeforeStop(el) {
+        if (!stopEl || !el) return true;
+        return !!(el.compareDocumentPosition(stopEl) & 4);
+      }
+      const sel = '.a4-doc-top-ribbon, .a4-doc-custom-hdr, .a4-doc-hdr-tbl, .a4-doc-stu-tbl, .a4-inst-box, .a4-doc-sec-bar, .a4-doc-mcq-tbl, .a4-doc-tf-tbl thead, .a4-doc-tf-tbl tbody tr, .a4-doc-match-tbl, .a4-doc-es-tbl, .a4-doc-closing, .a4-page-break';
+      const nodes = sheet.querySelectorAll(sel);
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n === stopEl || !isBeforeStop(n)) break;
+        if (n.classList && n.classList.contains('a4-page-break')) {
+          blocks.push({ node: n, isBreak: true, h: 0, mb: 0 });
+          continue;
+        }
+        const cs = window.getComputedStyle(n);
+        const h = n.getBoundingClientRect().height;
+        const mb = parseFloat(cs.marginBottom) || 0;
+        const mt = parseFloat(cs.marginTop) || 0;
+        if (h > 0) blocks.push({ node: n, isBreak: false, h: h + mt, mb: mb, keepNext: n.classList.contains('a4-doc-sec-bar'), isClosing: n.classList.contains('a4-doc-closing') });
+      }
+      let pages = 1, used = 0, hadBreakJustBefore = false;
+      const wrapNodes = [];
+      const manualBreaks = [];
+      for (let b = 0; b < blocks.length; b++) {
+        const bl = blocks[b];
+        if (bl.isBreak) {
+          manualBreaks.push(bl.node);
+          pages++;
+          used = 0;
+          hadBreakJustBefore = true;
+          continue;
+        }
+        const extraNext = (bl.keepNext && b + 1 < blocks.length && !blocks[b + 1].isBreak) ? Math.min(blocks[b + 1].h, pageH * 0.45) : 0;
+        if (used > 20 && used + bl.h + extraNext > pageH) {
+          pages++;
+          used = 0;
+          if (!hadBreakJustBefore && !bl.isClosing) {
+            wrapNodes.push({ node: bl.node, pageNo: pages });
+          }
+        }
+        hadBreakJustBefore = false;
+        used += bl.h + bl.mb;
+      }
+      return { pages: pages, lastUsed: used, wrapNodes: wrapNodes, manualBreaks: manualBreaks };
+    }
+
+    let lo = 1.0, hi = 1.0;
+    let res = simPreview();
+    if (res.pages > TARGET_P) {
+      for (let s = 0; s < 14 && res.pages > TARGET_P; s++) {
+        hi = lo;
+        lo = Math.max(0.40, lo * 0.88);
+        applyPreviewScale(lo);
+        res = simPreview();
+        if (lo <= 0.40) break;
+      }
+    } else {
+      for (let g = 0; g < 12; g++) {
+        const up = Math.min(2.40, lo * 1.12);
+        applyPreviewScale(up);
+        const upRes = simPreview();
+        if (upRes.pages <= TARGET_P) {
+          lo = up;
+          res = upRes;
+          if (lo >= 2.39) { hi = lo; break; }
+        } else {
+          hi = up;
+          break;
+        }
+      }
+    }
+    if (hi > lo + 0.004) {
+      for (let b = 0; b < 10; b++) {
+        const mid = (lo + hi) / 2;
+        applyPreviewScale(mid);
+        const mr = simPreview();
+        if (mr.pages <= TARGET_P && (mr.pages < TARGET_P || mr.lastUsed <= pageH * 0.975)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+    }
+    applyPreviewScale(lo);
+    res = simPreview();
+    for (let guard = 0; guard < 3 && res.pages > TARGET_P && lo > 0.40; guard++) {
+      lo = Math.max(0.40, lo * 0.97);
+      applyPreviewScale(lo);
+      res = simPreview();
+    }
+
+    function dNumLocal(n) {
+      const s = String(n);
+      if (isSec) return s;
+      const e = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+      return s.replace(/\d/g, function (d) { return e[Number(d)] || d; });
+    }
+
+    res.manualBreaks.forEach(function (brk) {
+      if (!brk.parentNode) return;
+      const hEl = document.createElement('div');
+      hEl.className = 'a4-next-page-hint';
+      hEl.textContent = 'انتقل للصفحة التالية ◀';
+      brk.parentNode.insertBefore(hEl, brk);
+    });
+    res.wrapNodes.forEach(function (item) {
+      const target = item.node;
+      if (!target || !target.parentNode) return;
+      const hEl = document.createElement('div');
+      hEl.className = 'a4-next-page-hint';
+      hEl.textContent = 'انتقل للصفحة التالية ◀';
+      const gEl = document.createElement('div');
+      gEl.className = 'a4-page-guide';
+      gEl.setAttribute('data-page-label', 'بداية صفحة ' + dNumLocal(item.pageNo));
+      if (target.tagName === 'TR') {
+        const tbl = target.parentNode && target.parentNode.parentNode;
+        if (tbl && tbl.parentNode) {
+          tbl.parentNode.insertBefore(hEl, tbl);
+          tbl.parentNode.insertBefore(gEl, tbl);
+        }
+      } else {
+        target.parentNode.insertBefore(hEl, target);
+        target.parentNode.insertBefore(gEl, target);
+      }
+    });
+
+    const phraseEls = sheet.querySelectorAll('.a4-hdr-pages-phrase');
+    if (phraseEls.length) {
+      const n = Math.max(1, Math.round(res.pages || 1));
+      const phrase = (n === 1) ? 'الأسئلة في صفحة واحدة' : ((n === 2) ? 'الأسئلة في صفحتين' : ((n <= 10) ? ('الأسئلة في ' + dNumLocal(n) + ' صفحات') : ('الأسئلة في ' + dNumLocal(n) + ' صفحة')));
+      for (let i = 0; i < phraseEls.length; i++) phraseEls[i].textContent = phrase;
+    }
+
+    const fillPct = Math.round((res.lastUsed / Math.max(1, pageH)) * 100);
+    containerEl.dataset.fitInfo = JSON.stringify({ pages: res.pages, targetP: TARGET_P, fillPct: fillPct, scale: Math.round(lo * 100) / 100 });
+    return { examPages: res.pages, fillPct: fillPct, scale: lo };
+  }
+
   global.ExamExporter = {
     buildExamPreviewHTML: buildExamPreviewHTML,
+    refineLivePreviewFit: refineLivePreviewFit,
     buildOfflineDocxBytes: buildOfflineDocxBytes,
     exportDocx: exportDocx,
     exportPdf: exportPdf,

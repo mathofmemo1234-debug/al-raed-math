@@ -108,7 +108,7 @@
       hdrScale: 1,
       padPx: 5,
       padTw: 48,
-      lineHeight: 1.48,
+      lineHeight: 1.58,
       essayDotH: 22,
       solBeforeTw: 20,
       solAfterTw: 25,
@@ -125,22 +125,22 @@
     c.scale = scale;
     c.baseSizeDelta = baseCfg.sizeDelta || 0;
     if (scale < 1.0) {
-      const fScale = Math.max(0.40, Math.pow(scale, 0.90));
+      const fScale = Math.max(0.56, Math.pow(scale, 0.62));
       c.fontScale = fScale;
-      c.bodyFontPx = Math.max(7.2, Math.round(11.5 * fScale * 10) / 10);
-      c.mathFontSize = Math.max(7.0, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
+      c.bodyFontPx = Math.max(10.5, Math.round(13.0 * fScale * 10) / 10);
+      c.mathFontSize = Math.max(8.5, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.max(0.72, Math.round(Math.pow(scale, 0.40) * 100) / 100);
-      c.hdrScale = Math.max(0.55, Math.round(Math.pow(scale, 0.72) * 100) / 100);
-      c.padPx = Math.max(1, Math.round(5 * Math.pow(scale, 0.95)));
-      c.padTw = Math.max(10, Math.round(48 * Math.pow(scale, 0.95)));
-      c.lineHeight = Math.max(1.12, Math.round((1.48 - (1 - scale) * 0.56) * 100) / 100);
-      c.docxLineTw = Math.max(205, Math.round(256 - (1 - scale) * 80));
-      c.gapPx = Math.max(2, Math.round(baseCfg.gapPx * Math.pow(scale, 1.45)));
-      c.gapTw = Math.max(18, Math.round(baseCfg.gapTw * Math.pow(scale, 1.45)));
-      c.essayDotH = Math.max(11, Math.round(22 * Math.pow(scale, 0.95)));
-      c.solBeforeTw = Math.max(4, Math.round(20 * Math.pow(scale, 1.1)));
-      c.solAfterTw = Math.max(4, Math.round(25 * Math.pow(scale, 1.1)));
+      c.figScale = Math.max(0.68, Math.round(Math.pow(scale, 0.45) * 100) / 100);
+      c.hdrScale = Math.max(0.60, Math.round(Math.pow(scale, 0.62) * 100) / 100);
+      c.padPx = Math.max(3, Math.round(5 * Math.pow(scale, 0.65)));
+      c.padTw = Math.max(20, Math.round(46 * Math.pow(scale, 0.72)));
+      c.lineHeight = Math.max(1.42, Math.round((1.58 - (1 - scale) * 0.25) * 100) / 100);
+      c.docxLineTw = Math.max(250, Math.round(295 - (1 - scale) * 65));
+      c.gapPx = Math.max(3, Math.round(Math.min(baseCfg.gapPx, scale < 0.85 ? 16 : baseCfg.gapPx) * Math.pow(scale, 1.15)));
+      c.gapTw = Math.max(22, Math.round(Math.min(baseCfg.gapTw, scale < 0.85 ? 180 : baseCfg.gapTw) * Math.pow(scale, 1.15)));
+      c.essayDotH = Math.max(13, Math.round(22 * Math.pow(scale, 0.78)));
+      c.solBeforeTw = Math.max(6, Math.round(20 * Math.pow(scale, 0.90)));
+      c.solAfterTw = Math.max(8, Math.round(25 * Math.pow(scale, 0.90)));
       if (scale < 0.94) {
         c.marginMm = Math.min(baseCfg.marginMm, 5);
         c.padMm = 2.5;
@@ -155,15 +155,15 @@
     } else {
       const upFont = Math.min(1.15, scale);
       c.fontScale = upFont;
-      c.bodyFontPx = Math.min(14.0, Math.round(11.5 * Math.min(1.18, scale) * 10) / 10);
+      c.bodyFontPx = Math.min(15.0, Math.round(13.5 * Math.min(1.18, scale) * 10) / 10);
       c.mathFontSize = Math.min(20, Math.round(baseCfg.mathFontSize * upFont * 2) / 2);
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.min(1.25, Math.round(scale * 100) / 100);
+      c.figScale = Math.min(1.15, Math.round(scale * 100) / 100);
       c.hdrScale = 1.0;
-      c.padPx = Math.min(11, Math.round(5 * scale));
+      c.padPx = Math.min(11, Math.round(5.5 * scale));
       c.padTw = Math.min(105, Math.round(48 * scale));
-      c.lineHeight = Math.min(1.85, Math.round(1.48 * Math.pow(scale, 0.45) * 100) / 100);
-      c.docxLineTw = Math.min(280, Math.round(240 * Math.pow(scale, 0.25)));
+      c.lineHeight = Math.min(1.88, Math.round(1.58 * Math.pow(scale, 0.35) * 100) / 100);
+      c.docxLineTw = Math.min(320, Math.round(290 * Math.pow(scale, 0.2)));
       c.gapPx = Math.min(52, Math.max(baseCfg.gapPx, Math.round(baseCfg.gapPx * Math.pow(scale, 1.6))));
       c.gapTw = Math.min(620, Math.max(baseCfg.gapTw, Math.round(baseCfg.gapTw * Math.pow(scale, 1.6))));
       c.essayDotH = Math.min(34, Math.round(22 * Math.pow(scale, 0.85)));
@@ -203,8 +203,8 @@
     const hasMathTall = /\\(?:d?frac|sqrt|sum|int|lim)|ar-frac|ar-mixed|\$|\^|ar-pow|sec-pow/.test(rawQ);
     const mathBoost = hasMathTall ? Math.round(bodyPt * 8) : 0;
 
-    // Prompt characters per line on ~17.5cm RTL column
-    const promptCPL = Math.max(36, Math.round(62 * (10.5 / Math.max(7.0, bodyPt)) * (1.0 / Math.min(1.22, famMult))));
+    // Prompt characters per line on ~18.5cm RTL column
+    const promptCPL = Math.max(54, Math.round(86 * (11.0 / Math.max(8.0, bodyPt)) * (1.0 / Math.min(1.15, famMult))));
     const promptLines = Math.max(1, Math.ceil(Math.max(1, textLen) / promptCPL));
 
     // Embedded figure height in twips (exact if dimensions known, realistic default otherwise)
@@ -232,7 +232,7 @@
     if (q.type === 'mcq') {
       const qOpts = Array.isArray(q.options) ? q.options : [];
       const optPt = isAll ? bodyPt : Math.max(7.0, 10.0 * fScale);
-      const optCPL = Math.max(9, Math.round(15.5 * (10.0 / Math.max(7.0, optPt)) * (1.0 / Math.min(1.22, famMult))));
+      const optCPL = Math.max(13, Math.round(20.5 * (10.5 / Math.max(8.0, optPt)) * (1.0 / Math.min(1.15, famMult))));
       let maxOptLines = 1;
       let optHasTall = false;
       for (let i = 0; i < qOpts.length; i++) {
@@ -509,21 +509,21 @@
     if (!cfg) return '';
     const hasCustomFamily = cfg.mathFont !== 'auto';
     const famCss = hasCustomFamily
-      ? ("'" + cfg.mathFont + "', 'KaTeX_Main', 'Cambria Math', 'Cairo', 'Traditional Arabic', serif")
-      : '';
+      ? ("'" + cfg.mathFont + "', 'KaTeX_Main', 'Cambria Math', 'Tahoma', 'Arial', serif")
+      : "'Tahoma', 'Arial', 'Segoe UI', sans-serif";
     const weightCss = cfg.isBold ? '700' : '400';
     const styleCss = cfg.isItalic ? 'italic' : 'normal';
     const isAll = cfg.mathFontScope === 'all';
     const forceStrict = !!cfg.strictScaled;
     const fS = cfg.fontScale || 1.0;
-    const bodyPx = cfg.bodyFontPx || Math.max(7.2, Math.round(11.5 * fS * 10) / 10);
+    const bodyPx = cfg.bodyFontPx || Math.max(11.5, Math.round(13.5 * fS * 10) / 10);
 
     const mathDecls = [];
-    if (famCss) mathDecls.push('font-family: ' + famCss + ' !important;');
+    if (hasCustomFamily) mathDecls.push('font-family: ' + famCss + ' !important;');
     if (isAll) {
       mathDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
     } else if (forceStrict && (cfg.scale || 1) < 1) {
-      mathDecls.push('font-size: ' + Math.max(7.0, cfg.mathFontSize) + 'pt !important;');
+      mathDecls.push('font-size: ' + Math.max(9.5, cfg.mathFontSize) + 'pt !important;');
     } else {
       mathDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
     }
@@ -532,24 +532,27 @@
     mathDecls.push('color: ' + cfg.mathFontColor + ' !important;');
 
     const rules = [];
+    rules.push('.a4-doc-sheet { font-family: ' + famCss + ' !important; }');
     const mathSel = '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed, .a4-doc-sheet .ar-mixed-whole, .a4-doc-sheet .sec-matrix-container';
     rules.push(mathSel + ' { ' + mathDecls.join(' ') + ' }');
 
     if (isAll || forceStrict) {
       const qDecls = [];
       if (isAll) {
-        if (famCss) qDecls.push('font-family: ' + famCss + ' !important;');
+        qDecls.push('font-family: ' + famCss + ' !important;');
         qDecls.push('font-size: ' + cfg.mathFontSize + 'pt !important;');
-        qDecls.push('font-weight: ' + weightCss + ' !important;');
         qDecls.push('font-style: ' + styleCss + ' !important;');
         qDecls.push('color: ' + cfg.mathFontColor + ' !important;');
       } else {
-        // NEVER force mathFontSize pt onto non-math Arabic table cells!
         qDecls.push('font-size: ' + bodyPx + 'px !important;');
       }
       const qSel = '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td';
       rules.push(qSel + ' { ' + qDecls.join(' ') + ' }');
-      rules.push('.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { font-size: ' + Math.max(8, Math.round(11 * fS * 10) / 10) + 'px !important; height: ' + (cfg.essayDotH || 22) + 'px !important; font-weight: 400 !important; color: #334155 !important; }');
+      if (isAll) {
+        rules.push('.a4-doc-sheet .a4-doc-prompt, .a4-doc-sheet .a4-doc-es-prompt, .a4-doc-sheet .a4-doc-num, .a4-doc-sheet .a4-doc-mcq-let, .a4-doc-sheet .a4-doc-tf-num, .a4-doc-sheet .a4-doc-m-num, .a4-doc-sheet .a4-doc-m-let, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl th { font-weight: ' + weightCss + ' !important; }');
+        rules.push('.a4-doc-sheet .a4-doc-mcq-opt, .a4-doc-sheet .a4-doc-tf-stmt, .a4-doc-sheet .a4-doc-m-right, .a4-doc-sheet .a4-doc-m-left { font-weight: 500 !important; }');
+      }
+      rules.push('.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { font-size: ' + Math.max(10, Math.round(11.5 * fS * 10) / 10) + 'px !important; height: ' + (cfg.essayDotH || 22) + 'px !important; font-weight: 400 !important; color: #334155 !important; }');
     }
 
     rules.push('.a4-paper-sheet.a4-doc-sheet { padding: ' + cfg.previewPadMm + 'mm !important; }');
@@ -557,8 +560,8 @@
     rules.push('.a4-doc-sheet .a4-doc-tf-tbl { break-inside: auto !important; page-break-inside: auto !important; }');
     rules.push('.a4-doc-sheet .a4-doc-tf-tbl tr { break-inside: avoid !important; page-break-inside: avoid !important; }');
     const padPx = (cfg.padPx !== undefined) ? cfg.padPx : 5;
-    const lh = cfg.lineHeight || 1.48;
-    rules.push('.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-es-tbl td, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th { padding-top: ' + padPx + 'px !important; padding-bottom: ' + padPx + 'px !important; line-height: ' + lh + ' !important; }');
+    const lh = cfg.lineHeight || 1.58;
+    rules.push('.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-es-tbl td, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th { padding: ' + padPx + 'px 7px !important; line-height: ' + lh + ' !important; }');
 
     if (forceStrict) {
       const figS = cfg.figScale || 1.0;
@@ -1179,7 +1182,7 @@
   .sec-matrix-cell { min-width: 16px; text-align: center; font-size: 0.95em; white-space: nowrap; }
   @page { size: A4 portrait; margin: ${fontCfg.marginMm}mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Cairo', 'Tajawal', 'Segoe UI', 'Arial', sans-serif; direction: rtl; text-align: right; background: #fff; color: #000; font-size: 11px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'Tahoma', 'Arial', 'Segoe UI', sans-serif; direction: rtl; text-align: right; background: #fff; color: #000; font-size: 13px; line-height: 1.56; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .page-frame-fixed { position: fixed; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #000; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.2px #000; pointer-events: none; z-index: 9999; ${includeBorder ? '' : 'display:none !important;'} }
   .print-body-wrap { padding: ${Math.max(2, fontCfg.padMm)}mm ${fontCfg.padMm}mm; }
   .a4-page-guide { display: none !important; }
@@ -1447,17 +1450,17 @@
         styleEl.id = 'raed-live-fit-css';
         document.head.appendChild(styleEl);
       }
-      var bodyPx = Math.max(6.8, Math.round(BASE_BODY_PX * Math.pow(m, 0.85) * 10) / 10);
-      var mathPt = Math.max(6.8, Math.round(BASE_MATH_PT * Math.pow(m, 0.85) * 2) / 2);
-      var gapPx = Math.max(1, Math.round(BASE_GAP_PX * Math.pow(m, 1.35)));
-      var padPx = Math.max(1, Math.round(BASE_PAD_PX * Math.pow(m, 0.9)));
-      var lh = m < 1 ? Math.max(1.08, Math.round((BASE_LH - (1 - m) * 0.35) * 100) / 100) : Math.min(1.85, Math.round(BASE_LH * Math.pow(m, 0.25) * 100) / 100);
-      var dotH = Math.max(10, Math.round(BASE_DOT_H * Math.pow(m, 0.95)));
+      var bodyPx = Math.max(10.5, Math.round(BASE_BODY_PX * Math.pow(m, 0.62) * 10) / 10);
+      var mathPt = Math.max(8.5, Math.round(BASE_MATH_PT * Math.pow(m, 0.62) * 2) / 2);
+      var gapPx = Math.max(3, Math.round(BASE_GAP_PX * Math.pow(m, 1.2)));
+      var padPx = Math.max(3, Math.round(BASE_PAD_PX * Math.pow(m, 0.65)));
+      var lh = m < 1 ? Math.max(1.42, Math.round((BASE_LH - (1 - m) * 0.24) * 100) / 100) : Math.min(1.88, Math.round(BASE_LH * Math.pow(m, 0.25) * 100) / 100);
+      var dotH = Math.max(13, Math.round(BASE_DOT_H * Math.pow(m, 0.78)));
       var figS = Math.max(0.70, Math.min(1.08, BASE_FIG_S * Math.pow(m, 0.40)));
-      var hdrS = Math.max(0.50, Math.min(1.1, BASE_HDR_S * Math.pow(m, 0.65)));
+      var hdrS = Math.max(0.60, Math.min(1.1, BASE_HDR_S * Math.pow(m, 0.60)));
       var qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
       styleEl.textContent = [
-        '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td { ' + qTxtDecl + ' padding-top:' + padPx + 'px !important; padding-bottom:' + padPx + 'px !important; line-height:' + lh + ' !important; }',
+        '.a4-doc-sheet .a4-doc-mcq-tbl td, .a4-doc-sheet .a4-doc-tf-tbl td, .a4-doc-sheet .a4-doc-tf-tbl th, .a4-doc-sheet .a4-doc-match-tbl td, .a4-doc-sheet .a4-doc-match-tbl th, .a4-doc-sheet .a4-doc-es-tbl td { ' + qTxtDecl + ' padding:' + padPx + 'px 7px !important; line-height:' + lh + ' !important; }',
         '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
         '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',

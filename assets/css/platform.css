@@ -3850,8 +3850,9 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3.2px #000000, 0 12px 32px rgba(15, 23, 42, 0.18);
   padding: 20px 24px;
   color: #000000;
-  font-size: 12.5px;
-  line-height: 1.48;
+  font-family: 'Tahoma', 'Arial', 'Segoe UI', sans-serif;
+  font-size: 13px;
+  line-height: 1.58;
 }
 
 .a4-doc-top-ribbon {
@@ -4016,8 +4017,9 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .a4-doc-match-tbl td,
 .a4-doc-match-tbl th {
   border: 1px solid #000000;
-  padding: 4px 6px;
-  font-size: 12px;
+  padding: 5px 8px;
+  font-size: 13px;
+  line-height: 1.56;
   vertical-align: middle;
 }
 
@@ -4087,6 +4089,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .a4-doc-mcq-opt {
   width: 19.1%;
   text-align: right;
+  font-weight: 500;
   background: #ffffff;
 }
 
@@ -4105,7 +4108,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .a4-doc-tf-stmt {
   width: 78%;
   text-align: right;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .a4-doc-tf-ans {

@@ -3472,7 +3472,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 .a4-sub { font-size: 11px; color: #475569; }
 .a4-stu-tbl { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
 .a4-stu-tbl td { border: 1.5px solid #64748b; padding: 6px 10px; font-weight: 700; font-size: 12.5px; }
-.a4-inst-box { background: #fefce8; border: 1px solid #fde047; border-right: 4px solid #eab308; padding: 6px 10px; margin-bottom: 10px; font-size: 12px; }
+.a4-inst-box { background: #ffffff; border: 1px solid #94a3b8; border-right: 3px solid #000000; padding: 6px 10px; margin-bottom: 10px; font-size: 12px; }
 .a4-sec-bar { background: #dbeafe; border: 1.5px solid #1e3a8a; color: #1e3a8a; padding: 6px 10px; font-weight: 800; display: flex; justify-content: space-between; margin: 10px 0 8px 0; }
 .a4-q-block { margin-bottom: 9px; padding-bottom: 6px; border-bottom: 1px dashed #e2e8f0; }
 .a4-q-prompt { font-weight: 700; margin-bottom: 4px; }
@@ -3685,10 +3685,10 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 
 .a4-q-fig {
   text-align: center;
-  margin: 6px auto 8px auto;
-  padding: 4px 8px;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
+  margin: 5px auto 6px auto;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
   background: #ffffff;
   display: block;
   width: fit-content;
@@ -3696,8 +3696,8 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-q-fig img {
-  max-width: 380px;
-  max-height: 195px;
+  max-width: 245px;
+  max-height: 112px;
   width: auto;
   height: auto;
   display: block;
@@ -3706,12 +3706,12 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-q-fig.a4-q-fig-tf {
-  margin: 5px 0 2px 0;
+  margin: 4px 0 2px 0;
 }
 
 .a4-q-fig.a4-q-fig-tf img {
-  max-width: 260px;
-  max-height: 130px;
+  max-width: 185px;
+  max-height: 84px;
 }
 
 .a4-q-fig-cap {
@@ -3925,7 +3925,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 
 .a4-doc-stu-lbl {
   width: 14%;
-  background: #f2f2f2;
+  background: #ffffff;
   font-weight: 800;
   text-align: center;
 }
@@ -3938,7 +3938,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 
 .a4-doc-score-top {
   width: 19%;
-  background: #f2f2f2;
+  background: #ffffff;
   font-weight: 800;
   text-align: center;
   font-size: 11.5px;
@@ -4010,7 +4010,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-doc-match-tbl th {
-  background: #f2f2f2;
+  background: #ffffff;
   font-weight: 800;
   text-align: center;
 }
@@ -4059,7 +4059,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 
 .a4-doc-prompt {
   width: 94.5%;
-  background: #f2f2f2;
+  background: #ffffff;
   font-weight: 700;
   text-align: right;
   vertical-align: top;
@@ -4079,7 +4079,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 }
 
 .a4-doc-tf-tbl th {
-  background: #f2f2f2;
+  background: #ffffff;
   font-weight: 800;
   text-align: center;
 }
@@ -4112,7 +4112,7 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
 
 .a4-doc-es-prompt {
   width: 92%;
-  background: #f2f2f2;
+  background: #ffffff;
   font-weight: 700;
   text-align: right;
   vertical-align: top;
@@ -4171,6 +4171,17 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   .a4-doc-sheet {
     box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3.2px #000000;
     max-width: 100%;
+    background: #ffffff !important;
+  }
+  .a4-doc-sheet .a4-doc-prompt,
+  .a4-doc-sheet .a4-doc-es-prompt,
+  .a4-doc-sheet .a4-doc-tf-tbl th,
+  .a4-doc-sheet .a4-doc-match-tbl th,
+  .a4-doc-sheet .a4-doc-stu-lbl,
+  .a4-doc-sheet .a4-doc-score-top,
+  .a4-doc-sheet .a4-inst-box,
+  .a4-doc-sheet .a4-q-fig {
+    background: #ffffff !important;
   }
 }
 

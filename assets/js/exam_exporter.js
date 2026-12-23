@@ -130,7 +130,7 @@
       c.bodyFontPx = Math.max(7.2, Math.round(11.5 * fScale * 10) / 10);
       c.mathFontSize = Math.max(7.0, Math.min(20, Math.round(baseCfg.mathFontSize * fScale * 2) / 2));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.max(0.76, Math.round(Math.pow(scale, 0.30) * 100) / 100);
+      c.figScale = Math.max(0.68, Math.round(Math.pow(scale, 0.45) * 100) / 100);
       c.hdrScale = Math.max(0.55, Math.round(Math.pow(scale, 0.72) * 100) / 100);
       c.padPx = Math.max(1, Math.round(5 * Math.pow(scale, 0.95)));
       c.padTw = Math.max(10, Math.round(48 * Math.pow(scale, 0.95)));
@@ -212,8 +212,8 @@
     let imgTw = 0;
     if (hasImg) {
       const isCompactFig = q.type === 'tf' || isMatchingQuestion(q);
-      const maxWcm = isCompactFig ? Math.max(5.0, 8.4 * figScale) : Math.max(6.8, 12.2 * figScale);
-      const maxHcm = isCompactFig ? Math.max(2.4, 3.8 * figScale) : Math.max(3.2, 5.2 * figScale);
+      const maxWcm = isCompactFig ? Math.max(3.8, 6.2 * figScale) : Math.max(5.0, 8.6 * figScale);
+      const maxHcm = isCompactFig ? Math.max(1.8, 2.6 * figScale) : Math.max(2.4, 3.7 * figScale);
       if (q._imageWidthPx > 0 && q._imageHeightPx > 0) {
         const cmPerPx = 2.54 / 96;
         const natW = q._imageWidthPx * cmPerPx;
@@ -563,9 +563,9 @@
     if (forceStrict) {
       const figS = cfg.figScale || 1.0;
       const hS = cfg.hdrScale || 1.0;
-      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(2, Math.round(4 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(2, Math.round(4 * figS)) + 'px ' + Math.max(3, Math.round(6 * figS)) + 'px !important; border-color: #94a3b8 !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(380 * figS) + 'px !important; max-height: ' + Math.round(195 * figS) + 'px !important; }');
-      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(260 * figS) + 'px !important; max-height: ' + Math.round(130 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig { margin: ' + Math.max(2, Math.round(3 * figS)) + 'px auto ' + Math.max(1, Math.round(2 * figS)) + 'px auto !important; padding: ' + Math.max(1, Math.round(2 * figS)) + 'px ' + Math.max(2, Math.round(4 * figS)) + 'px !important; border: none !important; background: #ffffff !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig img { max-width: ' + Math.round(245 * figS) + 'px !important; max-height: ' + Math.round(112 * figS) + 'px !important; }');
+      rules.push('.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width: ' + Math.round(185 * figS) + 'px !important; max-height: ' + Math.round(84 * figS) + 'px !important; }');
       rules.push('.a4-doc-sheet .a4-q-fig-cap { font-size: 11px !important; color: #1e293b !important; font-weight: 700 !important; }');
       rules.push('.a4-doc-sheet .a4-sec { margin-bottom: ' + Math.max(2, Math.round(6 * hS)) + 'px !important; }');
       rules.push('.a4-doc-sheet .a4-doc-sec-title { font-size: ' + Math.max(9.5, Math.round(13.5 * hS * 10) / 10) + 'px !important; }');
@@ -1179,11 +1179,11 @@
   .a4-doc-sub { font-size: 11px; color: #1e293b; font-weight: 600; margin-top: 2px; }
   .a4-doc-stu-tbl { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
   .a4-doc-stu-tbl td { border: 1px solid #000; padding: 4px 8px; font-size: 12px; }
-  .a4-doc-stu-lbl { width: 14%; background: #F2F2F2; font-weight: 800; text-align: center; }
+  .a4-doc-stu-lbl { width: 14%; background: #ffffff; font-weight: 800; text-align: center; }
   .a4-doc-stu-fill { width: 67%; text-align: right; font-weight: 700; }
-  .a4-doc-score-top { width: 19%; background: #F2F2F2; font-weight: 800; text-align: center; font-size: 11.5px; padding: 3px 6px; border: 1px solid #000; }
+  .a4-doc-score-top { width: 19%; background: #ffffff; font-weight: 800; text-align: center; font-size: 11.5px; padding: 3px 6px; border: 1px solid #000; }
   .a4-doc-score-val { width: 19%; font-weight: 800; text-align: center; font-size: 13px; padding: 3px 6px; border: 1px solid #000; }
-  .a4-inst-box { background: #fefce8; border: 1px solid #fde047; border-right: 3px solid #eab308; padding: 4px 8px; margin-bottom: 6px; font-size: 11px; }
+  .a4-inst-box { background: #ffffff; border: 1px solid #64748b; border-right: 3px solid #000000; padding: 4px 8px; margin-bottom: 6px; font-size: 11px; }
   .a4-sec { margin-bottom: 8px; }
   .a4-doc-sec-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 7px 0 4px 0; break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
   .a4-doc-sec-title { flex: 1; text-align: right; font-weight: 800; font-size: 13.5px; color: #000; }
@@ -1193,7 +1193,7 @@
   tbody.a4-q-pair { break-inside: avoid; }
   .a4-doc-mcq-tbl td, .a4-doc-tf-tbl td, .a4-doc-tf-tbl th, .a4-doc-es-tbl td, .a4-doc-match-tbl td, .a4-doc-match-tbl th { border: 1px solid #000; padding: 3px 5px; font-size: 10.5px; vertical-align: middle; }
   .a4-doc-match-tbl { break-inside: avoid; }
-  .a4-doc-match-tbl th { background: #F2F2F2; font-weight: 800; text-align: center; }
+  .a4-doc-match-tbl th { background: #ffffff; font-weight: 800; text-align: center; }
   .a4-doc-match-tbl th.a4-doc-m-prompt { text-align: right; }
   .a4-doc-m-num { width: 5%; text-align: center; font-weight: 800; }
   .a4-doc-m-right { width: 40%; text-align: right; font-weight: 600; }
@@ -1201,21 +1201,21 @@
   .a4-doc-m-let { width: 5%; text-align: center; font-weight: 800; }
   .a4-doc-m-left { width: 40%; text-align: right; font-weight: 600; }
   .a4-doc-num { width: 5.5%; text-align: center; font-weight: 800; background: #fff; }
-  .a4-doc-prompt { width: 94.5%; background: #F2F2F2; font-weight: 700; text-align: right; vertical-align: top; }
+  .a4-doc-prompt { width: 94.5%; background: #ffffff; font-weight: 700; text-align: right; vertical-align: top; }
   .a4-doc-mcq-let { width: 4.5%; text-align: center; font-weight: 800; background: #fff; }
   .a4-doc-mcq-opt { width: 19.1%; text-align: right; background: #fff; }
-  .a4-doc-tf-tbl th { background: #F2F2F2; font-weight: 800; text-align: center; }
+  .a4-doc-tf-tbl th { background: #ffffff; font-weight: 800; text-align: center; }
   .a4-doc-tf-tbl tr { break-inside: avoid; }
   .a4-doc-tf-num { width: 8%; text-align: center; font-weight: 800; }
   .a4-doc-tf-stmt { width: 78%; text-align: right; font-weight: 600; }
   .a4-doc-tf-ans { width: 14%; text-align: center; font-weight: 700; white-space: nowrap; }
   .a4-doc-es-num { width: 8%; text-align: center; font-weight: 800; background: #fff; }
-  .a4-doc-es-prompt { width: 92%; background: #F2F2F2; font-weight: 700; text-align: right; vertical-align: top; }
+  .a4-doc-es-prompt { width: 92%; background: #ffffff; font-weight: 700; text-align: right; vertical-align: top; }
   .a4-doc-es-sol { width: 92%; background: #fff; vertical-align: top; padding: 5px 8px; }
   .a4-doc-es-dot { border-bottom: 1px dotted #64748b; height: 22px; margin-top: 2px; font-size: 11.5px; color: #334155; }
-  .a4-q-fig { text-align: center; margin: 5px auto 3px auto; padding: 4px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: #fff; display: block; width: fit-content; max-width: 94%; }
-  .a4-q-fig img { max-width: 380px; max-height: 195px; width: auto; height: auto; display: block; margin: 0 auto; object-fit: contain; }
-  .a4-q-fig.a4-q-fig-tf img { max-width: 260px; max-height: 130px; }
+  .a4-q-fig { text-align: center; margin: 4px auto 2px auto; padding: 2px 4px; border: none; border-radius: 4px; background: #fff; display: block; width: fit-content; max-width: 94%; }
+  .a4-q-fig img { max-width: 245px; max-height: 112px; width: auto; height: auto; display: block; margin: 0 auto; object-fit: contain; }
+  .a4-q-fig.a4-q-fig-tf img { max-width: 185px; max-height: 84px; }
   .a4-q-fig-cap { font-size: 11px; color: #1e293b; font-weight: 700; margin-top: 2px; }
   .a4-doc-closing { break-inside: avoid; margin-top: 10px; }
   .a4-doc-blessing { text-align: center; font-weight: 800; font-size: 13px; margin-bottom: 6px; }
@@ -1378,7 +1378,7 @@
       var padPx = Math.max(1, Math.round(BASE_PAD_PX * Math.pow(m, 0.9)));
       var lh = m < 1 ? Math.max(1.08, Math.round((BASE_LH - (1 - m) * 0.35) * 100) / 100) : Math.min(1.85, Math.round(BASE_LH * Math.pow(m, 0.25) * 100) / 100);
       var dotH = Math.max(10, Math.round(BASE_DOT_H * Math.pow(m, 0.95)));
-      var figS = Math.max(0.74, Math.min(1.25, BASE_FIG_S * Math.pow(m, 0.30)));
+      var figS = Math.max(0.66, Math.min(1.12, BASE_FIG_S * Math.pow(m, 0.45)));
       var hdrS = Math.max(0.50, Math.min(1.1, BASE_HDR_S * Math.pow(m, 0.65)));
       var qTxtDecl = IS_ALL ? ('font-size:' + mathPt + 'pt !important;') : ('font-size:' + bodyPx + 'px !important;');
       styleEl.textContent = [
@@ -1386,8 +1386,8 @@
         '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
         '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',
-        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(380 * figS) + 'px !important; max-height:' + Math.round(195 * figS) + 'px !important; }',
-        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(260 * figS) + 'px !important; max-height:' + Math.round(130 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(245 * figS) + 'px !important; max-height:' + Math.round(112 * figS) + 'px !important; }',
+        '.a4-doc-sheet .a4-q-fig.a4-q-fig-tf img { max-width:' + Math.round(185 * figS) + 'px !important; max-height:' + Math.round(84 * figS) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-school-logo { max-height:' + Math.max(30, Math.round(74 * hdrS)) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-moe-logo { max-height:' + Math.max(20, Math.round(46 * hdrS)) + 'px !important; }',
         '.a4-doc-sheet .a4-doc-top-ribbon { max-height:' + Math.max(14, Math.round(34 * hdrS)) + 'px !important; }',
@@ -2412,13 +2412,13 @@
       const stuWidths = scaleCols([1587, 6917, 1984]);
       const stuRow0 =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-        wCell(qPara(secRun('اسم الطالب', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2', marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun('اسم الطالب', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { marTop: stuMar, marBot: stuMar }) +
         wCell(qPara(secRun('..................................................................................', { sizePt: 11, color: '475569' }), { before: 0, after: 0 }), stuWidths[1], { marTop: stuMar, marBot: stuMar }) +
-        wCell(qPara(secRun('الدرجة الكلية', { sizePt: 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { fill: 'F2F2F2', marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun('الدرجة الكلية', { sizePt: 11.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { marTop: stuMar, marBot: stuMar }) +
         '</w:tr>';
       const stuRow1 =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-        wCell(qPara(secRun('الصف', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { fill: 'F2F2F2', marTop: stuMar, marBot: stuMar }) +
+        wCell(qPara(secRun('الصف', { sizePt: 12, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[0], { marTop: stuMar, marBot: stuMar }) +
         wCell(qPara(secRun(ed(header.grade || '') + '   /   (          )', { sizePt: 12, bold: true, color: '000000' }), { before: 0, after: 0 }), stuWidths[1], { marTop: stuMar, marBot: stuMar }) +
         wCell(qPara(secRun('          /  ' + totalStr, { sizePt: 13, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), stuWidths[2], { marTop: stuMar, marBot: stuMar }) +
         '</w:tr>';
@@ -2450,7 +2450,7 @@
       const shRows =
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
         wCell(wPara(secRun(ed(sec.title), { sizePt: 13.5, bold: true, color: '000000' }), { before: 0, after: 0, keepNext: true }), shWidths[0], { vMerge: 'restart', borders: noBdr, marTop: Math.min(35, docPadTw), marBot: Math.min(35, docPadTw) }) +
-        wCell(wPara(secRun('الدرجة', { sizePt: 11, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), shWidths[1], { fill: 'F2F2F2', borders: boxBdr, marTop: Math.min(35, docPadTw), marBot: Math.min(35, docPadTw) }) +
+        wCell(wPara(secRun('الدرجة', { sizePt: 11, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), shWidths[1], { borders: boxBdr, marTop: Math.min(35, docPadTw), marBot: Math.min(35, docPadTw) }) +
         '</w:tr>' +
         '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
         wCell('', shWidths[0], { vMerge: 'continue', borders: noBdr, marTop: Math.min(35, docPadTw), marBot: Math.min(35, docPadTw) }) +
@@ -2480,7 +2480,7 @@
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const qImgXml = maybeImageXml(q, Math.max(6.8, +(12.2 * docFigS).toFixed(2)), Math.max(3.2, +(5.2 * docFigS).toFixed(2)));
+            const qImgXml = maybeImageXml(q, Math.max(5.0, +(8.6 * docFigS).toFixed(2)), Math.max(2.4, +(3.7 * docFigS).toFixed(2)));
             const promptParas =
               qPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) +
               qImgXml;
@@ -2496,7 +2496,7 @@
             const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mcqWidths[0], { vMerge: 'restart', marLeft: 25, marRight: 25, marTop: docPadTw, marBot: docPadTw }) +
-              wCell(promptParas, promptSpanW, { gridSpan: 8, fill: 'F2F2F2', vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
+              wCell(promptParas, promptSpanW, { gridSpan: 8, vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
               '</w:tr>' +
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell('', mcqWidths[0], { vMerge: 'continue', marLeft: 25, marRight: 25, marTop: docPadTw, marBot: docPadTw }) +
@@ -2517,7 +2517,7 @@
             wCell(
               qPara(qRun('ضع علامة ( ✓ ) أمام العبارة الصحيحة وعلامة ( ✗ ) أمام العبارة الخاطئة:', { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }),
               tfWidths[0] + tfWidths[1] + tfWidths[2],
-              { gridSpan: 3, fill: 'F2F2F2', marTop: docPadTw, marBot: docPadTw }
+              { gridSpan: 3, marTop: docPadTw, marBot: docPadTw }
             ) +
             '</w:tr>';
           // دمج صفوف صواب وخطأ المتتالية في جدول واحد متصل لتفادي الفراغات وتكرار الترويسة
@@ -2534,7 +2534,7 @@
               curTfChunk = { breakBefore: breakBefore, rowsXml: [] };
               tfChunks.push(curTfChunk);
             }
-            const tfImg = maybeImageXml(q, Math.max(5.0, +(8.4 * docFigS).toFixed(2)), Math.max(2.4, +(3.8 * docFigS).toFixed(2)));
+            const tfImg = maybeImageXml(q, Math.max(3.8, +(6.2 * docFigS).toFixed(2)), Math.max(1.8, +(2.6 * docFigS).toFixed(2)));
             curTfChunk.rowsXml.push(
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0 }), tfWidths[0], { marTop: docPadTw, marBot: docPadTw }) +
@@ -2575,7 +2575,7 @@
             const rItems = Array.isArray(q.rightItems) ? q.rightItems : [];
             const lItems = Array.isArray(q.leftItems) ? q.leftItems : [];
             const rowCount = Math.max(rItems.length, lItems.length);
-            const mImg = maybeImageXml(q, Math.max(5.0, +(8.4 * docFigS).toFixed(2)), Math.max(2.4, +(3.8 * docFigS).toFixed(2)));
+            const mImg = maybeImageXml(q, Math.max(3.8, +(6.2 * docFigS).toFixed(2)), Math.max(1.8, +(2.6 * docFigS).toFixed(2)));
             const rawPrompt = (q.q || q.statement || '').trim();
             const showSubPrompt = (options.groupByType === false) || ritems.length > 1 || !!mImg || !isDefaultMatchingPrompt(rawPrompt);
             const promptRow = showSubPrompt ? (
@@ -2583,15 +2583,15 @@
               wCell(
                 wPara(qRun(ed(secQDoc) + ' - ' + ed(rawPrompt || 'صل من العمود (أ) ما يناسبه من العمود (ب) فيما يلي:'), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: mImg ? 15 : 0, keepNext: true }) + mImg,
                 mTotalW,
-                { gridSpan: 5, fill: 'F2F2F2', vAlign: 'top', marTop: docPadTw, marBot: docPadTw }
+                { gridSpan: 5, vAlign: 'top', marTop: docPadTw, marBot: docPadTw }
               ) +
               '</w:tr>'
             ) : '';
             const hdrRowM =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-              wCell(wPara(qRun(colAHdr, { sizePt: 11, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[0] + mWidths[1], { gridSpan: 2, fill: 'F2F2F2', marTop: docPadTw, marBot: docPadTw }) +
-              wCell(wPara(qRun('الإجابة', { sizePt: 11, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[2], { fill: 'F2F2F2', marTop: docPadTw, marBot: docPadTw }) +
-              wCell(wPara(qRun(colBHdr, { sizePt: 11, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[3] + mWidths[4], { gridSpan: 2, fill: 'F2F2F2', marTop: docPadTw, marBot: docPadTw }) +
+              wCell(wPara(qRun(colAHdr, { sizePt: 11, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[0] + mWidths[1], { gridSpan: 2, marTop: docPadTw, marBot: docPadTw }) +
+              wCell(wPara(qRun('الإجابة', { sizePt: 11, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[2], { marTop: docPadTw, marBot: docPadTw }) +
+              wCell(wPara(qRun(colBHdr, { sizePt: 11, bold: true, color: '000000', ltr: isSec }), { align: 'center', before: 0, after: 0, keepNext: true }), mWidths[3] + mWidths[4], { gridSpan: 2, marTop: docPadTw, marBot: docPadTw }) +
               '</w:tr>';
             const bodyRowsM = [];
             for (let r = 0; r < rowCount; r++) {
@@ -2621,7 +2621,7 @@
             secQDoc++;
             globalQ++;
             const breakBefore = !isFirstInSec && !!docBreakSet[qFlatIdx];
-            const qImgXml = maybeImageXml(q, Math.max(6.8, +(12.2 * docFigS).toFixed(2)), Math.max(3.2, +(5.2 * docFigS).toFixed(2)));
+            const qImgXml = maybeImageXml(q, Math.max(5.0, +(8.6 * docFigS).toFixed(2)), Math.max(2.4, +(3.7 * docFigS).toFixed(2)));
             const lc = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(q.lines, 3))));
             let solParas = '';
             const solBef = fontCfg.solBeforeTw !== undefined ? fontCfg.solBeforeTw : 20;
@@ -2634,7 +2634,7 @@
             const xml =
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell(qPara(qRun(ed(secQDoc), { sizePt: 10.5, bold: true, color: '000000' }), { align: 'center', before: 0, after: 0, keepNext: true }), esWidths[0], { vMerge: 'restart', marTop: docPadTw, marBot: docPadTw }) +
-              wCell(qPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) + qImgXml, esWidths[1], { fill: 'F2F2F2', vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
+              wCell(qPara(qRun(ed(q.q || q.statement || ''), { sizePt: 10.5, bold: true, color: '000000' }), { before: 0, after: qImgXml ? 15 : 0, keepNext: true }) + qImgXml, esWidths[1], { vAlign: 'top', marTop: docPadTw, marBot: docPadTw }) +
               '</w:tr>' +
               '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
               wCell('', esWidths[0], { vMerge: 'continue', marTop: docPadTw, marBot: docPadTw }) +

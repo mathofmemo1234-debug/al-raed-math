@@ -560,7 +560,7 @@
 
   function renderSecRadicalsAndFractions(inputStr, stashKtx) {
     const k = getKatex();
-    if (!k || typeof k.renderToString !== 'function') return inputStr;
+    const hasKatex = !!(k && typeof k.renderToString === 'function');
     let s = String(inputStr);
 
     // الخطوة 1: تحويل الكسور الرياضية (البسيطة والمركبة المحتوية على جذور أو أقواس أو قيمة مطلقة) إلى كسور رأسية KaTeX
@@ -687,14 +687,25 @@
       }
 
       try {
-        const rendered = k.renderToString(lhsTex + leadSign + '\\dfrac{' + numTex + '}{' + denTex + '}', { throwOnError: false, displayMode: false });
-        const ph = stashKtx(rendered);
-        s = s.slice(0, replaceStart) + ph + s.slice(denEnd);
-        scanPos = replaceStart + ph.length;
+        if (hasKatex) {
+          const rendered = k.renderToString(lhsTex + leadSign + '\\dfrac{' + numTex + '}{' + denTex + '}', { throwOnError: false, displayMode: false });
+          const ph = stashKtx(rendered);
+          s = s.slice(0, replaceStart) + ph + s.slice(denEnd);
+          scanPos = replaceStart + ph.length;
+        } else {
+          const fallbackNum = escapeHtml(stripOuterBalancedDelims(numRaw));
+          const fallbackDen = escapeHtml(stripOuterBalancedDelims(denRaw));
+          const fallbackFrac = '<span class="ar-frac" dir="ltr"><span class="ar-frac-num">' + fallbackNum + '</span><span class="ar-frac-den">' + fallbackDen + '</span></span>';
+          const fallbackHtml = '<span class="sec-math ltr-math" dir="ltr">' + (lhsTex ? escapeHtml(lhsTex.replace(/\\_/g, '_')) : '') + escapeHtml(leadSign) + fallbackFrac + '</span>';
+          const ph = stashKtx(fallbackHtml);
+          s = s.slice(0, replaceStart) + ph + s.slice(denEnd);
+          scanPos = replaceStart + ph.length;
+        }
       } catch (e) {}
     }
 
     // الخطوة 2: تحويل جميع الجذور المتبقية (√49 ، √(x⁴) ، ∛(-64y⁹) ، ⁴√(16x⁸) ، ∛[3V/(4π)] ، √[(x₂-x₁)²+(y₂-y₁)²]) إلى KaTeX مع خط علوي متصل
+    if (!hasKatex) return s;
     scanPos = 0;
     safety = 0;
     while (scanPos < s.length && safety++ < 250) {
@@ -796,31 +807,64 @@
 
   function formatArabicVerticalFractions(html) {
     if (!html || html.indexOf('/') === -1) return html;
+    // حفظ أي قوى/مؤشرات HTML كعناصر ذرية حتى تدخل بسطاً أو مقاماً في الكسور (مثل ١ / س²)
+    const fNodes = [];
+    let work = String(html).replace(/<span\s+class=["']ar-pow["'][^>]*>[\s\S]*?<\/span>|<sup\s+class=["']ar-exp["'][^>]*>[\s\S]*?<\/sup>|<sub\s+class=["']ar-sub["'][^>]*>[\s\S]*?<\/sub>/gi, function (tag) {
+      const ph = '___FNODE' + fNodes.length + '___';
+      fNodes.push(tag);
+      return ph;
+    });
+    const isCleanMathExpr = function (str) {
+      const raw = String(str || '').replace(/___FNODE\d+___/g, '').trim();
+      if (!raw || /[\u0621-\u064A]{2,}/.test(raw) || /https?:|___/.test(raw)) return false;
+      return /[٠-٩0-9□أبجدسصعنتلكهمفقض]/.test(raw) || /___FNODE\d+___/.test(String(str || ''));
+    };
+    const isDateFrac = function (n, d) {
+      return /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d);
+    };
+    const wrapFrac = function (n, d, neg) {
+      const fracHtml = '<span class="ar-frac"><span class="ar-frac-num">' + n + '</span><span class="ar-frac-den">' + d + '</span></span>';
+      if (neg) {
+        return '<span class="ar-neg-frac" dir="rtl" style="display:inline-flex;align-items:center;gap:2px;vertical-align:middle;white-space:nowrap;"><span>-</span>' + fracHtml + '</span>';
+      }
+      return fracHtml;
+    };
     // تطبيق الكسور والأعداد الكسرية الرأسية على النصوص خارج وسوم HTML فقط لحماية الوسوم والخصائص
-    return String(html).split(/(<[^>]+>|___[A-Z]+___)/).map(function (seg) {
-      if (!seg || seg.charAt(0) === '<' || /^___[A-Z]+___$/.test(seg) || seg.indexOf('/') === -1) return seg;
+    work = work.split(/(<[^>]+>|___(?!FNODE)[A-Z0-9]+___)/).map(function (seg) {
+      if (!seg || seg.charAt(0) === '<' || /^___(?!FNODE)[A-Z0-9]+___$/.test(seg) || seg.indexOf('/') === -1) return seg;
       // 0. الأعداد الكسرية العربية (مثل ٤ و ١/٢ أو ٤ ١/٢) ← الكسر يميناً والعدد الصحيح يساراً دون (و/ي) ودون كسر السطر
       seg = seg.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
         const before = str.slice(0, offset);
         if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
-        if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
+        if (isDateFrac(whole, n) || isDateFrac(n, d)) return full;
         return '<span class="ar-mixed" dir="rtl"><span class="ar-frac"><span class="ar-frac-num">' + n + '</span><span class="ar-frac-den">' + d + '</span></span><span class="ar-mixed-whole">' + whole + '</span></span>';
       });
-      // 1. كسور بأقواس مشرقية مثل (١ + ١) / (٢ + ٢) أو (٤٥÷١٥)/(٦٠÷١٥)
-      seg = seg.replace(/\(([٠-٩□]+(?:\s*[+\-×÷]\s*[٠-٩□]+)+)\)\s*\/\s*\(([٠-٩□]+(?:\s*[+\-×÷]\s*[٠-٩□]+)+)\)/g,
-        '<span class="ar-frac"><span class="ar-frac-num">$1</span><span class="ar-frac-den">$2</span></span>');
-      // 2. كسور مشرقية بسيطة مثل ١/٢ ، -١/٤ ، ٤/١٢ ، ٥٦٫٢٥ / ١٠٠ ، □/٢١ ، س/٤
-      seg = seg.replace(/(?<![٠-٩٫\/])(-)?([٠-٩]+(?:٫[٠-٩]+)?|□|[سصلنعت])\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, neg, n, d) {
-        // استثناء التواريخ الهجرية والميلادية (١٤٤٨ / ٢٠٢٦)
-        if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
-        const fracHtml = '<span class="ar-frac"><span class="ar-frac-num">' + n + '</span><span class="ar-frac-den">' + d + '</span></span>';
-        if (neg) {
-          return '<span class="ar-neg-frac" dir="rtl" style="display:inline-flex;align-items:center;gap:2px;vertical-align:middle;white-space:nowrap;"><span>-</span>' + fracHtml + '</span>';
-        }
-        return fracHtml;
+      // 1. كسور بأقواس مشرقية (بسط/مقام، أو معامل + قوس مثل ض(ض - ٣) / ٢ أو (د + ٣) / ٥ أو ٣ / (س + ١))
+      seg = seg.replace(/((?:(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض]|[٠-٩]+)?)\(([^()\n]{1,40})\)\s*\/\s*\(([^()\n]{1,40})\)/g, function (full, coef, n, d) {
+        if (!isCleanMathExpr(n) || !isCleanMathExpr(d)) return full;
+        return wrapFrac((coef || '') + (coef ? '(' + n + ')' : n), d, false);
+      });
+      seg = seg.replace(/((?:(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض]|[٠-٩]+)?)\(([^()\n]{1,40})\)\s*\/\s*((?:[٠-٩]+(?:٫[٠-٩]+)?|□|___FNODE\d+___|(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض](?![\u0621-\u064A]))+)/g, function (full, coef, n, d) {
+        if (!isCleanMathExpr(n) || !isCleanMathExpr(d)) return full;
+        return wrapFrac((coef || '') + (coef ? '(' + n + ')' : n), d, false);
+      });
+      seg = seg.replace(/(?<![\u0621-\u064A٠-٩٫\/])([٠-٩]+(?:٫[٠-٩]+)?|□|___FNODE\d+___|(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض](?![\u0621-\u064A]))\s*\/\s*\(([^()\n]{1,40})\)/g, function (full, n, d) {
+        if (!isCleanMathExpr(n) || !isCleanMathExpr(d)) return full;
+        return wrapFrac(n, d, false);
+      });
+      // 2. كسور بسيطة (أرقام، متغيرات مفردة بالبسط أو المقام مثل ت/١٥ أو س/ص أو ١/س، وقوى مثل ١/س²)
+      const atom = '(?:[٠-٩]+(?:٫[٠-٩]+)?(?:___FNODE\\d+___)?|___FNODE\\d+___|□|(?<![\\u0621-\\u064A])[أبجدسصعنتلكهمفقض](?![\\u0621-\\u064A]))';
+      const simplePat = new RegExp('(?<![\\u0621-\\u064A٠-٩٫\\/])(-)?(' + atom + ')\\s*\\/\\s*(' + atom + ')(?![\\u0621-\\u064A٠-٩٫\\/])', 'g');
+      seg = seg.replace(simplePat, function (full, neg, n, d) {
+        if (isDateFrac(n, d)) return full;
+        return wrapFrac(n, d, !!neg);
       });
       return seg;
     }).join('');
+    for (let i = fNodes.length - 1; i >= 0; i--) {
+      work = work.split('___FNODE' + i + '___').join(fNodes[i]);
+    }
+    return work;
   }
 
   function formatArabicMixedNumbersPlain(text) {

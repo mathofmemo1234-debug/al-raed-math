@@ -1950,26 +1950,90 @@
     if (o.isSecondary && utils && utils.isolateSecNumberRuns) {
       textStr = utils.isolateSecNumberRuns(textStr);
     }
+    const cleanOmmlSide = function (raw) {
+      const subMap = { '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉' };
+      const supMap = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','n':'ⁿ','ن':'ⁿ' };
+      return String(raw || '')
+        .replace(/<sub\b[^>]*>([0-9٠-٩]+)<\/sub>/gi, (_, d) => Array.from(d).map(c => subMap[c] || c).join(''))
+        .replace(/<sup\b[^>]*>([0-9٠-٩nن]+)<\/sup>/gi, (_, d) => Array.from(d).map(c => supMap[c] || c).join(''))
+        .replace(/<[^>]+>/g, '')
+        .trim();
+    };
     if (!o.isSecondary) {
       textStr = textStr.replace(/<span\s+class=["']ar-mixed["'][^>]*>\s*<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>\s*<span\s+class=["']ar-mixed-whole["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d, w) {
-        return stashOmmlFrac(String(n || '').replace(/<[^>]+>/g, ''), String(d || '').replace(/<[^>]+>/g, ''), '') + '\u200F ' + String(w || '').replace(/<[^>]+>/g, '').trim();
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), '') + '\u200F ' + cleanOmmlSide(w);
       });
       textStr = textStr.replace(/(-)?<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, neg, n, d) {
-        return stashOmmlFrac(String(n || '').replace(/<[^>]+>/g, ''), String(d || '').replace(/<[^>]+>/g, ''), neg || '');
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), neg || '');
       });
       if (utils && utils.toEasternDigits) {
-        const eastStr = utils.toEasternDigits(textStr);
-        textStr = eastStr.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
+        const eastNodes = [];
+        let eastStr = utils.toEasternDigits(textStr).replace(/<span\s+class=["']ar-pow["'][^>]*>[\s\S]*?<\/span>|<sup\b[^>]*>[\s\S]*?<\/sup>|<sub\b[^>]*>[\s\S]*?<\/sub>/gi, function (tag) {
+          const ph = '___OMMLFN' + eastNodes.length + '___';
+          eastNodes.push(tag);
+          return ph;
+        });
+        const rehydrate = function (s) {
+          let r = String(s || '');
+          for (let i = eastNodes.length - 1; i >= 0; i--) r = r.split('___OMMLFN' + i + '___').join(eastNodes[i]);
+          return cleanOmmlSide(r);
+        };
+        eastStr = eastStr.replace(/([٠-٩]+)(?:\s+[وي]|\s+)\s*([٠-٩]+(?:٫[٠-٩]+)?|□)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, whole, n, d, offset, str) {
           const before = str.slice(0, offset);
           if (/[٠-٩٫□]\s*\/\s*$/.test(before)) return full;
           if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(whole) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
           return stashOmmlFrac(n, d, '') + '\u200F ' + whole;
         });
-        textStr = textStr.replace(/(?<![٠-٩٫\/])(-)?([٠-٩]+(?:٫[٠-٩]+)?|□|[سصلنعت])\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□)(?![٠-٩٫\/])/g, function (full, neg, n, d) {
-          if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(n) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(d)) return full;
-          return stashOmmlFrac(n, d, neg || '');
+        eastStr = eastStr.replace(/((?:(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض]|[٠-٩]+)?)\(([^()\n]{1,180})\)\s*\/\s*\(([^()\n]{1,180})\)/g, function (full, coef, n, d) {
+          const cn = rehydrate(n), cd = rehydrate(d);
+          if (/[\u0621-\u064A]{2,}/.test(cn) || /[\u0621-\u064A]{2,}/.test(cd)) return full;
+          return stashOmmlFrac((coef || '') + (coef ? '(' + cn + ')' : cn), cd, '');
         });
+        eastStr = eastStr.replace(/((?:(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض]|[٠-٩]+)?)\(([^()\n]{1,180})\)\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□|___OMMLFN\d+___|(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض](?![\u0621-\u064A]))/g, function (full, coef, n, d) {
+          const cn = rehydrate(n), cd = rehydrate(d);
+          if (/[\u0621-\u064A]{2,}/.test(cn)) return full;
+          return stashOmmlFrac((coef || '') + (coef ? '(' + cn + ')' : cn), cd, '');
+        });
+        eastStr = eastStr.replace(/(?<![\u0621-\u064A٠-٩٫\/])([٠-٩]+(?:٫[٠-٩]+)?|□|___OMMLFN\d+___|(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض](?![\u0621-\u064A]))\s*\/\s*\(([^()\n]{1,180})\)/g, function (full, n, d) {
+          const cn = rehydrate(n), cd = rehydrate(d);
+          if (/[\u0621-\u064A]{2,}/.test(cd)) return full;
+          return stashOmmlFrac(cn, cd, '');
+        });
+        eastStr = eastStr.replace(/(?<![\u0621-\u064A٠-٩٫\/])(-)?([٠-٩]+(?:٫[٠-٩]+)?|□|___OMMLFN\d+___|(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض](?![\u0621-\u064A]))\s*\/\s*([٠-٩]+(?:٫[٠-٩]+)?|□|___OMMLFN\d+___|(?<![\u0621-\u064A])[أبجدسصعنتلكهمفقض](?![\u0621-\u064A]))(?![\u0621-\u064A٠-٩٫\/])/g, function (full, neg, n, d) {
+          const cn = rehydrate(n), cd = rehydrate(d);
+          if (/^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(cn) || /^(?:١٤|١٩|٢٠)[٠-٩]{2}$/.test(cd)) return full;
+          return stashOmmlFrac(cn, cd, neg || '');
+        });
+        for (let i = eastNodes.length - 1; i >= 0; i--) eastStr = eastStr.split('___OMMLFN' + i + '___').join(eastNodes[i]);
+        textStr = eastStr;
       }
+    } else {
+      // الثانوي: تحويل الكسور المكتوبة بصيغة (2/3) أو ((x1 + x2)/2) أو -3/4 إلى كسور OMML أفقية في Word (.docx) مع حماية التواريخ والوحدات
+      textStr = textStr.replace(/<span\s+class=["']ar-frac["'][^>]*>\s*<span\s+class=["']ar-frac-num["'][^>]*>([\s\S]*?)<\/span>\s*<span\s+class=["']ar-frac-den["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/gi, function (_, n, d) {
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), '');
+      });
+      const isSecUnitOrWord = function (sPart) {
+        const clean = cleanOmmlSide(sPart);
+        if (!clean || /[\u0621-\u064A]{2,}|https?:/.test(clean)) return true;
+        return /^(?:km|cm|mm|kg|mg|ml|hr|hrs|sec|min|deg|rad|sin|cos|tan|cot|sec|csc|log|ln|AM|PM)$/i.test(clean);
+      };
+      textStr = textStr.replace(/\(([^()\n]{1,180})\)\s*\/\s*\(([^()\n]{1,180})\)/g, function (full, n, d) {
+        if (isSecUnitOrWord(n) || isSecUnitOrWord(d)) return full;
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), '');
+      });
+      textStr = textStr.replace(/\(([^()\n]{1,180})\)\s*\/\s*([0-9]+(?:\.[0-9]+)?|[A-Za-z](?:_[A-Za-z0-9]+|[0-9])?)/g, function (full, n, d) {
+        if (isSecUnitOrWord(n) || isSecUnitOrWord(d)) return full;
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), '');
+      });
+      textStr = textStr.replace(/(?<![A-Za-z0-9._\/:])([0-9]+(?:\.[0-9]+)?|[A-Za-z](?:_[A-Za-z0-9]+|[0-9])?)\s*\/\s*\(([^()\n]{1,180})\)/g, function (full, n, d) {
+        if (isSecUnitOrWord(n) || isSecUnitOrWord(d)) return full;
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), '');
+      });
+      textStr = textStr.replace(/(?<![A-Za-z0-9._\/:])(-)?([0-9]+(?:\.[0-9]+)?|[A-Za-z](?:_[A-Za-z0-9]+|[0-9])?)\s*\/\s*([0-9]+(?:\.[0-9]+)?|[A-Za-z](?:_[A-Za-z0-9]+|[0-9])?)(?![A-Za-z0-9._\/])/g, function (full, neg, n, d) {
+        if (/^(?:14|19|20)[0-9]{2}$/.test(n) || /^(?:14|19|20)[0-9]{2}$/.test(d)) return full;
+        if (isSecUnitOrWord(n) || isSecUnitOrWord(d)) return full;
+        return stashOmmlFrac(cleanOmmlSide(n), cleanOmmlSide(d), neg || '');
+      });
     }
 
     function _buildOmmlNodeXml(nodeObj, useBold, useItalic, runColor, sz) {

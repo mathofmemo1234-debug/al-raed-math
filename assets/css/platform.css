@@ -3521,8 +3521,20 @@ body.dark-mode .lesson-header-actions .nav-btn.primary:hover {
   font-size: 10px;
   font-weight: 700;
 }
+.a4-next-page-hint {
+  text-align: left;
+  font-weight: 800;
+  font-size: 11px;
+  color: #000000;
+  background: #ffffff;
+  padding: 3px 4px 2px 4px;
+  margin: 4px 0 2px 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
 @media print {
   .a4-page-guide { display: none !important; }
+  .a4-next-page-hint { background: #ffffff !important; color: #000000 !important; }
 }
 .eb-subset-hint {
   background: #ecfdf5;

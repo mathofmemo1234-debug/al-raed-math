@@ -764,6 +764,18 @@
     };
     const choiceLetters = (isSec && utils && utils.SECONDARY_CHOICE_LETTERS) ? utils.SECONDARY_CHOICE_LETTERS : WORD_CHOICE_LETTERS;
 
+    function formatExamPagesPhrase(pageCount, forSec) {
+      const n = Math.max(1, Math.round(Number(pageCount) || 1));
+      const d = function (v) {
+        const s = String(v);
+        return forSec ? (utils && utils.toWesternDigits ? utils.toWesternDigits(s) : s) : (utils ? utils.toEasternDigits(s) : s);
+      };
+      if (n === 1) return 'الأسئلة في صفحة واحدة';
+      if (n === 2) return 'الأسئلة في صفحتين';
+      if (n <= 10) return 'الأسئلة في ' + d(n) + ' صفحات';
+      return 'الأسئلة في ' + d(n) + ' صفحة';
+    }
+
     const totalMarks = computeTotalMarks(questions, options);
     const totalStr = utils.formatMarkShort(totalMarks, isSec);
     const sections = groupQuestions(questions, options.groupByType !== false, options);
@@ -781,13 +793,14 @@
     const dynamicFontCss = buildDynamicMathFontCss(fontCfg);
     const breakSet = pagePlan.breakSet || {};
     const naturalStarts = pagePlan.naturalPageStarts || {};
+    const nextHintHtml = '<div class="a4-next-page-hint">انتقل للصفحة التالية ◀</div>';
     function makeBreakHtml(pageNo) {
-      if (o.forPrint) return '<div class="a4-page-break"></div>';
-      return '<div class="a4-page-break a4-page-divider" data-page-label="صفحة ' + dNum(pageNo) + '"></div>';
+      if (o.forPrint) return nextHintHtml + '<div class="a4-page-break"></div>';
+      return nextHintHtml + '<div class="a4-page-break a4-page-divider" data-page-label="صفحة ' + dNum(pageNo) + '"></div>';
     }
     function makeGuideHtml(pageNo) {
       if (o.forPrint) return '';
-      return '<div class="a4-page-guide" data-page-label="بداية صفحة ' + dNum(pageNo) + '"></div>';
+      return nextHintHtml + '<div class="a4-page-guide" data-page-label="بداية صفحة ' + dNum(pageNo) + '"></div>';
     }
 
     function renderA4Figure(q, extraClass) {
@@ -896,14 +909,15 @@
             secQ++;
             globalQ++;
             const hasHardBreak = !isFirstInSec && !!breakSet[qFlatIdx];
-            if (!curChunk || hasHardBreak) {
-              curChunk = { breakPage: hasHardBreak ? breakSet[qFlatIdx] : 0, rows: [] };
+            const guidePage = (!o.forPrint && !hasHardBreak && !isFirstInSec) ? (naturalStarts[qFlatIdx] || 0) : 0;
+            if (!curChunk || hasHardBreak || guidePage) {
+              curChunk = { breakPage: hasHardBreak ? breakSet[qFlatIdx] : 0, guidePage: guidePage, rows: [] };
               chunks.push(curChunk);
             }
             curChunk.rows.push({ q: q, num: secQ });
           });
           return chunks.map(function (ch) {
-            const brk = ch.breakPage ? makeBreakHtml(ch.breakPage) : '';
+            const brk = ch.breakPage ? makeBreakHtml(ch.breakPage) : (ch.guidePage ? makeGuideHtml(ch.guidePage) : '');
             const rowsHtml = ch.rows.map(function (r) {
               return (
                 '<tr>' +
@@ -982,7 +996,9 @@
           secLocalIdx++;
           secQ++;
           globalQ++;
-          const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx]) ? makeBreakHtml(breakSet[qFlatIdx]) : '';
+          const qBreakHtml = (!isFirstInSec && breakSet[qFlatIdx])
+            ? makeBreakHtml(breakSet[qFlatIdx])
+            : ((!isFirstInSec && naturalStarts[qFlatIdx]) ? makeGuideHtml(naturalStarts[qFlatIdx]) : '');
           const qText = formatMathForDoc(q.q || q.statement || '');
           const lc = Math.max(2, Math.min(10, Math.round(utils.toWesternNumber(q.lines, 3))));
           let dotsHtml = '';
@@ -1087,7 +1103,7 @@
             ${includeMoeLogo ? '<img src="assets/img/moe_logo.png" alt="وزارة التعليم" class="a4-doc-moe-logo" onerror="this.style.display=\'none\'">' : ''}
             <div class="a4-doc-title">${utils.escapeHtml(dNum(header.examTitle !== undefined ? header.examTitle : 'اختبار مادة الرياضيات'))}</div>
             <div class="a4-doc-sub">المادة: ${utils.escapeHtml(dNum(header.subject !== undefined ? header.subject : 'الرياضيات'))} &nbsp;|&nbsp; الصف: ${utils.escapeHtml(dNum(header.grade || ''))} &nbsp;|&nbsp; الفصل: ${utils.escapeHtml(dNum(header.term !== undefined ? header.term : 'الأول'))}</div>
-            <div class="a4-doc-sub">العام الدراسي: ${utils.escapeHtml(dNum(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')))} &nbsp;|&nbsp; الزمن: ${utils.escapeHtml(dNum(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')))}${examDateStr ? (' &nbsp;|&nbsp; التاريخ: ' + utils.escapeHtml(dNum(examDateStr))) : ''}</div>
+            <div class="a4-doc-sub">العام الدراسي: ${utils.escapeHtml(dNum(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')))} &nbsp;|&nbsp; الزمن: ${utils.escapeHtml(dNum(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')))}${examDateStr ? (' &nbsp;|&nbsp; التاريخ: ' + utils.escapeHtml(dNum(examDateStr))) : ''} &nbsp;|&nbsp; <span class="a4-hdr-pages-phrase" data-is-sec="${isSec ? '1' : '0'}">${utils.escapeHtml(formatExamPagesPhrase(pagePlan.examPages, isSec))}</span></div>
           </td>
           <td class="a4-doc-hdr-left">${logoHtml}</td>
         </tr>
@@ -1224,6 +1240,7 @@
   .a4-doc-bot-ribbon { width: 100%; max-height: 28px; display: block; object-fit: contain; }
   .a4-page-break { page-break-before: always; break-before: page; border: none !important; margin: 0 !important; height: 0 !important; }
   .a4-page-divider::after { display: none !important; }
+  .a4-next-page-hint { text-align: left; font-weight: 800; font-size: 11px; color: #000000; background: #ffffff; padding: 3px 4px 2px 4px; margin: 2px 0 0 0; break-inside: avoid; page-break-inside: avoid; }
   .a4-ak-header { text-align: center; font-size: 15px; font-weight: 800; color: #047857; border: 2px solid #047857; background: #ecfdf5; padding: 7px; margin-bottom: 8px; }
   .a4-ak-tbl { width: 100%; border-collapse: collapse; }
   .a4-ak-tbl th, .a4-ak-tbl td { border: 1px solid #6ee7b7; padding: 4px 7px; font-size: 11.5px; }
@@ -1302,9 +1319,9 @@
 <body>
   <div class="page-frame-fixed"></div>
   <div class="print-body-wrap"><div class="a4-doc-sheet">${docBodyContent}</div></div>
-  ${(typeof fontCfg.targetPages === 'number' && fontCfg.targetPages >= 2) ? `<script>
+  <script>
   (function () {
-    var TARGET_P = ${fontCfg.targetPages};
+    var TARGET_P = ${(typeof fontCfg.targetPages === 'number' && fontCfg.targetPages >= 2) ? fontCfg.targetPages : 0};
     var BASE_MARGIN_MM = ${fontCfg.marginMm};
     var BASE_PAD_MM = ${Math.max(2, fontCfg.padMm)};
     var IS_ALL = ${fontCfg.mathFontScope === 'all' ? 'true' : 'false'};
@@ -1316,6 +1333,21 @@
     var BASE_DOT_H = ${fontCfg.essayDotH || 22};
     var BASE_FIG_S = ${fontCfg.figScale || 1.0};
     var BASE_HDR_S = ${fontCfg.hdrScale || 1.0};
+    var IS_SEC_NUMS = ${isSec ? 'true' : 'false'};
+
+    function toStageDigits(n) {
+      var s = String(n);
+      if (IS_SEC_NUMS) return s;
+      var e = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+      return s.replace(/\\d/g, function (d) { return e[Number(d)] || d; });
+    }
+
+    function updateHeaderPagePhrase(pagesCount) {
+      var n = Math.max(1, Math.round(Number(pagesCount) || 1));
+      var phrase = (n === 1) ? 'الأسئلة في صفحة واحدة' : ((n === 2) ? 'الأسئلة في صفحتين' : ((n <= 10) ? ('الأسئلة في ' + toStageDigits(n) + ' صفحات') : ('الأسئلة في ' + toStageDigits(n) + ' صفحة')));
+      var els = document.querySelectorAll('.a4-hdr-pages-phrase');
+      for (var i = 0; i < els.length; i++) els[i].textContent = phrase;
+    }
 
     function measurePxPerMm() {
       var probe = document.createElement('div');
@@ -1328,7 +1360,7 @@
 
     function simulateExamPages(pageH) {
       var sheet = document.querySelector('.a4-doc-sheet');
-      if (!sheet) return { pages: 1, lastUsed: 0 };
+      if (!sheet) return { pages: 1, lastUsed: 0, wrapNodes: [] };
       var blocks = [];
       var stopEl = sheet.querySelector('.a4-ak-break, .a4-ak-header');
       function isBeforeStop(el) {
@@ -1341,28 +1373,71 @@
         var n = nodes[i];
         if (n === stopEl || !isBeforeStop(n)) break;
         if (n.classList && n.classList.contains('a4-page-break')) {
-          blocks.push({ isBreak: true, h: 0, mb: 0 });
+          blocks.push({ node: n, isBreak: true, h: 0, mb: 0 });
           continue;
         }
         var cs = window.getComputedStyle(n);
         var h = n.getBoundingClientRect().height;
         var mb = parseFloat(cs.marginBottom) || 0;
         var mt = parseFloat(cs.marginTop) || 0;
-        if (h > 0) blocks.push({ isBreak: false, h: h + mt, mb: mb, keepNext: n.classList.contains('a4-doc-sec-bar'), isClosing: n.classList.contains('a4-doc-closing') });
+        if (h > 0) blocks.push({ node: n, isBreak: false, h: h + mt, mb: mb, keepNext: n.classList.contains('a4-doc-sec-bar'), isClosing: n.classList.contains('a4-doc-closing') });
       }
       var pages = 1, used = 0, lastQPage = 1;
+      var wrapNodes = [];
+      var hadBreakJustBefore = false;
       for (var b = 0; b < blocks.length; b++) {
         var bl = blocks[b];
-        if (bl.isBreak) { pages++; used = 0; continue; }
+        if (bl.isBreak) { pages++; used = 0; hadBreakJustBefore = true; continue; }
         var extraNext = (bl.keepNext && b + 1 < blocks.length && !blocks[b + 1].isBreak) ? Math.min(blocks[b + 1].h, pageH * 0.45) : 0;
         if (used > 20 && used + bl.h + extraNext > pageH) {
           pages++;
           used = 0;
+          if (!hadBreakJustBefore && !bl.isClosing) {
+            wrapNodes.push(bl.node);
+          }
         }
+        hadBreakJustBefore = false;
         if (!bl.isClosing) lastQPage = pages;
         used += bl.h + bl.mb;
       }
-      return { pages: pages, lastQPage: lastQPage, lastUsed: used };
+      return { pages: pages, lastQPage: lastQPage, lastUsed: used, wrapNodes: wrapNodes };
+    }
+
+    function insertPrintTransitions(wrapNodes) {
+      if (!wrapNodes || !wrapNodes.length) return;
+      for (var i = 0; i < wrapNodes.length; i++) {
+        var target = wrapNodes[i];
+        if (!target || !target.parentNode) continue;
+        var hint = document.createElement('div');
+        hint.className = 'a4-next-page-hint';
+        hint.textContent = 'انتقل للصفحة التالية ◀';
+        var brk = document.createElement('div');
+        brk.className = 'a4-page-break';
+        if (target.tagName === 'TR') {
+          var tbody = target.parentNode;
+          var tbl = tbody && tbody.parentNode;
+          if (tbl && tbl.classList && tbl.classList.contains('a4-doc-tf-tbl') && tbl.parentNode) {
+            var newTbl = document.createElement('table');
+            newTbl.className = tbl.className;
+            newTbl.setAttribute('dir', 'rtl');
+            var origHead = tbl.querySelector('thead');
+            if (origHead) newTbl.appendChild(origHead.cloneNode(true));
+            var newTbody = document.createElement('tbody');
+            while (target) {
+              var nxt = target.nextElementSibling;
+              newTbody.appendChild(target);
+              target = nxt;
+            }
+            newTbl.appendChild(newTbody);
+            tbl.parentNode.insertBefore(hint, tbl.nextSibling);
+            tbl.parentNode.insertBefore(brk, hint.nextSibling);
+            tbl.parentNode.insertBefore(newTbl, brk.nextSibling);
+          }
+        } else {
+          target.parentNode.insertBefore(hint, target);
+          target.parentNode.insertBefore(brk, target);
+        }
+      }
     }
 
     function applyLiveScale(m) {
@@ -1397,29 +1472,34 @@
 
     function runFit() {
       var pxPerMm = measurePxPerMm();
-      var pageH = (297 - 2 * BASE_MARGIN_MM - 2 * BASE_PAD_MM) * pxPerMm - 10;
+      var pageH = (297 - 2 * BASE_MARGIN_MM - 2 * BASE_PAD_MM) * pxPerMm - 32;
       var curScale = 1.0;
       var res = simulateExamPages(pageH);
-      for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
-        curScale = Math.max(0.42, curScale * 0.89);
-        applyLiveScale(curScale);
-        res = simulateExamPages(pageH);
-        if (curScale <= 0.42) break;
-      }
-      if (res.pages < TARGET_P) {
-        for (var g = 0; g < 6 && res.pages < TARGET_P; g++) {
-          var nextS = curScale * 1.12;
-          applyLiveScale(nextS);
-          var testRes = simulateExamPages(pageH);
-          if (testRes.pages <= TARGET_P && testRes.lastQPage === testRes.pages) {
-            curScale = nextS;
-            res = testRes;
-          } else {
-            applyLiveScale(curScale);
-            break;
+      if (TARGET_P >= 2) {
+        for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
+          curScale = Math.max(0.42, curScale * 0.89);
+          applyLiveScale(curScale);
+          res = simulateExamPages(pageH);
+          if (curScale <= 0.42) break;
+        }
+        if (res.pages < TARGET_P) {
+          for (var g = 0; g < 6 && res.pages < TARGET_P; g++) {
+            var nextS = curScale * 1.12;
+            applyLiveScale(nextS);
+            var testRes = simulateExamPages(pageH);
+            if (testRes.pages <= TARGET_P && testRes.lastQPage === testRes.pages) {
+              curScale = nextS;
+              res = testRes;
+            } else {
+              applyLiveScale(curScale);
+              break;
+            }
           }
+          res = simulateExamPages(pageH);
         }
       }
+      insertPrintTransitions(res.wrapNodes);
+      updateHeaderPagePhrase(res.pages);
       window.__RAED_FIT_DONE = { pages: res.pages, targetP: TARGET_P, scale: Math.round(curScale * 100) / 100 };
       if (window.__RAED_AUTO_PRINT && !window.__RAED_PRINTED) {
         window.__RAED_PRINTED = true;
@@ -1450,7 +1530,7 @@
     if (document.readyState === 'complete') waitImgsThenFit();
     else window.addEventListener('load', waitImgsThenFit);
   })();
-  </script>` : ''}
+  </script>
 </body>
 </html>`;
   }
@@ -2381,12 +2461,18 @@
       const moeXml = (includeMoeLogo && assetsMap.moeLogo)
         ? assetParaXml('__moe_logo__', assetsMap.moeLogo, Math.max(2.4, +(4.2 * docHdrS).toFixed(2)), Math.max(0.75, +(1.45 * docHdrS).toFixed(2)))
         : '';
+      const docExamPages = docPagePlan.examPages || 1;
+      const docPagesPhrase = (docExamPages === 1)
+        ? 'الأسئلة في صفحة واحدة'
+        : ((docExamPages === 2)
+          ? 'الأسئلة في صفحتين'
+          : ((docExamPages <= 10) ? ('الأسئلة في ' + ed(docExamPages) + ' صفحات') : ('الأسئلة في ' + ed(docExamPages) + ' صفحة')));
       const dateStrDocx = (header.examDate || '').trim();
       const midXml =
         moeXml +
         qPara(secRun(ed(header.examTitle !== undefined ? header.examTitle : 'اختبار مادة الرياضيات'), { sizePt: 13.5, bold: true, color: '000000' }), { align: 'center', before: Math.max(5, Math.round(15 * docHdrS)), after: Math.max(5, Math.round(15 * docHdrS)) }) +
         qPara(secRun('المادة: ' + ed(header.subject !== undefined ? header.subject : 'الرياضيات') + '  |  الصف: ' + ed(header.grade || '') + '  |  الفصل: ' + ed(header.term !== undefined ? header.term : 'الأول'), { sizePt: 11, bold: true, color: '0F172A' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) }) +
-        qPara(secRun('العام الدراسي: ' + ed(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')) + '  |  الزمن: ' + ed(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')) + (dateStrDocx ? ('  |  التاريخ: ' + ed(dateStrDocx)) : ''), { sizePt: 11, color: '475569' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) });
+        qPara(secRun('العام الدراسي: ' + ed(header.year !== undefined ? header.year : (isSec ? '1448 هـ' : '١٤٤٨ هـ')) + '  |  الزمن: ' + ed(header.duration !== undefined ? header.duration : (isSec ? '45 دقيقة' : '٤٥ دقيقة')) + (dateStrDocx ? ('  |  التاريخ: ' + ed(dateStrDocx)) : '') + '  |  ' + docPagesPhrase, { sizePt: 11, color: '000000' }), { align: 'center', before: 0, after: Math.max(5, Math.round(15 * docHdrS)) });
 
       let schoolLogoAsset = assetsMap.schoolLogo || null;
       if (!schoolLogoAsset && includeLogo && header.customLogoDataUrl) {
@@ -2850,6 +2936,7 @@
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' +
       '<w:zoom w:percent="100"/>' +
+      '<w:updateFields w:val="true"/>' +
       '<w:defaultTabStop w:val="720"/>' +
       '<w:characterSpacingControl w:val="doNotCompress"/>' +
       '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word/2013/wordml" w:val="15"/></w:compat>' +
@@ -2863,6 +2950,20 @@
       '</w:settings>';
 
     const footPt = fontCfg.strictScaled && (fontCfg.scale || 1) < 1 ? 8 : 9.5;
+    const examPagesLimit = docPagePlan.examPages || 1;
+    const docNextPageFieldXml = examPagesLimit > 1
+      ? ('<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+         '<w:r><w:instrText xml:space="preserve"> IF </w:instrText></w:r>' +
+         '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+         '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
+         '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+         '<w:r><w:t>1</w:t></w:r>' +
+         '<w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+         '<w:r><w:instrText xml:space="preserve"> &lt; ' + examPagesLimit + ' "انتقل للصفحة التالية ◀" "" </w:instrText></w:r>' +
+         '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+         secRun('انتقل للصفحة التالية ◀', { sizePt: footPt, bold: true, color: '000000' }) +
+         '<w:r><w:fldChar w:fldCharType="end"/></w:r>')
+      : '';
     const footerXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
@@ -2870,7 +2971,8 @@
         wRun('صفحة ', { sizePt: footPt, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
         '<w:fldSimple w:instr="PAGE">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
         wRun(' من ', { sizePt: footPt, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) +
-        '<w:fldSimple w:instr="NUMPAGES">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>',
+        '<w:fldSimple w:instr="NUMPAGES">' + wRun('1', { sizePt: footPt, bold: true, color: '64748B', isSecondary: isSec, fontAscii: fontCfg.docLatinFont, fontCs: fontCfg.docArabicFont }) + '</w:fldSimple>' +
+        (docNextPageFieldXml ? (secRun('          ', { sizePt: footPt }) + docNextPageFieldXml) : ''),
         { align: 'center', before: 0, after: 0 }
       ) +
       '</w:ftr>';
@@ -3127,13 +3229,8 @@
       win.document.write(html);
       win.document.close();
       win.focus();
-      const cfg = resolveExamFontCfg(examData.options || {});
-      if (!(typeof cfg.targetPages === 'number' && cfg.targetPages >= 2)) {
-        setTimeout(function () { if (!win.__RAED_PRINTED) { win.__RAED_PRINTED = true; win.print(); } }, 450);
-      } else {
-        // Safety fallback in case load event already fired before __RAED_AUTO_PRINT checked
-        setTimeout(function () { if (!win.__RAED_PRINTED) { win.__RAED_PRINTED = true; win.print(); } }, 2100);
-      }
+      // Always wait for live page measurement + transition hints before auto-printing
+      setTimeout(function () { if (!win.__RAED_PRINTED) { win.__RAED_PRINTED = true; win.print(); } }, 2100);
       utils.showToast('تم فتح نافذة الطباعة؛ اختر «حفظ بتنسيق PDF».', 'info', isSec);
     } else {
       utils.showToast('يرجى السماح بالنوافذ المنبثقة أو تشغيل الخادم للتصدير المباشر.', 'warning', isSec);

@@ -491,6 +491,13 @@
 
     const finalSim = buildWeightedItems(effCfg);
     const finalRes = simulateNatural(finalSim, breakFlags);
+    if (targetP >= 2 && finalRes.pages === targetP && finalRes.lastUsed > 0) {
+      const targetFillTw = Math.round(finalSim.safeCap * 0.965);
+      const slackTw = Math.max(0, targetFillTw - finalRes.lastUsed);
+      if (slackTw > 40) {
+        effCfg = Object.assign({}, effCfg, { closingExtraBeforeTw: Math.min(2200, slackTw) });
+      }
+    }
 
     const explicitBreakPages = {};
     let explicitPage = 1;
@@ -1555,6 +1562,57 @@
           curScale = Math.max(0.35, curScale * 0.98);
           applyLiveScale(curScale);
           res = simulateExamPages(pageH);
+        }
+        if (res.pages === TARGET_P && res.lastUsed < pageH - 18) {
+          var sheetEl = document.querySelector('.a4-doc-sheet');
+          var closingEl = sheetEl && sheetEl.querySelector('.a4-doc-closing');
+          if (closingEl) {
+            var slackPx = Math.max(0, (pageH - 14) - res.lastUsed);
+            var allTables = sheetEl.querySelectorAll('.a4-doc-mcq-tbl, .a4-doc-es-tbl, .a4-doc-match-tbl');
+            var pageStartLimit = res.wrapNodes && res.wrapNodes.length ? res.wrapNodes[res.wrapNodes.length - 1].getBoundingClientRect().top : -1e9;
+            var lastPageDots = [];
+            var lastPageTbls = [];
+            for (var ti = 0; ti < allTables.length; ti++) {
+              if (allTables[ti].getBoundingClientRect().top >= pageStartLimit - 5) {
+                lastPageTbls.push(allTables[ti]);
+                var ds = allTables[ti].querySelectorAll('.a4-doc-es-dot');
+                for (var di = 0; di < ds.length; di++) lastPageDots.push(ds[di]);
+              }
+            }
+            var usedSlack = 0;
+            if (lastPageDots.length) {
+              var perDot = Math.min(12, Math.floor((slackPx * 0.35) / lastPageDots.length));
+              if (perDot > 0) {
+                var baseDotH = parseFloat(window.getComputedStyle(lastPageDots[0]).height) || 16;
+                for (var d2 = 0; d2 < lastPageDots.length; d2++) {
+                  lastPageDots[d2].style.setProperty('height', (baseDotH + perDot) + 'px', 'important');
+                }
+                usedSlack += perDot * lastPageDots.length;
+              }
+            }
+            if (lastPageTbls.length) {
+              var perTbl = Math.min(10, Math.floor((slackPx * 0.25) / lastPageTbls.length));
+              if (perTbl > 0) {
+                var baseMb = parseFloat(window.getComputedStyle(lastPageTbls[0]).marginBottom) || 6;
+                for (var t2 = 0; t2 < lastPageTbls.length; t2++) {
+                  lastPageTbls[t2].style.setProperty('margin-bottom', (baseMb + perTbl) + 'px', 'important');
+                }
+                usedSlack += perTbl * lastPageTbls.length;
+              }
+            }
+            var remClose = Math.max(0, slackPx - usedSlack);
+            var curCloseMt = parseFloat(window.getComputedStyle(closingEl).marginTop) || 8;
+            if (remClose > 2) {
+              closingEl.style.setProperty('margin-top', Math.round(curCloseMt + remClose) + 'px', 'important');
+            }
+            var afterAnchor = simulateExamPages(pageH);
+            if (afterAnchor.pages > TARGET_P) {
+              closingEl.style.setProperty('margin-top', Math.max(8, Math.round(curCloseMt + remClose * 0.5)) + 'px', 'important');
+              res = simulateExamPages(pageH);
+            } else {
+              res = afterAnchor;
+            }
+          }
         }
       }
       insertPrintTransitions(res.wrapNodes);
@@ -2805,7 +2863,7 @@
     // 4. Closing Blessing + Teacher & Principal Signatures + Bottom Ribbon
     bodyParts.push(wPara(
       secRun('انتهت الأسئلة                   مع خالص الدعوات بالتوفيق والنجاح', { sizePt: 13, bold: true, color: '000000' }),
-      { align: 'center', before: Math.round(90 * docHdrS), after: Math.round(50 * docHdrS), keepNext: true }
+      { align: 'center', before: Math.round(90 * docHdrS) + (fontCfg.closingExtraBeforeTw || 0), after: Math.round(50 * docHdrS), keepNext: true }
     ));
 
     const includeTeacher = header.includeTeacher !== false;
@@ -3327,6 +3385,13 @@
     for (let i = 0; i < staleGuides.length; i++) {
       if (staleGuides[i].parentNode) staleGuides[i].parentNode.removeChild(staleGuides[i]);
     }
+    const anchoredNodes = sheet.querySelectorAll('[data-raed-anchored]');
+    for (let i = 0; i < anchoredNodes.length; i++) {
+      anchoredNodes[i].style.removeProperty('height');
+      anchoredNodes[i].style.removeProperty('margin-bottom');
+      anchoredNodes[i].style.removeProperty('margin-top');
+      anchoredNodes[i].removeAttribute('data-raed-anchored');
+    }
 
     const IS_ALL = fontCfg.mathFontScope === 'all';
     const ORIG_MATH_PT = baseFontCfg.mathFontSize;
@@ -3470,6 +3535,60 @@
       lo = Math.max(0.35, lo * 0.98);
       applyPreviewScale(lo);
       res = simPreview();
+    }
+
+    if (res.pages === TARGET_P && res.lastUsed < pageH - 18) {
+      const closingEl = sheet.querySelector('.a4-doc-closing');
+      if (closingEl) {
+        const slackPx = Math.max(0, (pageH - 14) - res.lastUsed);
+        const allTables = sheet.querySelectorAll('.a4-doc-mcq-tbl, .a4-doc-es-tbl, .a4-doc-match-tbl');
+        const pageStartLimit = res.wrapNodes && res.wrapNodes.length ? res.wrapNodes[res.wrapNodes.length - 1].node.getBoundingClientRect().top : -1e9;
+        const lastPageDots = [];
+        const lastPageTbls = [];
+        for (let ti = 0; ti < allTables.length; ti++) {
+          if (allTables[ti].getBoundingClientRect().top >= pageStartLimit - 5) {
+            lastPageTbls.push(allTables[ti]);
+            const ds = allTables[ti].querySelectorAll('.a4-doc-es-dot');
+            for (let di = 0; di < ds.length; di++) lastPageDots.push(ds[di]);
+          }
+        }
+        let usedSlack = 0;
+        if (lastPageDots.length) {
+          const perDot = Math.min(12, Math.floor((slackPx * 0.35) / lastPageDots.length));
+          if (perDot > 0) {
+            const baseDotH = parseFloat(window.getComputedStyle(lastPageDots[0]).height) || 16;
+            for (let d2 = 0; d2 < lastPageDots.length; d2++) {
+              lastPageDots[d2].setAttribute('data-raed-anchored', '1');
+              lastPageDots[d2].style.setProperty('height', (baseDotH + perDot) + 'px', 'important');
+            }
+            usedSlack += perDot * lastPageDots.length;
+          }
+        }
+        if (lastPageTbls.length) {
+          const perTbl = Math.min(10, Math.floor((slackPx * 0.25) / lastPageTbls.length));
+          if (perTbl > 0) {
+            const baseMb = parseFloat(window.getComputedStyle(lastPageTbls[0]).marginBottom) || 6;
+            for (let t2 = 0; t2 < lastPageTbls.length; t2++) {
+              lastPageTbls[t2].setAttribute('data-raed-anchored', '1');
+              lastPageTbls[t2].style.setProperty('margin-bottom', (baseMb + perTbl) + 'px', 'important');
+            }
+            usedSlack += perTbl * lastPageTbls.length;
+          }
+        }
+        const remClose = Math.max(0, slackPx - usedSlack);
+        const curCloseMt = parseFloat(window.getComputedStyle(closingEl).marginTop) || 8;
+        if (remClose > 2) {
+          closingEl.setAttribute('data-raed-anchored', '1');
+          closingEl.style.setProperty('margin-top', Math.round(curCloseMt + remClose) + 'px', 'important');
+        }
+        const afterAnchor = simPreview();
+        if (afterAnchor.pages > TARGET_P) {
+          closingEl.style.setProperty('margin-top', Math.max(8, Math.round(curCloseMt + remClose * 0.5)) + 'px', 'important');
+          res = simPreview();
+        } else {
+          res = afterAnchor;
+        }
+      }
     }
 
     function dNumLocal(n) {

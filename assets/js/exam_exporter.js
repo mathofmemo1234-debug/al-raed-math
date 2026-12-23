@@ -127,23 +127,23 @@
     const baseGapRef = Math.min(baseCfg.gapPx || 12, 14);
     const baseGapTwRef = Math.min(baseCfg.gapTw || 170, 200);
     if (scale < 1.0) {
-      const tDown = Math.max(0, Math.min(1, (1.0 - scale) / 0.72));
-      const fScale = Math.max(0.48, Math.pow(scale, 0.56));
+      const tDown = Math.max(0, Math.min(1, (1.0 - scale) / 0.75));
+      const fScale = Math.max(0.45, Math.pow(scale, 0.56));
       c.fontScale = fScale;
-      c.bodyFontPx = Math.round((13.2 - 3.2 * tDown) * 10) / 10;
-      c.mathFontSize = Math.max(7.6, Math.min(24, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.54) * 10) / 10));
+      c.bodyFontPx = Math.round((13.2 - 3.4 * tDown) * 10) / 10;
+      c.mathFontSize = Math.max(7.2, Math.min(24, Math.round(baseCfg.mathFontSize * Math.pow(scale, 0.54) * 10) / 10));
       c.sizeDelta = c.mathFontSize - 12;
-      c.figScale = Math.round((1.0 - 0.36 * tDown) * 100) / 100;
-      c.hdrScale = Math.round((1.0 - 0.42 * tDown) * 100) / 100;
-      c.padPx = Math.round((6.0 - 2.0 * tDown) * 10) / 10;
-      c.padTw = Math.round(56 - 26 * tDown);
-      c.lineHeight = Math.round((1.58 - 0.16 * tDown) * 100) / 100;
-      c.docxLineTw = Math.round(305 - 55 * tDown);
-      c.gapPx = Math.round((baseGapRef - (baseGapRef - 4.5) * tDown) * 10) / 10;
-      c.gapTw = Math.round(baseGapTwRef - (baseGapTwRef - 45) * tDown);
-      c.essayDotH = Math.round((22 - 9 * tDown) * 10) / 10;
-      c.solBeforeTw = Math.round(20 - 12 * tDown);
-      c.solAfterTw = Math.round(25 - 15 * tDown);
+      c.figScale = Math.round((1.0 - 0.38 * tDown) * 100) / 100;
+      c.hdrScale = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
+      c.padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
+      c.padTw = Math.round(56 - 28 * tDown);
+      c.lineHeight = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
+      c.docxLineTw = Math.round(305 - 60 * tDown);
+      c.gapPx = Math.round((baseGapRef - (baseGapRef - 3.6) * tDown) * 10) / 10;
+      c.gapTw = Math.round(baseGapTwRef - (baseGapTwRef - 40) * tDown);
+      c.essayDotH = Math.round((22 - 10 * tDown) * 10) / 10;
+      c.solBeforeTw = Math.round(20 - 13 * tDown);
+      c.solAfterTw = Math.round(25 - 16 * tDown);
       if (scale < 0.94) {
         c.marginMm = Math.min(baseCfg.marginMm, 5);
         c.padMm = 2.5;
@@ -1486,15 +1486,15 @@
       var gapRef = Math.min(ORIG_GAP_PX || 12, 14);
       var bodyPx, mathPt, gapPx, padPx, lh, dotH, figS, hdrS;
       if (s <= 1.0) {
-        var tDown = Math.max(0, Math.min(1, (1.0 - s) / 0.65));
-        bodyPx = Math.round((13.2 - 3.2 * tDown) * 10) / 10;
-        mathPt = Math.max(7.6, Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.54) * 10) / 10));
-        gapPx = Math.round((gapRef - (gapRef - 4.5) * tDown) * 10) / 10;
-        padPx = Math.round((6.0 - 2.0 * tDown) * 10) / 10;
-        lh = Math.round((1.58 - 0.16 * tDown) * 100) / 100;
-        dotH = Math.round((22 - 9 * tDown) * 10) / 10;
-        figS = Math.round((1.0 - 0.36 * tDown) * 100) / 100;
-        hdrS = Math.round((1.0 - 0.42 * tDown) * 100) / 100;
+        var tDown = Math.max(0, Math.min(1, (1.0 - s) / 0.75));
+        bodyPx = Math.round((13.2 - 3.4 * tDown) * 10) / 10;
+        mathPt = Math.max(7.2, Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.54) * 10) / 10));
+        gapPx = Math.round((gapRef - (gapRef - 3.6) * tDown) * 10) / 10;
+        padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
+        lh = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
+        dotH = Math.round((22 - 10 * tDown) * 10) / 10;
+        figS = Math.round((1.0 - 0.38 * tDown) * 100) / 100;
+        hdrS = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       } else {
         bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
         mathPt = Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.80) * 10) / 10);
@@ -1514,7 +1514,8 @@
         '.a4-doc-sheet .a4-doc-sec-title { font-size:' + secTitleCss + ' !important; color:' + ORIG_COLOR + ' !important; font-weight:800 !important; }',
         '.a4-doc-sheet .a4-doc-sec-title-txt { display:inline-block; border-bottom:2px solid ' + ORIG_COLOR + ' !important; padding-bottom:2px; }',
         '.a4-doc-sheet .a4-doc-es-tbl .a4-doc-es-dot { color:' + ORIG_COLOR + ' !important; font-weight:700 !important; }',
-        '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-frac, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
+        '.a4-doc-sheet .katex, .a4-doc-sheet .sec-math, .a4-doc-sheet .ltr-math, .a4-doc-sheet .ar-pow, .a4-doc-sheet .sec-pow, .a4-doc-sheet .ar-mixed { font-size:' + mathPt + 'pt !important; }',
+        '.a4-doc-sheet .ar-frac { font-size:' + Math.max(6.8, Math.round(mathPt * 0.84 * 10) / 10) + 'pt !important; line-height:1.0 !important; margin:0 2px !important; }',
         '.a4-doc-sheet .a4-doc-mcq-tbl, .a4-doc-sheet .a4-doc-tf-tbl, .a4-doc-sheet .a4-doc-es-tbl, .a4-doc-sheet .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         '.a4-doc-sheet .a4-doc-es-dot { height:' + dotH + 'px !important; }',
         '.a4-doc-sheet .a4-q-fig img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
@@ -1533,16 +1534,16 @@
       applyLiveScale(curScale);
       var res = simulateExamPages(pageH);
       if (TARGET_P >= 2) {
-        var lo = 0.35, hi = 2.40;
+        var lo = 0.25, hi = 2.40;
         if (res.pages > TARGET_P) {
           hi = curScale;
           lo = curScale;
-          for (var step = 0; step < 12 && res.pages > TARGET_P; step++) {
+          for (var step = 0; step < 14 && res.pages > TARGET_P; step++) {
             hi = lo;
-            lo = Math.max(0.35, lo * 0.86);
+            lo = Math.max(0.25, lo * 0.86);
             applyLiveScale(lo);
             res = simulateExamPages(pageH);
-            if (lo <= 0.35) break;
+            if (lo <= 0.25) break;
           }
         } else {
           lo = curScale;
@@ -1576,8 +1577,8 @@
         curScale = lo;
         applyLiveScale(curScale);
         res = simulateExamPages(pageH);
-        for (var guard = 0; guard < 4 && res.pages > TARGET_P && curScale > 0.35; guard++) {
-          curScale = Math.max(0.35, curScale * 0.98);
+        for (var guard = 0; guard < 4 && res.pages > TARGET_P && curScale > 0.25; guard++) {
+          curScale = Math.max(0.25, curScale * 0.98);
           applyLiveScale(curScale);
           res = simulateExamPages(pageH);
         }
@@ -3506,15 +3507,15 @@
       }
       let bodyPx, mathPt, gapPx, padPx, lh, dotH, figS, hdrS;
       if (s <= 1.0) {
-        const tDown = Math.max(0, Math.min(1, (1.0 - s) / 0.65));
-        bodyPx = Math.round((13.2 - 3.2 * tDown) * 10) / 10;
-        mathPt = Math.max(7.6, Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.54) * 10) / 10));
-        gapPx = Math.round((ORIG_GAP_PX - (ORIG_GAP_PX - 4.5) * tDown) * 10) / 10;
-        padPx = Math.round((6.0 - 2.0 * tDown) * 10) / 10;
-        lh = Math.round((1.58 - 0.16 * tDown) * 100) / 100;
-        dotH = Math.round((22 - 9 * tDown) * 10) / 10;
-        figS = Math.round((1.0 - 0.36 * tDown) * 100) / 100;
-        hdrS = Math.round((1.0 - 0.42 * tDown) * 100) / 100;
+        const tDown = Math.max(0, Math.min(1, (1.0 - s) / 0.75));
+        bodyPx = Math.round((13.2 - 3.4 * tDown) * 10) / 10;
+        mathPt = Math.max(7.2, Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.54) * 10) / 10));
+        gapPx = Math.round((ORIG_GAP_PX - (ORIG_GAP_PX - 3.6) * tDown) * 10) / 10;
+        padPx = Math.round((6.0 - 2.6 * tDown) * 10) / 10;
+        lh = Math.round((1.58 - 0.22 * tDown) * 100) / 100;
+        dotH = Math.round((22 - 10 * tDown) * 10) / 10;
+        figS = Math.round((1.0 - 0.38 * tDown) * 100) / 100;
+        hdrS = Math.round((1.0 - 0.44 * tDown) * 100) / 100;
       } else {
         bodyPx = Math.min(24.0, Math.round(13.2 * Math.pow(s, 0.84) * 10) / 10);
         mathPt = Math.min(24.0, Math.round(ORIG_MATH_PT * Math.pow(s, 0.80) * 10) / 10);
@@ -3535,7 +3536,8 @@
         root + ' .a4-doc-sec-title { font-size:' + secTitleCss + ' !important; color:' + ORIG_COLOR + ' !important; font-weight:800 !important; }',
         root + ' .a4-doc-sec-title-txt { display:inline-block; border-bottom:2px solid ' + ORIG_COLOR + ' !important; padding-bottom:2px; }',
         root + ' .a4-doc-es-tbl .a4-doc-es-dot { color:' + ORIG_COLOR + ' !important; font-weight:700 !important; }',
-        root + ' .katex, ' + root + ' .sec-math, ' + root + ' .ltr-math, ' + root + ' .ar-pow, ' + root + ' .sec-pow, ' + root + ' .ar-frac, ' + root + ' .ar-mixed { font-size:' + mathPt + 'pt !important; }',
+        root + ' .katex, ' + root + ' .sec-math, ' + root + ' .ltr-math, ' + root + ' .ar-pow, ' + root + ' .sec-pow, ' + root + ' .ar-mixed { font-size:' + mathPt + 'pt !important; }',
+        root + ' .ar-frac { font-size:' + Math.max(6.8, Math.round(mathPt * 0.84 * 10) / 10) + 'pt !important; line-height:1.0 !important; margin:0 2px !important; }',
         root + ' .a4-doc-mcq-tbl, ' + root + ' .a4-doc-tf-tbl, ' + root + ' .a4-doc-es-tbl, ' + root + ' .a4-doc-match-tbl { margin-bottom:' + gapPx + 'px !important; }',
         root + ' .a4-doc-es-dot { height:' + dotH + 'px !important; }',
         root + ' .a4-q-fig img { max-width:' + Math.round(170 * figS) + 'px !important; max-height:' + Math.round(78 * figS) + 'px !important; }',
@@ -3599,12 +3601,12 @@
     applyPreviewScale(INIT_SCALE);
     let res = simPreview();
     if (res.pages > TARGET_P) {
-      for (let s = 0; s < 12 && res.pages > TARGET_P; s++) {
+      for (let s = 0; s < 14 && res.pages > TARGET_P; s++) {
         hi = lo;
-        lo = Math.max(0.35, lo * 0.86);
+        lo = Math.max(0.25, lo * 0.86);
         applyPreviewScale(lo);
         res = simPreview();
-        if (lo <= 0.35) break;
+        if (lo <= 0.25) break;
       }
     } else {
       for (let g = 0; g < 14; g++) {
@@ -3635,8 +3637,8 @@
     }
     applyPreviewScale(lo);
     res = simPreview();
-    for (let guard = 0; guard < 4 && res.pages > TARGET_P && lo > 0.35; guard++) {
-      lo = Math.max(0.35, lo * 0.98);
+    for (let guard = 0; guard < 4 && res.pages > TARGET_P && lo > 0.25; guard++) {
+      lo = Math.max(0.25, lo * 0.98);
       applyPreviewScale(lo);
       res = simPreview();
     }
